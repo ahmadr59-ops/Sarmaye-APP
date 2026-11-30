@@ -661,7 +661,7 @@ test('late entry settles selected due, clears its reminder and reports unknown s
   assert.equal(f.run('loanDueItems(ST.loans[0])[0].status'),'paid');assert.equal(f.run('loanNoticeActive(ST.notifLog[0])'),false);
   assert.equal(f.run("calcAccBalance('a')"),1900);assert.equal(f.run('loansDebt()'),0);assert.equal(f.run('totals(ST.tx).e'),0);
   assert.equal(f.run("loanInstallments('l')[0].unsplit"),100);assert.equal(f.run("ST.tx.find(t=>t.loanId).nature"),'loanUnsplit');
-  f.run('SM=0;rRep();openUnsplitLoanRows()');assert.match(f.w.document.getElementById('ys').textContent,/اقساط بدون تفکیک/);assert.match(f.w.document.getElementById('home-month-net').textContent,/مازاد درآمد/);assert.match(f.w.document.getElementById('report-overview').textContent,/۱۰۰ تومان/);assert.match(f.w.document.getElementById('ledger-summary').textContent,/۱۰۰ تومان/);
+  f.run('SM=0;rRep();openUnsplitLoanRows()');assert.match(f.w.document.getElementById('ys').textContent,/اقساط بدون تفکیک/);assert.match(f.w.document.getElementById('home-month-net').textContent,/مازاد درآمد/);assert.match(f.w.document.getElementById('report-loan-note').textContent,/۱۰۰ تومان/);assert.match(f.w.document.getElementById('ledger-summary').textContent,/۱۰۰ تومان/);
   assert.equal(f.run("ledgerEntries({mode:'loanUnsplit',m:0,y:1405}).length"),1);
   f.run("openTxDetails(ST.tx.find(t=>t.loanId).id)");assert.match(f.w.document.getElementById('txdetail-body').textContent,/اصل و سود مشخص نیست/);
 });
@@ -788,7 +788,7 @@ test('ambiguous transfers are never auto-linked and changing the amount invalida
 });
 test('More uses consistent cards, separate service panels and no duplicate SMS-import action',async t=>{
  const f=setup(t);await f.run('init()');assert.equal(f.w.document.querySelectorAll('#s4 .more-tile').length,8);assert.equal(f.w.document.querySelectorAll('#s4 [onclick="openSms()" ]').length,0);
- f.run("openBridgeStatus('amlak')");assert.equal(f.w.document.querySelectorAll('#bridge-body h3').length,1);assert.equal(f.w.document.querySelector('#bridge-body h3').textContent,'املاک');f.run("openBridgeStatus('sarafi')");assert.equal(f.w.document.querySelector('#bridge-body h3').textContent,'صرافی');f.run('openProtection();rReportOverview()');assert.match(f.w.document.getElementById('protection-body').textContent,/ساخت پشتیبان/);assert.ok(f.w.document.querySelector('.report-kpis'));
+ f.run("openBridgeStatus('amlak')");assert.equal(f.w.document.querySelectorAll('#bridge-body h3').length,1);assert.equal(f.w.document.querySelector('#bridge-body h3').textContent,'املاک');f.run("openBridgeStatus('sarafi')");assert.equal(f.w.document.querySelector('#bridge-body h3').textContent,'صرافی');f.run('openProtection();rReportOverview()');assert.match(f.w.document.getElementById('protection-body').textContent,/ساخت پشتیبان/);assert.ok(f.w.document.querySelector('#report-period'));
 });
 
 test('loan overview uses known baseline counts but never invents historical payment amounts',async t=>{
@@ -921,7 +921,7 @@ test('category saves show progress, block double submission and expose failure w
 test('report month navigation, category bars and both six-month trends follow selected historical period without changing data',async t=>{
  const f=setup(t);await f.run('init()');f.run(dailyBase+`SY=1404;SM=0;ST.tx=[{id:'report1',tp:'expense',cat:'e2',a:80,accId:'a',day:1,m:0,y:1404},{id:'report2',tp:'expense',cat:'e7',a:20,accId:'a',day:2,m:0,y:1404}];rRep()`);
  const before=f.run('JSON.stringify(ST)');assert.equal(f.w.document.querySelector('#report-period option:checked').textContent,'فروردین ۱۴۰۴');assert.match(f.w.document.getElementById('report-trend-period').textContent,/آبان ۱۴۰۳ تا فروردین ۱۴۰۴/);
- assert.match(f.w.document.getElementById('report-categories').textContent,/۸۰٪/);assert.equal(f.w.document.querySelectorAll('#report-overview .report-kpi').length,3);assert.equal(f.w.document.querySelectorAll('#report-cashflow h3').length,1);
+ assert.match(f.w.document.getElementById('report-categories').textContent,/۸۰٪/);assert.equal(f.w.document.querySelector('[data-report-view=month]').firstElementChild.id,'report-trend');assert.equal(f.w.document.querySelectorAll('#report-cashflow h3').length,1);
  assert.ok(f.w.document.querySelector('#assetTrend button[onclick="openAssetRows(0,1404)"]'));
  f.run('shiftReportMonth(-1)');assert.equal(f.run('SM'),11);assert.equal(f.run('SY'),1403);f.run('shiftReportMonth(1)');assert.equal(f.run('JSON.stringify(ST)'),before);
  f.run("selectReportPeriod('1404_1.5')");assert.equal(f.run('SM'),0);
@@ -1006,7 +1006,7 @@ test('selecting a month keeps the six month window across Nowruz and aligns tota
  const f=setup(t);await f.run('init()');f.run(`today=()=>({y:1405,m:1,d:12});SY=1405;SM=0;ST.tx=Array.from({length:7},(_,i)=>({id:'c'+i,tp:'expense',a:i+1,y:1405,m:0,day:1,cat:'e'+i}));
  ST.tx.push({id:'later',tp:'expense',a:900,day:13,m:0,y:1405,cat:'e0'},{id:'old',tp:'income',a:45,day:20,m:11,y:1404,cat:'s1'});rRep()`);
  const d=f.w.document,anchor=f.run('trendAnchor');assert.equal(d.querySelectorAll('#bch button').length,6);assert.match(d.querySelector('#bch [aria-pressed=true]').textContent,/تا امروز/);
- assert.match(d.querySelector('#report-categories summary').textContent,/۱۰ تومان/);assert.match(d.querySelector('#report-overview .expense').textContent,/۲۸/);assert.match(d.querySelector('#trend-comparison').textContent,/۲۸ تومان/);
+ assert.match(d.querySelector('#report-categories summary').textContent,/۱۰ تومان/);f.run('selectTrendMonth(trendAnchor)');assert.match(d.querySelector('#trend-readout').textContent,/۲۸ تومان/);assert.match(d.querySelector('#trend-comparison').textContent,/۲۸ تومان/);
  f.run("openReportRows('expense')");assert.equal(f.run('ledgerEntries(ledgerQuery).length'),7);
  assert.ok(d.querySelector('#report-trend').nextElementSibling===d.querySelector('#report-categories'));
  f.run('selectTrendMonth(trendAnchor-1)');assert.equal(f.run('SY'),1404);assert.equal(f.run('SM'),11);assert.equal(f.run('trendAnchor'),anchor);
@@ -1063,4 +1063,21 @@ test('report navigation shows one scope, retains month, labels full-history expo
  f.run("showReportView('year');selectReportPeriod('1404_3')");assert.deepEqual(visible(),['year']);assert.match(d.querySelector('#ys').textContent,/۱۴۰۴/);
  assert.match(d.querySelector('[data-report-view=year] button[onclick="exportCSV()"]').textContent,/همه/);
  f.run('nav(0);nav(3)');assert.deepEqual(visible(),['month']);assert.equal(d.querySelector('#report-period').value,'1404_3');assert.equal(f.run('JSON.stringify(ST)'),snap);
+});
+
+test('home, chart and expense ledger share the same cutoff; category history separates unknown periods and the selected budget',async t=>{
+ const f=setup(t);await f.run('init()');f.run(dailyBase+`today=()=>({y:1405,m:1,d:10,wd:'شنبه'});SY=1405;SM=0;ST.budgetMonths={'1405_0':{food:180},'1404_11':{food:70}};
+ const add=(id,y,m,day,a,cat,tp='expense',extra={})=>ST.tx.push({id,y,m,day,a,cat,tp,accId:'a',...extra});
+ for(const m of [9,10,11]){add('old'+m,1404,m,1,50,'food');add('last'+m,1404,m,20,90,'food');}
+ add('bus',1404,8,2,30,'bus');add('now',1405,0,9,130,'food');add('pay',1405,0,7,300,'s1','income');add('tomorrow',1405,0,11,700,'food');add('futurePay',1405,0,11,500,'s1','income');add('internal',1405,0,6,240,'food','expense',{isTransfer:true});add('futureLoan',1405,0,12,65,'loan','expense',{nature:'loanUnsplit'});
+ const snapshot=JSON.stringify(ST);rDash();nav(3)`);
+ const d=f.w.document,txt=id=>d.querySelector(id).textContent;
+ assert.equal(txt('#di'),'۳۰۰');assert.equal(txt('#de'),'۱۳۰');assert.match(txt('#home-month-net'),/۱۷۰ تومان/);assert.doesNotMatch(txt('#home-month-net'),/اقساط/);
+ assert.equal(d.querySelectorAll('#trend-readout button').length,0);f.run('selectTrendMonth(trendAnchor)');assert.match(txt('#trend-readout'),/۱۳۰ تومان/);assert.match(txt('#trend-readout'),/۳۰۰ تومان/);
+ assert.equal(d.querySelector('#category-insight').closest('details'),null);assert.match(txt('#category-insight'),/۸۰ تومان/);assert.match(txt('#category-insight'),/همین بازه/);
+ f.run("openReportRows('expense',SM,SY,'food')");const bars=[...d.querySelectorAll('.category-history-row')].map(e=>e.textContent);
+ assert.equal(bars.length,6);assert.match(bars[0],/بدون ثبت هزینه/);assert.match(bars[1],/۰ تومان/);assert.match(bars[4],/۱۴۰ تومان/);assert.match(bars[5],/تا امروز.*۱۳۰ تومان/);
+ assert.match(txt('#category-history p'),/۱۸۰ تومان/);assert.match(txt('#ledger-summary'),/۱۳۰ تومان/);assert.deepEqual(copy(f.run('ledgerEntries(ledgerQuery).map(t=>t.id)')),['now']);
+ f.run("openReportRows('income')");assert.equal(d.querySelector('#category-history').hidden,true);
+ f.run("selectTrendMonth(trendAnchor-1);openReportRows('expense',SM,SY,'food')");assert.match(txt('#category-history p'),/۷۰ تومان/);assert.match(txt('#ledger-summary'),/۱۴۰ تومان/);assert.equal(f.run('JSON.stringify(ST)===snapshot'),true);
 });
