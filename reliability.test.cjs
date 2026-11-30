@@ -928,7 +928,7 @@ test('report month navigation, category bars and both six-month trends follow se
  f.run("openReportRows('expense',SM,SY,'e2')");assert.equal(f.run('ledgerEntries(ledgerQuery).length'),1);
 });
 test('report empty comparison avoids fabricated percentages and installment cash drilldown excludes internal transfers',async t=>{
- const f=setup(t);await f.run('init()');f.run(dailyBase+`SY=1404;SM=2;ST.tx=[];rRep()`);assert.match(f.w.document.getElementById('report-overview').textContent,/داده کافی/);assert.match(f.w.document.getElementById('report-categories').textContent,/ثبت نشده/);
+ const f=setup(t);await f.run('init()');f.run(dailyBase+`SY=1404;SM=2;ST.tx=[];rRep()`);assert.match(f.w.document.getElementById('trend-detail').textContent,/داده کافی/);assert.match(f.w.document.getElementById('report-categories').textContent,/ثبت نشده/);
  f.run(`ST.tx=[{id:'p',tp:'expense',cat:'loan',nature:'loanPrincipal',a:90,loanId:'l',accId:'a',day:1,m:2,y:1404},{id:'i',tp:'expense',cat:'e8',nature:'operating',a:10,loanId:'l',accId:'a',day:1,m:2,y:1404},{id:'tr',tp:'expense',cat:'transfer',isTransfer:true,a:50,accId:'a',day:1,m:2,y:1404}];rRep();openInstallmentCashRows()`);
  assert.equal(f.run('ledgerEntries(ledgerQuery).length'),2);assert.match(f.w.document.getElementById('ledger-summary').textContent,/۱۰۰ تومان/);assert.equal(f.run('totals(getTx(SM,SY)).e'),10);
 });
@@ -1010,6 +1010,42 @@ test('selecting a month keeps the six month window across Nowruz and aligns tota
  f.run("openReportRows('expense')");assert.equal(f.run('ledgerEntries(ledgerQuery).length'),7);
  assert.ok(d.querySelector('#report-trend').nextElementSibling===d.querySelector('#report-categories'));
  f.run('selectTrendMonth(trendAnchor-1)');assert.equal(f.run('SY'),1404);assert.equal(f.run('SM'),11);assert.equal(f.run('trendAnchor'),anchor);
- assert.match(d.querySelector('#trend-detail').textContent,/۴۵ تومان/);assert.match(d.querySelector('#report-categories').textContent,/ثبت نشده/);assert.equal(d.querySelector('#report-period').value,'1404_11');
+ assert.match(d.querySelector('#bch [aria-pressed=true]').getAttribute('aria-label'),/۴۵ تومان/);assert.match(d.querySelector('#trend-detail').textContent,/هزینه ثبت نشده/);assert.match(d.querySelector('#report-categories').textContent,/ثبت نشده/);assert.equal(d.querySelector('#report-period').value,'1404_11');
  f.run("switchTrend('invest');shiftReportMonth(-1)");assert.equal(f.run('trendAnchor'),anchor-2);assert.match(d.querySelector('#trend-detail').textContent,/شناسایی نشد/);
+});
+
+test('matched-day averages across Nowruz: selected month and future expenses excluded, category increase opens the same ledger',async t=>{
+ const f=setup(t);await f.run('init()');f.run(dailyBase+`today=()=>({y:1405,m:1,d:15});SY=1405;SM=0;
+ const add=(id,y,m,day,a,cat='food',tp='expense')=>ST.tx.push({id,y,m,day,a,cat,tp,accId:'a'});
+ for(const m of [9,10,11]){add('food'+m,1404,m,10,60);add('bus'+m,1404,m,10,15,'bus');add('late'+m,1404,m,20,500);}
+ add('foodNow',1405,0,15,80);add('busNow',1405,0,12,10,'bus');add('future',1405,0,16,300);add('next',1405,1,1,400);
+ const before=JSON.stringify(ST);rRep();setTrendAverage('expense');`);
+ assert.match(f.w.document.querySelector('#trend-detail').textContent,/۷۵ تومان · ۲۰٪ بیشتر/);
+ assert.equal(f.w.document.querySelectorAll('.avg-rule').length,0);
+ assert.equal(f.w.document.querySelector('#category-insight').dataset.cat,'food');
+ f.run("openReportRows('expense',SM,SY,'food')");assert.match(f.w.document.querySelector('#ledger-bench').textContent,/۶۰ تومان/);
+ assert.deepEqual(copy(f.run("ledgerEntries(ledgerQuery).map(x=>x.id)")),['foodNow']);
+ assert.equal(f.run('cashFlowSummary().outgoing'),90);
+ f.run("openReportRows('expense',null,1405)");assert.equal(f.run('ledgerEntries(ledgerQuery).length'),2);
+ assert.equal(f.run('assetsAt(0,1405,true)'),-1815);assert.equal(f.run('JSON.stringify(ST)===before'),true);
+ f.run("ST.tx=ST.tx.filter(t=>t.m!==10||t.day>15);renderReportTrend(trendAnchor)");
+ assert.match(f.w.document.querySelector('#trend-detail').textContent,/داده کافی/);
+});
+test('one optional full-month mean switches series without counting internal transfers; missing category baseline never invents percentage',async t=>{
+ const f=setup(t);await f.run('init()');f.run(dailyBase+`today=()=>({y:1405,m:6,d:8});SY=1405;SM=3;
+ for(let m=0;m<4;m++)for(const [tp,a] of [['income',200],['expense',100]])ST.tx.push({id:tp+m,y:SY,m,day:4,tp,a,cat:m===3?'new':'old',accId:'a'});
+ ST.tx.push({id:'move',y:SY,m:2,day:4,tp:'expense',a:5000,cat:'transfer',isTransfer:true,accId:'a'});rRep();setTrendAverage('expense');`);
+ const d=f.w.document;assert.match(d.querySelector('#avg-key').textContent,/۱۰۰ تومان/);assert.equal(d.querySelectorAll('#bch button')[5].querySelectorAll('.avg-rule').length,1);
+ f.run("setTrendAverage('income')");assert.match(d.querySelector('#avg-key').textContent,/۲۰۰ تومان/);
+ f.run("openReportRows('expense',3,1405,'new')");assert.doesNotMatch(d.querySelector('#ledger-bench').textContent,/٪|Infinity|NaN/);
+ f.run("switchTrend('invest')");assert.equal(d.querySelectorAll('.avg-rule').length,0);assert.equal(d.querySelector('#avg-wrap').hidden,true);
+});
+test('installment coverage uses due dates and linked payment dates as of report end; the historical month does not borrow later payments',async t=>{
+ const f=setup(t);await f.run('init()');f.run(dailyBase+`today=()=>({y:1405,m:3,d:15});ST.loans=[{id:'l',schedule:[{id:'may',a:100,y:1405,m:1,day:28},{id:'june',a:100,y:1405,m:2,day:10},{id:'later',a:90,y:1405,m:2,day:20}]},{id:'legacy',remaining:500}];
+ const add=(id,m,day,dueId,a)=>ST.tx.push({id,installmentId:id,loanId:'l',tp:'expense',cat:'loan',nature:'loanUnsplit',a,y:1405,m,day,accId:'a',dueAllocations:[{dueId,a}]});
+ add('partial',1,28,'may',40);add('paid-late',2,2,'may',60);add('early',1,29,'june',25);add('future',2,16,'june',75);SM=2;SY=1405;rRep();`);
+ assert.deepEqual(copy(f.run('installmentCoverage(1,1405)')),{due:100,paid:40,left:60});
+ assert.deepEqual(copy(f.run('installmentCoverage(2,1405)')),{due:100,paid:25,left:75});
+ assert.equal(f.w.document.querySelector('#dues-progress').value,25);assert.equal(f.run("cashFlowSummary().outgoing"),60);
+ assert.equal(f.run('installmentCoverage(3,1405)'),null);
 });
