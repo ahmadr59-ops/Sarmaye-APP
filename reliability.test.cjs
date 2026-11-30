@@ -988,3 +988,28 @@ test('old pending exchange instructions with a missing source stay unsent; a new
  f.run("ghOn=()=>false;ST.smsKeys={ka:'a'};ST.smsQueue=[{id:'q',hash:'h',raw:'gross',p:{keys:['ka'],a:105,tp:'expense',d:{y:1405,m:1,d:5}}}];smsqIdx=0;openSmsQueue();smsqSetTp('transfer');document.getElementById('smsq-acc2').value='b';document.getElementById('smsq-fee').value='5'");await f.run('smsqSave()');
  assert.deepEqual(copy(f.run("[calcAccBalance('a'),calcAccBalance('b'),totals(ST.tx).e,ST.smsQueue.length]")),[-105,100,5,0]);
 });
+
+test('monthly investment trend counts only confirmed portfolio-boundary flows and drills into the same signed amounts',async t=>{
+ const f=setup(t);await f.run('init()');f.run(`today=()=>({y:1405,m:1,d:12});SY=1405;SM=0;
+ ST.accounts=['bank','fund','gold','other'].map(id=>({id,bank:id,kind:['gold','fund'].includes(id)?'invest':'bank',archived:id==='gold'}));ST.tx=[];
+ const tr=(id,from,to,a,day=1)=>['expense','income'].forEach((tp,i)=>ST.tx.push({id:id+i,accId:i?to:from,tp,a,day,m:0,y:1405,isTransfer:true,transferId:id}));
+ tr('a','bank','fund',800);tr('b','gold','bank',90);tr('c','fund','gold',400);tr('d','other','bank',200);tr('future','bank','gold',500,18);
+ ST.tx.push({id:'v',accId:'gold',tp:'expense',a:30,day:1,m:0,y:1405,nature:'revaluation'},{id:'unpaired',accId:'fund',tp:'income',a:72,day:1,m:0,y:1405,isTransfer:true});
+ const saved=JSON.stringify(ST);rRep();switchTrend('invest')`);
+ for(const [key,ids,amount] of [['incoming',['a1'],'۸۰۰'],['outgoing',['b0'],'۹۰'],['net',['a1','b0'],'۷۱۰'],['value',['v'],'-۳۰']]){
+  f.run("openTrendInvestment('"+key+"')");assert.deepEqual(copy(f.run('ledgerEntries(ledgerQuery).map(x=>x.id).sort()')),ids);
+  assert.ok(f.w.document.getElementById('ledger-summary').textContent.includes(amount));
+ }
+ assert.match(f.w.document.querySelector('#trend-detail').textContent,/طرف مقابل/);assert.equal(f.run('JSON.stringify(ST)===saved'),true);
+});
+test('selecting a month keeps the six month window across Nowruz and aligns totals, categories and day cutoff',async t=>{
+ const f=setup(t);await f.run('init()');f.run(`today=()=>({y:1405,m:1,d:12});SY=1405;SM=0;ST.tx=Array.from({length:7},(_,i)=>({id:'c'+i,tp:'expense',a:i+1,y:1405,m:0,day:1,cat:'e'+i}));
+ ST.tx.push({id:'later',tp:'expense',a:900,day:13,m:0,y:1405,cat:'e0'},{id:'old',tp:'income',a:45,day:20,m:11,y:1404,cat:'s1'});rRep()`);
+ const d=f.w.document,anchor=f.run('trendAnchor');assert.equal(d.querySelectorAll('#bch button').length,6);assert.match(d.querySelector('#bch [aria-pressed=true]').textContent,/تا امروز/);
+ assert.match(d.querySelector('#report-categories summary').textContent,/۳ تومان/);assert.match(d.querySelector('#report-categories').textContent,/۲۸ تومان/);assert.match(d.querySelector('#trend-detail').textContent,/۲۸ تومان/);
+ f.run("openReportRows('expense')");assert.equal(f.run('ledgerEntries(ledgerQuery).length'),7);
+ assert.ok(d.querySelector('#report-trend').nextElementSibling===d.querySelector('#report-categories'));
+ f.run('selectTrendMonth(trendAnchor-1)');assert.equal(f.run('SY'),1404);assert.equal(f.run('SM'),11);assert.equal(f.run('trendAnchor'),anchor);
+ assert.match(d.querySelector('#trend-detail').textContent,/۴۵ تومان/);assert.match(d.querySelector('#report-categories').textContent,/ثبت نشده/);assert.equal(d.querySelector('#report-period').value,'1404_11');
+ f.run("switchTrend('invest');shiftReportMonth(-1)");assert.equal(f.run('trendAnchor'),anchor-2);assert.match(d.querySelector('#trend-detail').textContent,/شناسایی نشد/);
+});
