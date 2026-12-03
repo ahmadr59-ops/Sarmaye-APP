@@ -339,8 +339,9 @@ test('learned SMS review keeps the simple path closed and saves the original sou
     ST.smsQueue=[{id:'q1',hash:'h1',raw:'فقط متن آزمایشی',sender:'BANK',p:{keys:['known'],bank:'بانک آزمایشی',a:50,tp:'expense',d:{y:1405,m:0,d:2}}}];openSmsQueue()`);
   assert.equal(f.w.document.getElementById('smsq-acc').value,'a');assert.equal(f.w.document.getElementById('smsq-cat').value,'e7');
   assert.equal(f.w.document.getElementById('smsq-details').open,false);
+  assert.equal(f.w.document.getElementById('smsq-use').value,'');f.w.document.getElementById('smsq-use').value='durable';
   await f.run('smsqSave()');assert.equal(f.run('ST.smsQueue.length'),0);assert.equal(f.run('ST.tx.length'),1);
-  assert.equal(f.run('ST.tx[0].src.raw'),'فقط متن آزمایشی');assert.equal(f.run('ST.tx[0].smsHash'),'h1');
+  assert.equal(f.run('ST.tx[0].expenseUse'),'durable');assert.equal(f.run('ST.tx[0].src.raw'),'فقط متن آزمایشی');assert.equal(f.run('ST.tx[0].smsHash'),'h1');
 });
 test('transfer bridge links the exact local transaction and keeps both financial legs unchanged',async t=>{
   const f=setup(t);await f.run('init()');f.run(dailyBase+`const eu=sarafiAcc(true);const id=eu.id;
@@ -1000,6 +1001,10 @@ test('monthly investment trend counts only confirmed portfolio-boundary flows an
   f.run("openTrendInvestment('"+key+"')");assert.deepEqual(copy(f.run('ledgerEntries(ledgerQuery).map(x=>x.id).sort()')),ids);
   assert.ok(f.w.document.getElementById('ledger-summary').textContent.includes(amount));
  }
+ f.run("switchTrend('pnl');document.getElementById('invest-overlay').checked=true;selectTrendMonth(trendAnchor)");
+ assert.match(f.w.document.querySelector('#bch button[aria-pressed=true]').getAttribute('aria-label'),/واریز به سرمایه‌گذاری ۸۰۰ تومان/);
+ assert.equal(f.w.document.querySelectorAll('.invest-bar').length,6);assert.match(f.w.document.querySelector('#trend-readout').textContent,/خالص واریز۷۱۰ تومان/);
+ assert.deepEqual(copy(f.run('totals(reportPeriodRows(0,1405))')),{i:0,e:0,b:0});f.run("switchTrend('invest')");
  assert.match(f.w.document.querySelector('#trend-detail').textContent,/طرف مقابل/);assert.equal(f.run('JSON.stringify(ST)===saved'),true);
 });
 test('selecting a month keeps the six month window across Nowruz and aligns totals, categories and day cutoff',async t=>{
@@ -1020,7 +1025,7 @@ test('matched-day averages across Nowruz: selected month and future expenses exc
  for(const m of [9,10,11]){add('food'+m,1404,m,10,60);add('bus'+m,1404,m,10,15,'bus');add('late'+m,1404,m,20,500);}
  add('foodNow',1405,0,15,80);add('busNow',1405,0,12,10,'bus');add('future',1405,0,16,300);add('next',1405,1,1,400);
  const before=JSON.stringify(ST);rRep();setTrendAverage('expense');`);
- assert.match(f.w.document.querySelector('#avg-key').textContent,/۷۵ تومان · ۲۰٪ بیشتر/);
+ assert.match(f.w.document.querySelector('#avg-key').textContent,/۷۵ تومان · تا روز ۱۵/);assert.match(f.w.document.querySelector('#trend-comparison').textContent,/۲۰٪ بیشتر/);
  assert.equal(f.w.document.querySelectorAll('.avg-rule').length,0);
  assert.equal(f.w.document.querySelector('#category-insight').dataset.cat,'food');
  f.run("openReportRows('expense',SM,SY,'food')");assert.match(f.w.document.querySelector('#ledger-bench').textContent,/۶۰ تومان/);
@@ -1080,4 +1085,13 @@ test('home, chart and expense ledger share the same cutoff; category history sep
  assert.match(txt('#category-history p'),/۱۸۰ تومان/);assert.match(txt('#ledger-summary'),/۱۳۰ تومان/);assert.deepEqual(copy(f.run('ledgerEntries(ledgerQuery).map(t=>t.id)')),['now']);
  f.run("openReportRows('income')");assert.equal(d.querySelector('#category-history').hidden,true);
  f.run("selectTrendMonth(trendAnchor-1);openReportRows('expense',SM,SY,'food')");assert.match(txt('#category-history p'),/۷۰ تومان/);assert.match(txt('#ledger-summary'),/۱۴۰ تومان/);assert.equal(f.run('JSON.stringify(ST)===snapshot'),true);
+});
+
+test('expense use is optional and survives edits and backup without changing amounts or category IDs',async t=>{
+ const f=setup(t);await f.run('init()');f.run(dailyBase+`const td=today();SY=td.y;SM=td.m-1;ST.tx=[{id:'legacy',tp:'expense',cat:'e7',a:20,day:1,m:SM,y:SY,accId:'a'}];openQuick();qaCatPick('e7');document.getElementById('qa-amt').value='80';document.getElementById('qa-acc').value='a';document.getElementById('qa-use').value='durable'`);await f.run('qaSave()');
+ const tx=f.run('ST.tx[1].id');f.w.key49=tx;
+ f.run("openReportRows('expense')");let split=f.w.document.getElementById('expense-split');assert.match(split.textContent,/خرید بادوام۸۰ تومان/);assert.match(split.textContent,/تعیین‌نشده۲۰ تومان/);
+ f.run("edTx(key49);document.getElementById('t-use').value='current'");await f.run("finishSaveTx(80,'e7','',td.d,SM,SY,'a')");
+ const backup=copy(f.run('ST'));f.w.back49=backup;await f.run('applyBackupObject(back49)');assert.equal(f.run("ST.tx.find(x=>x.id===key49).expenseUse"),'current');
+ assert.equal(f.run("ST.tx.find(x=>x.id==='legacy').expenseUse"),undefined);assert.equal(f.run("ST.tx.find(x=>x.id===key49).cat"),'e7');assert.equal(f.run("calcAccBalance('a')"),-100);assert.equal(f.run('totals(ST.tx).e'),100);
 });

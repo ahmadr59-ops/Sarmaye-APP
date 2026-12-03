@@ -376,6 +376,7 @@ button:active:not(:disabled){filter:brightness(.9)}button:disabled{cursor:wait}
 .report-plot-meta{display:flex;align-items:center;justify-content:space-between;gap:6px;flex-wrap:wrap;margin:10px 0 4px}.report-plot-meta #trend-unit{color:var(--t2)}.report-sr{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%)}#report-trend .report-guide,#report-categories .report-guide{margin:0;border-top:1px solid var(--border)}#s3 .report-guide summary{padding:10px 0;min-height:44px;font-size:13px;color:var(--pr)}
 .report-category-track{display:block}#report-categories .report-category{padding:7px 0}
 #trend-readout h3,#category-history h3{font-size:14px;margin:8px 0}#trend-readout .ux-row{margin:0}.report-net-line{min-height:44px;font-size:13px;color:var(--t2)}#category-insight{margin-bottom:12px;line-height:1.8}#category-history{margin:12px 0}.category-history-row{display:grid;grid-template-columns:minmax(0,1fr) minmax(30px,.8fr) minmax(0,1.15fr);align-items:center;gap:8px;padding:5px 0;font-size:12px}.category-history-row>span:last-child{text-align:end;overflow-wrap:anywhere}.history-track{background:var(--prl);border-radius:6px;height:6px;overflow:hidden}.history-track i{background:var(--pr);display:block;height:100%}
+#avg-key.mean-has-line:before{content:"";display:inline-block;width:18px;border-top:2px dashed var(--t1);vertical-align:middle;margin-inline-end:6px}#avg-controls summary{font-weight:700;line-height:1.75}#avg-wrap button[aria-pressed=true]{background:var(--pr);color:white}#avg-wrap{flex-wrap:wrap}#invest-overlay-label{display:flex;align-items:center;gap:8px;min-height:44px;font-size:13px;color:var(--t2)}#invest-overlay{width:18px;height:18px;accent-color:var(--pr)}#bch .plot i.invest-bar,#trend-legend span:nth-child(3):before{background:var(--pr)}#expense-split{margin:8px 0}
 </style>
 </head>
 <body>
@@ -546,11 +547,14 @@ button:active:not(:disabled){filter:brightness(.9)}button:disabled{cursor:wait}
   <section class="card" id="report-trend" aria-label="روند شش‌ماهه">
     <h2 class="report-section-title">روند شش‌ماهه</h2>
     <div id="trend-switch" role="group" aria-label="نمای نمودار"><button type="button" data-mode="pnl" onclick="switchTrend('pnl')">درآمد و هزینه</button><button type="button" data-mode="invest" onclick="switchTrend('invest')">سرمایه‌گذاری</button></div>
+    <details id="avg-controls" class="report-guide"><summary><span id="avg-key" aria-live="polite"></span></summary><div id="avg-wrap" role="group" aria-label="انتخاب میانگین">
+      <button type="button" class="qchip" data-avg="expense" onclick="setTrendAverage('expense')">هزینه</button><button type="button" class="qchip" data-avg="income" onclick="setTrendAverage('income')">درآمد</button><button type="button" class="qchip" data-avg="off" onclick="setTrendAverage('off')">خاموش</button>
+    </div><div id="trend-comparison" class="ux-note"></div></details>
     <div class="report-plot-meta"><div id="trend-legend"></div><span id="trend-unit"></span></div>
     <div class="chart-frame"><div id="trend-axis" aria-hidden="true"></div><div id="bch" aria-label="انتخاب ماه نمودار" aria-describedby="report-trend-period"></div></div>
     <div id="trend-readout" aria-live="polite"></div><div id="report-loan-note"></div>
-    <span id="report-trend-period" class="report-sr"></span><p id="avg-key" class="ux-note" hidden></p>
-    <details id="avg-controls" class="report-guide"><summary>مقایسه با میانگین</summary><label id="avg-wrap" class="ux-note">میانگین <select id="trend-avg" aria-label="نمایش میانگین" onchange="setTrendAverage(this.value)"><option value="off">خاموش</option><option value="expense">هزینه</option><option value="income">درآمد</option></select></label><div id="trend-comparison"></div></details>
+    <span id="report-trend-period" class="report-sr"></span><label id="invest-overlay-label"><input type="checkbox" id="invest-overlay" onchange="renderReportTrend(trendAnchor)"> نمایش واریز به سرمایه‌گذاری</label>
+
     <div id="trend-detail" aria-live="polite"></div>
   </section>
   <div class="card" id="report-categories"></div></div>
@@ -704,7 +708,7 @@ button:active:not(:disabled){filter:brightness(.9)}button:disabled{cursor:wait}
   <label id="tamlakw" style="display:none;align-items:center;gap:8px;font-size:13px;margin:-4px 2px 12px"><input type="checkbox" id="tamlak" style="width:18px;height:18px"> ارسال به «املاک» (پرداخت اجارهٔ مستأجر)</label>
   <div id="tamlaksent" style="display:none;font-size:12.5px;color:var(--gr);font-weight:700;margin:-4px 2px 12px">✓ این واریز قبلاً به «املاک» ارسال شده است</div>
   <div class="fg"><label>مبلغ (تومان)</label><input type="text" id="tamt" inputmode="numeric" autocomplete="off" placeholder="مثال: ۵٬۰۰۰٬۰۰۰" oninput="qaFmt(this)"></div>
-  <div class="fg"><label>توضیحات</label><input type="text" id="tdsc" placeholder="اختیاری"></div>
+  <div class="fg" id="t-use-wrap"><label for="t-use">نوع هزینه (اختیاری)</label><select id="t-use"><option value="">تعیین‌نشده</option><option value="current">هزینهٔ جاری</option><option value="durable">خرید بادوام (مثل لپ‌تاپ یا یخچال)</option></select></div><div class="fg"><label>توضیحات</label><input type="text" id="tdsc" placeholder="اختیاری"></div>
   <div class="fg" id="acc-select-wrap">
     <label>حساب بانکی (اختیاری)</label>
     <select id="tacc">
@@ -759,7 +763,7 @@ button:active:not(:disabled){filter:brightness(.9)}button:disabled{cursor:wait}
     <details class="ux-more" id="qa-fee-more"><summary>کارمزد بانکی (اختیاری)</summary><label for="qa-fee">کارمزد از حساب مبدأ، به تومان</label><input id="qa-fee" inputmode="numeric" placeholder="۰" oninput="transferPreview('qa')"></details><p class="ux-note" aria-live="polite" id="qa-preview"></p>
     <label id="qa-sfw" style="display:none;align-items:center;gap:8px;font-size:13px;margin:-4px 2px 12px"><input type="checkbox" id="qa-sf" style="width:18px;height:18px"> ارسال به «صرافی» (پرداخت/دریافت یک معاملهٔ ارز)</label>
   </div>
-  <details id="qa-more" class="ux-more"><summary>تاریخ امروز است · توضیح و تاریخ دیگر</summary><div class="fg"><label>توضیح (اختیاری)</label><input id="qa-dsc" type="text"></div>
+  <details id="qa-more" class="ux-more"><summary>جزئیات بیشتر · تاریخ، توضیح و نوع هزینه</summary><div class="fg" id="qa-use-wrap"><label for="qa-use">نوع هزینه (اختیاری)</label><select id="qa-use"><option value="">تعیین‌نشده</option><option value="current">هزینهٔ جاری</option><option value="durable">خرید بادوام (مثل لپ‌تاپ یا یخچال)</option></select></div><div class="fg"><label>توضیح (اختیاری)</label><input id="qa-dsc" type="text"></div>
   <div class="fg"><label>تاریخ <button type="button" class="qchip" style="padding:2px 10px;margin-inline-start:6px;font-size:12px" onclick="qaToday()">امروز</button></label>
     <div style="display:grid;grid-template-columns:1fr 1.4fr 1.1fr;gap:8px">
       <select id="qa-day" aria-label="روز"></select><select id="qa-mon" onchange="qaDays()" aria-label="ماه"></select><select id="qa-yr" onchange="qaDays()" aria-label="سال"></select>
@@ -1374,7 +1378,7 @@ button:active:not(:disabled){filter:brightness(.9)}button:disabled{cursor:wait}
 
 <!-- Theme picker -->
 
-<div class="ov" id="ledgerm" role="dialog" aria-modal="true" aria-labelledby="ledger-title"><div class="mdl"><div class="mh"></div><h2 id="ledger-title"></h2><section id="category-history" hidden aria-label="روند هزینهٔ دسته"></section><p id="ledger-bench" class="ux-note" hidden></p><p id="ledger-summary" class="ux-note"></p><div id="ledger-list"></div><button id="ledger-more" class="btn btns" onclick="ledgerLimit+=80;renderLedger()">نمایش بیشتر</button><button class="btn btns" onclick="cls('ledgerm')">بستن</button></div></div>
+<div class="ov" id="ledgerm" role="dialog" aria-modal="true" aria-labelledby="ledger-title"><div class="mdl"><div class="mh"></div><h2 id="ledger-title"></h2><section id="category-history" hidden aria-label="روند هزینهٔ دسته"></section><p id="ledger-bench" class="ux-note" hidden></p><div id="expense-split" hidden></div><p id="ledger-summary" class="ux-note"></p><div id="ledger-list"></div><button id="ledger-more" class="btn btns" onclick="ledgerLimit+=80;renderLedger()">نمایش بیشتر</button><button class="btn btns" onclick="cls('ledgerm')">بستن</button></div></div>
 <div class="ov" id="txdetailm" role="dialog" aria-modal="true" aria-labelledby="txdetail-title"><div class="mdl"><div class="mh"></div><h2 id="txdetail-title">جزئیات تراکنش</h2><div id="txdetail-body"></div><div class="ux-actions"><button id="txdetail-edit" class="btn btnp" onclick="editDetailedTx()">ویرایش</button><button id="txdetail-repeat" class="btn btns" onclick="repeatTransaction(detailTxId)">ثبت مشابه با تاریخ امروز</button></div><button class="btn btns" onclick="cls('txdetailm')">بستن</button></div></div>
 <div class="ov" id="balancecorrectionm" role="dialog" aria-modal="true" aria-labelledby="balancecorrection-title"><div class="mdl"><h2 id="balancecorrection-title">اصلاح موجودی فعلی</h2><p id="balancecorrection-current" class="ux-note"></p><label for="balancecorrection-amount">موجودی صحیح (تومان)</label><input id="balancecorrection-amount" class="inp" inputmode="decimal" dir="ltr"><p class="ux-note">اختلاف با تاریخ امروز در گردش حساب ثبت می‌شود؛ درآمد یا هزینه محسوب نمی‌شود. اگر تراکنشی ثبت نشده، ابتدا آن را ثبت کنید.</p><p id="balancecorrection-error" role="alert" class="review-error" hidden></p><button class="btn btnp" id="balancecorrection-save" onclick="saveBalanceCorrection()">بررسی و ثبت اصلاح</button><button class="btn btns" onclick="cls('balancecorrectionm')">انصراف</button></div></div>
 <div class="ov" id="bridgem" role="dialog" aria-modal="true" aria-labelledby="bridge-title"><div class="mdl"><div class="mh"></div><h2 id="bridge-title">اتصال به املاک و صرافی</h2><div id="bridge-body"></div><button class="btn btns" onclick="cls('bridgem')">بستن</button></div></div>
@@ -2021,7 +2025,7 @@ const BANK_STYLE={
 };
 // Fixed id for the auto-created savings account (savings modeled as a transfer, not an expense)
 const SAVINGS_ACC_ID='sav_main';
-const APP_VERSION='v24.48';
+const APP_VERSION='v24.49';
 const SCHEMA_VERSION=2;
 const BANK_LOGO={
   'بانک ملی':'bank-meli.png',
@@ -2593,8 +2597,13 @@ function fillCat(id,tp){
 // v24.29: an expense that came from «صرافی» (خرج ارزی) — only its category is editable here
 function txLock(on){['tamt','tdsc','tday','tmon','tyr','tacc','bi','be'].forEach(id=>{const e=document.getElementById(id);if(e){e.disabled=on;e.style.opacity=on?'.55':'';}});
   const d=document.getElementById('dtxb');if(d&&on)d.style.display='none';}
+function applyExpenseUse(t,id){
+ const value=document.getElementById(id)?.value;
+ if(t.tp==='expense'&&isPnL(t)&&['current','durable'].includes(value))t.expenseUse=value;else delete t.expenseUse;
+}
+function expenseUseName(t){return t.expenseUse==='current'?'هزینهٔ جاری':t.expenseUse==='durable'?'خرید بادوام':'تعیین‌نشده';}
 function openTx(){
-  txLock(false);etx=null;document.getElementById('tx-src').innerHTML='';
+  txLock(false);etx=null;document.getElementById('t-use').value='';document.getElementById('tx-src').innerHTML='';
   document.getElementById('txmt').textContent='تراکنش جدید';
   document.getElementById('tamt').value='';document.getElementById('tdsc').value='';
   document.getElementById('dtxb').style.display='none';
@@ -2613,7 +2622,7 @@ function edTx(id){
   document.getElementById('txmt').textContent='ویرایش تراکنش';
   document.getElementById('tamt').value=nf(t.a);document.getElementById('tdsc').value=t.dsc||'';
   document.getElementById('tday').value=t.day;document.getElementById('tyr').value=t.y||1404;
-  fillMon('tmon',t.m);styp(t.tp);
+  fillMon('tmon',t.m);styp(t.tp);document.getElementById('t-use').value=t.expenseUse||'';
   setTimeout(()=>{const sel=document.getElementById('tcat');
     // v24.9: special categories (پول پیش، اصل وام، …) are not in the list — show them so the record stays editable
     if(t.cat&&![...sel.options].some(o=>o.value===t.cat)){const SP={deposit:'پول پیش (ودیعه)',revaluation:'به‌روزرسانی ارزش',loan:'اصل قسط وام',opening:'موجودی اولیه',transfer:'انتقال'};
@@ -2634,7 +2643,9 @@ function tAmlakUI(){
   if(isRent&&!done)document.getElementById('tamlak').checked=false;
 }
 function styp(tp){
-  txtp=tp;setTimeout(tAmlakUI,40);
+  txtp=tp;const orig=etx&&ST.tx.find(x=>x.id===etx);
+  document.getElementById('t-use-wrap').hidden=tp!=='expense'||!!(orig&&(!isPnL(orig)||orig.sfSpend));
+  setTimeout(tAmlakUI,40);
   document.getElementById('bi').className='tb'+(tp==='income'?' ti':'');
   document.getElementById('be').className='tb'+(tp==='expense'?' te':'');
   fillCat('tcat',tp);
@@ -2687,6 +2698,7 @@ async function finishSaveTx(a,cat,dsc,day,m,y,accId){
     rec.contractId=orig.contractId;rec.propertyId=orig.propertyId;rec.rentPeriod=orig.rentPeriod;rec.nature='operating';}
   if(orig&&orig.isOpening){rec.isOpening=true;rec.tp=orig.tp;rec.cat='opening';}
   if(orig&&orig.sfSpend)Object.assign(rec,{tp:orig.tp,a:orig.a,dsc:orig.dsc,day:orig.day,m:orig.m,y:orig.y,accId:orig.accId}); // v24.29: owned by «صرافی»
+  if(!orig?.sfSpend)applyExpenseUse(rec,'t-use');
   if(etx){const idx=ST.tx.findIndex(t=>t.id===etx);if(idx>=0)ST.tx[idx]=rec;else ST.tx.push(rec);}
   else ST.tx.push(rec);
   // Keep the tenant payment record's amount in sync if this tx is linked to a rent payment
@@ -2704,7 +2716,7 @@ async function finishSaveTx(a,cat,dsc,day,m,y,accId){
    else if(orig&&orig.amlakSent&&(orig.a!==a||orig.day!==day||orig.m!==m||orig.y!==y))setTimeout(()=>ntf('ℹ️ این واریز به ارتباط املاک متصل است؛ وضعیت ارسال و مبلغ مقصد را بررسی کنید'),1600);}
   await sv();
   cls('txm');ntf('✅ ذخیره شد');
-  rDash();rTx();rTen();
+  rDash();rTx();rTen();if(curScreen===3)rRep(trendAnchor??(SY*12+SM));
 }
 async function delTx(){
   if(!etx)return;
@@ -4152,13 +4164,13 @@ function renderSmsQueue(){
     <div id="smsq-loan-accounting-note" style="font-size:12.5px;color:var(--t3);margin:-4px 2px 10px;line-height:1.7">اصل قسط از بدهی کم می‌شود؛ فقط سود به‌عنوان هزینه ثبت می‌شود.</div>
   </div>
   <div id="smsq-catw" class="fg"><label>دسته</label><select id="smsq-cat"></select><p id="smsq-cat-suggestion" class="ux-note" aria-live="polite"></p><button class="qchip" onclick="openSmsRules(smsqTp,true)">قاعده پیشنهاد دسته</button></div>
-  <details id="smsq-details" class="ux-more"><summary>اصلاح مبلغ، تاریخ و توضیح</summary><div class="fg"><label>مبلغ (تومان)</label><input id="smsq-amt" inputmode="numeric" value="${p.a||''}" oninput="smsReviewFieldsChanged()"></div>
+  <details id="smsq-details" class="ux-more"><summary>جزئیات پیامک · مبلغ، تاریخ و نوع هزینه</summary><div class="fg"><label>مبلغ (تومان)</label><input id="smsq-amt" inputmode="numeric" value="${p.a||''}" oninput="smsReviewFieldsChanged()"></div>
   <div class="dategrid">
     <div class="fg"><label>روز</label><select id="smsq-day" onchange="smsReviewFieldsChanged()">${DAY_OPTS()}</select></div>
     <div class="fg"><label>ماه</label><select id="smsq-mon" onchange="smsReviewFieldsChanged()"></select></div>
     <div class="fg"><label>سال</label><select id="smsq-yr" onchange="smsReviewFieldsChanged()">${YEAR_OPTS()}</select></div>
   </div>
-  <div class="fg"><label>توضیحات (اختیاری)</label><input id="smsq-dsc" type="text"></div>
+  <div class="fg" id="smsq-use-wrap"><label for="smsq-use">نوع هزینه (اختیاری)</label><select id="smsq-use"><option value="">تعیین‌نشده</option><option value="current">هزینهٔ جاری</option><option value="durable">خرید بادوام (مثل لپ‌تاپ یا یخچال)</option></select></div><div class="fg"><label>توضیحات (اختیاری)</label><input id="smsq-dsc" type="text"></div>
   </details><label id="smsq-amlakw" style="display:none;align-items:center;gap:8px;font-size:13px;margin:4px 0 10px"><input type="checkbox" id="smsq-amlak" style="width:18px;height:18px"> این واریز، اجارهٔ یک ملک است (ارسال به «املاک»)</label>
   <label id="smsq-depw" style="display:none;align-items:center;gap:8px;font-size:13px;margin:4px 0 10px"><input type="checkbox" id="smsq-dep-amlak" checked style="width:18px;height:18px"> در «املاک» هم ثبت شود (برای قرارداد مستأجر)</label>
   <div style="display:none" id="smsq-depnote"></div>
@@ -4171,7 +4183,7 @@ function renderSmsQueue(){
   fillMon('smsq-mon',p.d.m);document.getElementById('smsq-day').value=String(p.d.d);document.getElementById('smsq-yr').value=String(p.d.y);smsqSetTp(smsqTp);
 }
 function smsqSetTp(k){
-  smsqTp=k;if(k==='loan')refreshSmsLoanPlan();
+  smsqTp=k;document.getElementById('smsq-use-wrap').hidden=k!=='expense';if(k==='loan')refreshSmsLoanPlan();
   document.querySelectorAll('#smsq-tp .tb').forEach(b=>{const on=b.dataset.k===k;b.className='tb'+(on&&k==='income'?' ti':on&&k==='expense'?' te':'');b.style.background=on&&(k==='transfer'||k==='ignore')?'var(--prl)':'';b.style.color=on&&(k==='transfer'||k==='ignore')?'var(--pr)':'';});
   const isPL=k==='income'||k==='expense';
   document.getElementById('smsq-catw').style.display=isPL?'':'none';
@@ -4309,7 +4321,7 @@ async function smsqSaveImpl(){
   if(!cat){ntf('⚠️ دسته‌بندی را انتخاب کنید');hiErr('smsq-cat');return;}
   const dup=ST.tx.find(t=>!t.isTransfer&&!t.isOpening&&t.tp===smsqTp&&t.a===a&&t.day===day&&t.m===m&&t.y===y&&(t.accId||'')===acc);
   if(dup&&!confirm('تراکنشی با همین مبلغ، تاریخ و حساب قبلاً ثبت شده است. باز هم ثبت شود؟'))return;
-  const rec={id:uid(),tp:smsqTp,cat,a,dsc:dsc||((q.p.bank||'پیامک')+' (پیامک)'),day,m,y,accId:acc,nature:'operating',smsHash:q.hash};
+  const rec={id:uid(),tp:smsqTp,cat,a,dsc:dsc||((q.p.bank||'پیامک')+' (پیامک)'),day,m,y,accId:acc,nature:'operating',smsHash:q.hash};applyExpenseUse(rec,'smsq-use');
   ST.tx.push(rec);ST.smsCatHint[acc+'|'+smsqTp]=cat;
   if(smsqTp==='income'&&document.getElementById('smsq-amlak').checked){
     if(!ST.amlakOutbox)ST.amlakOutbox=[];
@@ -4413,7 +4425,7 @@ function rWeek(){
 let qaType='expense',qaCat='',qaDep='in';
 function qaDepDir(d){qaDep=d;['in','out'].forEach(k=>{const b=document.getElementById('qa-dep-'+k);if(b){b.style.background=k===d?'var(--pr)':'';b.style.color=k===d?'#fff':'';}});}
 function openQuick(){resetFeeForm('qa');
-  qaType='expense';qaCat='';document.getElementById('qa-more').open=false;
+  document.getElementById('qa-use').value='';qaType='expense';qaCat='';document.getElementById('qa-more').open=false;
   document.getElementById('qa-amt').value='';document.getElementById('qa-dsc').value='';
   qaToday();document.getElementById('qa-words').textContent='تومان';document.getElementById('qa-amlak').checked=false;
   const accs=activeAccounts();const last=accs.some(a=>a.id===ST.lastAccId)?ST.lastAccId:(accs.length===1?accs[0].id:'');
@@ -4425,7 +4437,7 @@ function openQuick(){resetFeeForm('qa');
   setTimeout(()=>document.getElementById('qa-amt').focus(),250);
 }
 function qaTp(k){
-  qaType=k;qaCat='';
+  qaType=k;qaCat='';document.getElementById('qa-use-wrap').hidden=k!=='expense';
   const tr=k==='transfer',dp=k==='deposit';
   document.getElementById('qa-depw').style.display=dp?'':'none';
   if(dp){document.getElementById('qa-trw').style.display='none';document.getElementById('qa-accw').style.display='';document.getElementById('qa-catw').style.display='none';
@@ -4490,7 +4502,7 @@ async function qaSave(){
   if(!(y>1380&&y<1500)||!(day>=1&&day<=jMaxDay(m,y))){qaErr(dateMsg(day,m,y));hiErr('qa-day');return;}
   const acc=document.getElementById('qa-acc').value;
   {const d=dupSameDay(qaType,a,acc,day,m,y);if(d&&!dupAsk(d))return;}
-  const rec={id:uid(),tp:qaType,cat:qaCat,a,dsc:document.getElementById('qa-dsc').value.trim(),day,m,y,accId:acc,nature:'operating'};ST.tx.push(rec);
+  const rec={id:uid(),tp:qaType,cat:qaCat,a,dsc:document.getElementById('qa-dsc').value.trim(),day,m,y,accId:acc,nature:'operating'};applyExpenseUse(rec,'qa-use');ST.tx.push(rec);
   let toAmlak=false;if(document.getElementById('qa-amlakw').style.display!=='none'&&document.getElementById('qa-amlak').checked){if(!ST.amlakOutbox)ST.amlakOutbox=[];
     const ac=(ST.accounts||[]).find(x=>x.id===acc);ST.amlakOutbox.push({id:uid(),sourceTxId:rec.id,kind:'rent',dir:'in',a,date:{y,m,d:day},bank:ac?ac.bank:'',acc:acc?getAccName(acc):'',createdAt:Date.now()});rec.amlakSent=1;toAmlak=true;}
   if(acc)ST.lastAccId=acc;
@@ -5139,14 +5151,14 @@ async function exportRentForAmlak(){
 function exportCSV(){
   const NAT={operating:'عملیاتی',transfer:'انتقال',opening:'موجودی اولیه',
     deposit:'ودیعه',loanDisbursement:'دریافت وام',loanPrincipal:'اصل قسط',loanUnsplit:'قسط بدون تفکیک اصل و سود',fx:'حواله ارزی'};
-  let csv='\uFEFFنوع,دسته‌بندی,مبلغ,توضیحات,روز,ماه,سال,حساب,نوع رکورد,ماهیت,در سود و زیان,دوره اجاره\n';
+  let csv='\uFEFFنوع,دسته‌بندی,مبلغ,توضیحات,روز,ماه,سال,حساب,نوع رکورد,ماهیت,در سود و زیان,دوره اجاره,نوع هزینه\n';
   ST.tx.forEach(t=>{
     const cat=getCat(t.tp,t.cat);
     const accName=t.accId?(((ST.accounts||[]).find(x=>x.id===t.accId)||{}).bank||''):'';
     const nat=natureOf(t);
     const kind=t.isOpening?'موجودی اولیه':t.fxId?'حواله ارزی':t.isTransfer?'انتقال':t.isRent?'اجاره':t.loanId?'وام':'عادی';
     const rp=t.rentPeriod?`${t.rentPeriod.y}/${pad2(t.rentPeriod.m+1)}`:'';
-    csv+=`"${t.tp==='income'?'درآمد':'هزینه'}","${cat.n}",${t.a},"${(t.dsc||'').replace(/"/g,'""')}",${t.day},${t.m+1},${t.y||1404},"${accName}","${kind}","${NAT[nat]||nat}","${isPnL(t)?'بله':'خیر'}","${rp}"\n`;
+    csv+=`"${t.tp==='income'?'درآمد':'هزینه'}","${cat.n}",${t.a},"${(t.dsc||'').replace(/"/g,'""')}",${t.day},${t.m+1},${t.y||1404},"${accName}","${kind}","${NAT[nat]||nat}","${isPnL(t)?'بله':'خیر'}","${rp}","${isPnL(t)&&t.tp==='expense'?expenseUseName(t):''}"\n`;
   });
   const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([csv],{type:'text/csv;charset=utf-8'}));
   a.download='sarmaye.csv';a.click();URL.revokeObjectURL(a.href);ntf('📥 CSV دانلود شد');
@@ -5323,6 +5335,7 @@ function validateBackup(p){
   }
   for(const t of p.tx){
     if(!obj(t)||!safeId(t.id)||!['income','expense'].includes(t.tp)||typeof t.a!=='number'||!Number.isFinite(t.a)||t.a<0||t.a>Number.MAX_SAFE_INTEGER)throw new Error('تراکنش نامعتبر در فایل');
+    if(t.expenseUse!==undefined&&!['current','durable'].includes(t.expenseUse))throw new Error('نوع هزینه در فایل معتبر نیست');
     if(!Number.isInteger(t.m)||t.m<0||t.m>11||!Number.isInteger(t.day)||t.day<1||t.day>jMaxDay(t.m,t.y||1404)||t.y!==undefined&&(!Number.isInteger(t.y)||t.y<1380||t.y>=1500))throw new Error('تاریخ تراکنش نامعتبر در فایل');
   }
   for(const k of ['income','expense'])for(const c of p.cats[k])if(!obj(c)||!safeId(c.id)||typeof c.n!=='string')throw new Error('دسته‌بندی نامعتبر در فایل');
@@ -6756,7 +6769,7 @@ function repeatTransaction(id){
   cls('txdetailm');cls('ledgerm');openQuick();qaTp(t.tp);qaCatPick(t.cat);
   document.getElementById('qa-amt').value=nf(t.a);document.getElementById('qa-dsc').value=t.dsc||'';
   document.getElementById('qa-acc').value=activeAccounts().some(a=>a.id===t.accId)?t.accId:'';
-  document.getElementById('qa-more').open=!!t.dsc;qaWords();
+  document.getElementById('qa-use').value=t.expenseUse||'';document.getElementById('qa-more').open=!!(t.dsc||t.expenseUse);qaWords();
   ntf('کپی آماده است؛ تاریخ امروز است. برای ثبت تأیید کنید');
 }
 function clearTxFilters(){
@@ -6818,6 +6831,10 @@ function renderLedger(){
   const cb=document.getElementById('ledger-bench');cb.hidden=!(q.mode==='report'&&q.m!==null&&q.tp==='expense'&&q.cat);
   renderCategoryHistory(q,!cb.hidden);
   cb.textContent=cb.hidden?'':benchText(reportBench(q.m,q.y,'expense'),q.cat);
+  const split=document.getElementById('expense-split');
+  split.hidden=!(q.mode==='report'&&q.tp==='expense'&&rows.length);
+  if(!split.hidden){const sums={current:0,durable:0,unknown:0};for(const t of rows)sums[['current','durable'].includes(t.expenseUse)?t.expenseUse:'unknown']+=t.a;
+   split.innerHTML=Object.entries(sums).map(([k,n])=>uxRow(expenseUseName({expenseUse:k}),money(n))).join('');}
   const init=q.mode==='account'?(ST.accounts.find(a=>a.id===q.id)?.initBalance||0):q.mode==='assets'?(ST.accounts||[]).reduce((n,a)=>n+(a.initBalance||0),0):0;
   const displayed=q.mode==='investMonth'&&q.series==='outgoing'||q.mode==='installmentCash'||q.mode==='loanUnsplit'||(q.mode==='report'||q.mode==='cashflow')&&q.tp==='expense'?-sum:sum+init;
   document.getElementById('ledger-summary').textContent=(q.mode==='bankDay'?'خالص گردش روز: ':'')+money(displayed)+' · '+toFa(rows.length)+' ثبت'+(q.throughDay?' · تا روز '+toFa(q.throughDay):'')+(q.mode==='account'?' · شامل موجودی اولیه و تعدیل ارزش':'');
@@ -6836,6 +6853,7 @@ function openTxDetails(id){
   if(pair&&feeOf(t))rows.push(uxRow('کارمزد از مبدأ',money(feeOf(t).a)));
   if(pair)rows.push(uxRow(t.tp==='expense'?'به حساب':'از حساب',getAccName(pair.accId)));
   if(isPnL(t))rows.push(uxRow('دسته',getCat(t.tp,t.cat).n));
+  if(isPnL(t)&&t.tp==='expense')rows.push(uxRow('نوع هزینه',expenseUseName(t)));
   if(t.rentPeriod)rows.push(uxRow('بابت اجاره ماه',fmtMonthYear(t.rentPeriod.m,t.rentPeriod.y)));
   if(pair)rows.push(uxRow('رسید بانکی دو طرف',toFa([t,pair].filter(x=>x.smsHash||x.src?.k==='sms').length)+' از ۲'));
   rows.push(uxRow('توضیح',t.dsc||'—'));
@@ -6877,6 +6895,7 @@ function reportCompare(b,cat=null){
 function benchText(b,cat=null){
  const {amount,avg,delta}=reportCompare(b,cat),label=cat!==null?'هزینهٔ این دسته':b.tp==='income'?'درآمد':'هزینه';
  const base=b.day?'تا روز '+toFa(b.day)+' در سه ماه قبل':'سه ماه قبل از ماه انتخاب‌شده';
+ if(!b.current.count&&avg!==null)return 'در بازهٔ انتخابی '+label+' ثبت نشده است؛ میانگین '+base+': '+money(Math.round(avg));
  if(!b.current.count)return 'در این بازه '+(b.tp==='income'?'درآمد':'هزینه')+' ثبت نشده است؛ داده کافی برای مقایسه نیست.';
  if(avg===null)return label+' ثبت‌شده: '+money(amount)+'؛ برای میانگین سه‌ماهه داده کافی نیست.';
  const pct=avg>0?Math.abs(delta/avg)*100:null;
@@ -6887,9 +6906,11 @@ function niceReportMax(v){
  if(!v)return 0;const power=10**Math.floor(Math.log10(v)),step=[1,2,2.5,5,10].find(x=>x*power>=v)||10;return step*power;
 }
 const trendMonthShort=['فرو','ارد','خرد','تیر','مرد','شهر','مهر','آبا','آذر','دی','بهم','اسف'];
-let trendAverage='off';
+const meanKey='sarmaye.report.mean';
+let trendAverage='expense';
+try{const saved=localStorage.getItem(meanKey);if(['off','expense','income'].includes(saved))trendAverage=saved;}catch{}
 function setTrendAverage(v){
- if(!['off','income','expense'].includes(v))return;trendAverage=v;renderReportTrend(trendAnchor??(SY*12+SM));
+ if(!['off','income','expense'].includes(v))return;trendAverage=v;try{localStorage.setItem(meanKey,v);}catch{}renderReportTrend(trendAnchor??(SY*12+SM));
 }
 function installmentCoverage(m,y){
  const n=today(),now=n.y*12+n.m-1,p=y*12+m;if(p>now)return null;
@@ -6933,40 +6954,44 @@ function selectTrendMonth(p){
  document.querySelector('#bch button[aria-pressed=true]')?.focus({preventScroll:true});
 }
 function renderReportTrend(end){
- trendAnchor=end;const invest=trendMode==='invest',index=invest?investmentIndex():null,months=[];
+ trendAnchor=end;const invest=trendMode==='invest',overlay=!invest&&document.getElementById('invest-overlay').checked,index=invest||overlay?investmentIndex():null,months=[];
  for(let p=end-5;p<=end;p++){
   const m=p%12,y=Math.floor(p/12),day=reportCutoff(m,y);
   if(invest){const r=investMonthRows(m,y,index),sum=rows=>rows.reduce((a,t)=>a+t.a,0);
    months.push({p,m,y,day,a:sum(r.incoming),b:sum(r.outgoing),value:r.value.reduce((a,t)=>a+signedAmount(t),0),valueCount:r.value.length,missing:r.unresolved});
-  }else{const f=totals(reportPeriodRows(m,y));months.push({p,m,y,day,a:f.i,b:f.e});}
+  }else{const f=totals(reportPeriodRows(m,y));const r=overlay?investMonthRows(m,y,index):null;months.push({p,m,y,day,a:f.i,b:f.e,c:r?r.incoming.reduce((n,t)=>n+t.a,0):0,out:r?r.outgoing.reduce((n,t)=>n+t.a,0):0,missing:r?.unresolved||0});}
  }
  const first=months[0],last=months[5],selected=months.find(x=>x.m===SM&&x.y===SY)||last,series=trendAverage==='income'?'income':'expense',bench=invest?null:reportBench(SM,SY,series);
- const ref=!invest&&trendAverage!=='off'&&bench.ready&&bench.current.count?reportCompare(bench).avg:null;
+ const ref=!invest&&trendAverage!=='off'&&bench.ready?reportCompare(bench).avg:null;
  const line=ref!==null&&!selected.day?ref:null;
- const ceiling=niceReportMax(Math.max(line||0,...months.map(x=>Math.max(x.a,x.b)))),max=ceiling||1;
+ const ceiling=niceReportMax(Math.max(line||0,...months.map(x=>Math.max(x.a,x.b,x.c||0)))),max=ceiling||1;
  const unit=ceiling>=1e9?1e9:ceiling>=1e6?1e6:ceiling>=1e3?1e3:1,fmtAxis=v=>Number((v/unit).toFixed(3)).toLocaleString('fa-IR');
  document.getElementById('trend-unit').textContent=(unit===1e9?'میلیارد تومان':unit===1e6?'میلیون تومان':unit===1e3?'هزار تومان':'تومان');
  document.getElementById('trend-axis').innerHTML=(ceiling?[ceiling,ceiling/2,0]:[0]).map(v=>'<span>'+fmtAxis(v)+'</span>').join('');
- document.getElementById('avg-controls').hidden=invest;document.getElementById('avg-wrap').hidden=invest;document.getElementById('trend-avg').value=trendAverage;
- const key=document.getElementById('avg-key');key.hidden=line===null&&!(ref!==null&&selected.day);key.textContent=line===null?(ref!==null&&selected.day?benchText(bench):''):'خط‌چین: میانگین '+(series==='income'?'درآمد':'هزینه')+' در سه ماه پیش از '+reportMonthLabel(SM,SY)+' · '+money(Math.round(line));
- const labels=invest?[investLabels.incoming,investLabels.outgoing]:['درآمد','هزینه'];
+ document.getElementById('avg-controls').hidden=invest;document.getElementById('avg-wrap').hidden=invest;document.getElementById('invest-overlay-label').hidden=invest;
+ document.querySelectorAll('#avg-wrap button').forEach(b=>b.setAttribute('aria-pressed',String(trendAverage===b.dataset.avg)));
+ const key=document.getElementById('avg-key'),seriesName=series==='income'?'درآمد':'هزینه';
+ key.textContent=invest?'':trendAverage==='off'?'میانگین: خاموش':('میانگین '+seriesName+' · '+(ref===null?'سابقهٔ کافی نیست':money(Math.round(ref)))+' · '+(selected.day?'تا روز '+toFa(selected.day)+' در سه ماه قبل':'سه ماه قبل'));
+ key.className=line===null?'':'mean-has-line';
+ const labels=invest?[investLabels.incoming,investLabels.outgoing]:['درآمد','هزینه',...(overlay?[investLabels.incoming]:[])];
  document.getElementById('report-trend').dataset.mode=trendMode;
  document.querySelectorAll('#trend-switch button').forEach(b=>b.setAttribute('aria-pressed',String(b.dataset.mode===trendMode)));
  document.getElementById('report-trend-period').textContent=reportMonthLabel(first.m,first.y)+' تا '+reportMonthLabel(last.m,last.y);
  document.getElementById('trend-legend').innerHTML=labels.map(l=>'<span>'+l+'</span>').join('');
- document.getElementById('bch').innerHTML=months.map(x=>`<button type="button" data-period="${x.p}" aria-pressed="${x===selected}" aria-label="${reportMonthLabel(x.m,x.y)}${x.day?' تا امروز':''}؛ ${labels[0]} ${money(x.a)}، ${labels[1]} ${money(x.b)}" onclick="selectTrendMonth(${x.p})"><span class="plot" aria-hidden="true">${line!==null&&!x.day?`<span class="avg-rule" style="bottom:${line/max*100}%"></span>`:''}<i style="height:${x.a/max*100}%"></i><i style="height:${x.b/max*100}%"></i></span><span class="month-name" aria-hidden="true"><span class="mn-full">${MFA[x.m]}</span><span class="mn-short">${trendMonthShort[x.m]}</span></span><small>${x.day?'تا امروز':x.y!==last.y?toFa(x.y):''}</small></button>`).join('');
+ document.getElementById('bch').innerHTML=months.map(x=>`<button type="button" data-period="${x.p}" aria-pressed="${x===selected}" aria-label="${reportMonthLabel(x.m,x.y)}${x.day?' تا امروز':''}؛ ${labels[0]} ${money(x.a)}، ${labels[1]} ${money(x.b)}${overlay?"، "+labels[2]+" "+money(x.c):""}" onclick="selectTrendMonth(${x.p})"><span class="plot" aria-hidden="true">${line!==null&&!x.day?`<span class="avg-rule" style="bottom:${line/max*100}%"></span>`:''}<i style="height:${x.a/max*100}%"></i><i style="height:${x.b/max*100}%"></i>${overlay?`<i class="invest-bar" style="height:${x.c/max*100}%"></i>`:""}</span><span class="month-name" aria-hidden="true"><span class="mn-full">${MFA[x.m]}</span><span class="mn-short">${trendMonthShort[x.m]}</span></span><small>${x.day?'تا امروز':x.y!==last.y?toFa(x.y):''}</small></button>`).join('');
  const row=(label,n,fn)=>`<button type="button" class="ux-link ux-row" onclick="${fn}"><span>${label}</span><b>${money(n)} ‹</b></button>`;
  const readout=document.getElementById('trend-readout');
  readout.hidden=invest;
  readout.innerHTML=invest?'':trendReadoutPeriod!==selected.p?'<p class="ux-note">برای دیدن مبلغ دقیق، یک ماه را لمس کنید.</p>':
    '<h3>'+reportMonthLabel(selected.m,selected.y)+(selected.day?' · تا امروز':'')+'</h3>'+row('درآمد',selected.a,"openReportRows('income')")+row('هزینه',selected.b,"openReportRows('expense')")+
+   (overlay?row(investLabels.incoming,selected.c,"openTrendInvestment('incoming')")+row(investLabels.outgoing,selected.out,"openTrendInvestment('outgoing')")+row(investLabels.net,selected.c-selected.out,"openTrendInvestment('net')")+(selected.missing?'<p class="ux-note">انتقال با طرف نامشخص در مبلغ سرمایه‌گذاری منظور نشده است.</p>':''):'')+
    '<button class="ux-link report-net-line" onclick="openReportRows(\'all\')">'+(selected.a<selected.b?'کسری درآمد نسبت به هزینه: ':'مازاد درآمد بر هزینه: ')+money(Math.abs(selected.a-selected.b))+' ‹</button>';
  document.getElementById('report-loan-note').hidden=invest;
  let info=invest
   ?row(labels[0],selected.a,"openTrendInvestment('incoming')")+row(labels[1],selected.b,"openTrendInvestment('outgoing')")+row(investLabels.net,selected.a-selected.b,"openTrendInvestment('net')")+(selected.valueCount?row(investLabels.value,selected.value,"openTrendInvestment('value')"):'<p class="ux-note">تغییر ارزش در این ماه ثبت نشده است.</p>')+(selected.missing?`<p class="ux-note">${toFa(selected.missing)} ثبت انتقال، طرف مقابلِ مشخصی ندارد و در جمع منظور نشده است.</p>`:'')
   :`<p class="ux-note">${benchText(bench)}</p>`;
  if(invest&&!Array.from(index.kinds.values()).includes('invest'))info='<p class="ux-note">در میان حساب‌های ثبت‌شده، حساب سرمایه‌گذاری شناسایی نشد.</p>';
- document.getElementById('trend-comparison').innerHTML=invest||(!key.hidden&&selected.day)?'':info;
+ document.getElementById('trend-comparison').innerHTML=invest||trendAverage==='off'?'':info;
  document.getElementById('trend-detail').innerHTML=invest?'<h3>'+reportMonthLabel(SM,SY)+'</h3>'+info:'';
 }
 
