@@ -377,7 +377,12 @@ button:active:not(:disabled){filter:brightness(.9)}button:disabled{cursor:wait}
 .report-category-track{display:block}#report-categories .report-category{padding:7px 0}
 #trend-readout h3,#category-history h3{font-size:14px;margin:8px 0}#trend-readout .ux-row{margin:0}.report-net-line{min-height:44px;font-size:13px;color:var(--t2)}#category-insight{margin-bottom:12px;line-height:1.8}#category-history{margin:12px 0}.category-history-row{display:grid;grid-template-columns:minmax(0,1fr) minmax(30px,.8fr) minmax(0,1.15fr);align-items:center;gap:8px;padding:5px 0;font-size:12px}.category-history-row>span:last-child{text-align:end;overflow-wrap:anywhere}.history-track{background:var(--prl);border-radius:6px;height:6px;overflow:hidden}.history-track i{background:var(--pr);display:block;height:100%}
 #avg-key.mean-has-line:before{content:"";display:inline-block;width:18px;border-top:2px dashed var(--t1);vertical-align:middle;margin-inline-end:6px}#avg-controls summary{font-weight:700;line-height:1.75}#avg-wrap button[aria-pressed=true]{background:var(--pr);color:white}#avg-wrap{flex-wrap:wrap}#bch .plot i.invest-bar,#trend-legend span:nth-child(3):before{background:var(--pr)}#expense-split{margin:8px 0}
-#report-trend{margin-inline:0;padding-inline:8px;border-inline:0;border-radius:0}#report-trend .chart-frame{grid-template-columns:2rem minmax(0,1fr)}#bch .plot,#trend-axis{height:126px}#bch .plot i{max-width:18px}#trend-readout .trend-values{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:4px}#trend-readout .trend-values button{display:block;text-align:start;padding:6px 3px;min-width:0;font-size:12px;min-height:44px}#trend-readout .trend-values b{display:block;overflow-wrap:anywhere}#report-loan-note:not(:empty){margin:10px 14px}
+#report-trend{margin-inline:0;padding-inline:8px;border-inline:0;border-radius:0}#report-trend .chart-frame{grid-template-columns:2rem minmax(0,1fr)}#report-trend{--plot-height:clamp(190px,32vh,280px);--plot-height:clamp(190px,32svh,280px)}
+@media(orientation:landscape) and (max-height:550px){#report-trend{--plot-height:clamp(140px,37vh,175px);--plot-height:clamp(140px,37svh,175px)}}
+#bch .plot,#trend-axis{height:var(--plot-height)}#trend-axis{display:block;position:relative;font-variant-numeric:tabular-nums}
+#trend-axis span{position:absolute;inset-inline:0;top:0;transform:translateY(-50%);line-height:1}
+#trend-axis span:nth-child(2){top:50%}#trend-axis span:last-child{top:100%}
+.chart-frame{padding-block-start:6px}#bch button:focus-visible{outline:2px solid var(--pr);outline-offset:-2px}#bch .plot i{max-width:18px}#trend-readout .trend-values{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:4px}#trend-readout .trend-values button{display:block;text-align:start;padding:6px 3px;min-width:0;font-size:12px;min-height:44px}#trend-readout .trend-values b{display:block;overflow-wrap:anywhere}#report-loan-note:not(:empty){margin:10px 14px}
 </style>
 </head>
 <body>
@@ -2025,7 +2030,7 @@ const BANK_STYLE={
 };
 // Fixed id for the auto-created savings account (savings modeled as a transfer, not an expense)
 const SAVINGS_ACC_ID='sav_main';
-const APP_VERSION='v24.50';
+const APP_VERSION='v24.51';
 const SCHEMA_VERSION=2;
 const BANK_LOGO={
   'بانک ملی':'bank-meli.png',

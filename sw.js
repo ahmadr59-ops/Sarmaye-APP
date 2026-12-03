@@ -1,4 +1,4 @@
-const CACHE = 'sarmaye-v24-50';
+const CACHE = 'sarmaye-v24-51';
 const FILES = [
   './',
   './index.html',
