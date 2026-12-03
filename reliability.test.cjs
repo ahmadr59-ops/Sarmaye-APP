@@ -339,7 +339,7 @@ test('learned SMS review keeps the simple path closed and saves the original sou
     ST.smsQueue=[{id:'q1',hash:'h1',raw:'فقط متن آزمایشی',sender:'BANK',p:{keys:['known'],bank:'بانک آزمایشی',a:50,tp:'expense',d:{y:1405,m:0,d:2}}}];openSmsQueue()`);
   assert.equal(f.w.document.getElementById('smsq-acc').value,'a');assert.equal(f.w.document.getElementById('smsq-cat').value,'e7');
   assert.equal(f.w.document.getElementById('smsq-details').open,false);
-  assert.equal(f.w.document.getElementById('smsq-use').value,'');f.w.document.getElementById('smsq-use').value='durable';
+  assert.equal(f.w.document.getElementById('smsq-use').value,'current');f.w.document.getElementById('smsq-use').value='durable';
   await f.run('smsqSave()');assert.equal(f.run('ST.smsQueue.length'),0);assert.equal(f.run('ST.tx.length'),1);
   assert.equal(f.run('ST.tx[0].expenseUse'),'durable');assert.equal(f.run('ST.tx[0].src.raw'),'فقط متن آزمایشی');assert.equal(f.run('ST.tx[0].smsHash'),'h1');
 });
@@ -1090,7 +1090,7 @@ test('home, chart and expense ledger share the same cutoff; category history sep
 test('expense use is optional and survives edits and backup without changing amounts or category IDs',async t=>{
  const f=setup(t);await f.run('init()');f.run(dailyBase+`const td=today();SY=td.y;SM=td.m-1;ST.tx=[{id:'legacy',tp:'expense',cat:'e7',a:20,day:1,m:SM,y:SY,accId:'a'}];openQuick();qaCatPick('e7');document.getElementById('qa-amt').value='80';document.getElementById('qa-acc').value='a';document.getElementById('qa-use').value='durable'`);await f.run('qaSave()');
  const tx=f.run('ST.tx[1].id');f.w.key49=tx;
- f.run("openReportRows('expense')");let split=f.w.document.getElementById('expense-split');assert.match(split.textContent,/خرید بادوام۸۰ تومان/);assert.match(split.textContent,/تعیین‌نشده۲۰ تومان/);
+ f.run("openReportRows('expense')");let split=f.w.document.getElementById('expense-split');assert.match(split.textContent,/خرید بادوام۸۰ تومان/);assert.match(split.textContent,/هزینهٔ جاری۲۰ تومان/);
  f.run("edTx(key49);document.getElementById('t-use').value='current'");await f.run("finishSaveTx(80,'e7','',td.d,SM,SY,'a')");
  const backup=copy(f.run('ST'));f.w.back49=backup;await f.run('applyBackupObject(back49)');assert.equal(f.run("ST.tx.find(x=>x.id===key49).expenseUse"),'current');
  assert.equal(f.run("ST.tx.find(x=>x.id==='legacy').expenseUse"),undefined);assert.equal(f.run("ST.tx.find(x=>x.id===key49).cat"),'e7');assert.equal(f.run("calcAccBalance('a')"),-100);assert.equal(f.run('totals(ST.tx).e'),100);
@@ -1100,9 +1100,9 @@ test('monthly expense stack reconciles with the filtered ledger after editing a 
  const f=setup(t);await f.run('init()');const d=f.w.document;
  f.run(dailyBase+`SY=1400;SM=4;curScreen=3;ST.tx=[['groceries',30,'current'],['fridge',60,'durable'],['desk',10,null]].map(([id,a,use])=>({id,tp:'expense',cat:'e7',a,day:1,m:SM,y:SY,accId:'a',...(use?{expenseUse:use}:{})}));rRep();selectTrendMonth(SY*12+SM)`);
  const bars=()=>Array.from(d.querySelectorAll('#bch button[aria-pressed=true] .expense-stack b'),el=>el.style.height);
- assert.deepEqual(bars(),['30%','60%','10%']);assert.match(d.querySelector('#avg-key').textContent,/کل هزینه/);
- f.run(d.querySelector('#trend-readout button[onclick*="unknown"]').getAttribute('onclick'));assert.deepEqual(copy(f.run('ledgerEntries(ledgerQuery).map(t=>t.id)')),['desk']);
- f.run("openTxDetails('desk');editDetailedTx();document.getElementById('t-use').value='durable'");await f.run("finishSaveTx(10,'e7','',1,SM,SY,'a')");
+ assert.deepEqual(bars(),['40%','60%']);assert.match(d.querySelector('#avg-key').textContent,/کل هزینه/);
+ f.run(d.querySelector('#trend-readout button[onclick*="current"]').getAttribute('onclick'));assert.deepEqual(copy(f.run('ledgerEntries(ledgerQuery).map(t=>t.id).sort()')),['desk','groceries']);
+ f.run("openTxDetails('desk');editDetailedTx()");assert.equal(d.getElementById('t-use').value,'current');d.getElementById('t-use').value='durable';await f.run("finishSaveTx(10,'e7','',1,SM,SY,'a')");
  assert.deepEqual(bars(),['30%','70%']);assert.equal(f.run("calcAccBalance('a')"),-100);
  f.run(d.querySelector('#trend-readout button[onclick*="durable"]').getAttribute('onclick'));assert.deepEqual(copy(f.run('ledgerEntries(ledgerQuery).map(t=>t.id).sort()')),['desk','fridge']);
  assert.match(d.querySelector('#ledger-summary').textContent,/۷۰ تومان/);
