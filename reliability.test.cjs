@@ -1001,9 +1001,9 @@ test('monthly investment trend counts only confirmed portfolio-boundary flows an
   f.run("openTrendInvestment('"+key+"')");assert.deepEqual(copy(f.run('ledgerEntries(ledgerQuery).map(x=>x.id).sort()')),ids);
   assert.ok(f.w.document.getElementById('ledger-summary').textContent.includes(amount));
  }
- f.run("switchTrend('pnl');document.getElementById('invest-overlay').checked=true;selectTrendMonth(trendAnchor)");
- assert.match(f.w.document.querySelector('#bch button[aria-pressed=true]').getAttribute('aria-label'),/واریز به سرمایه‌گذاری ۸۰۰ تومان/);
- assert.equal(f.w.document.querySelectorAll('.invest-bar').length,6);assert.match(f.w.document.querySelector('#trend-readout').textContent,/خالص واریز۷۱۰ تومان/);
+ f.run("showReportView('investTrend');showReportView('month');selectTrendMonth(trendAnchor)");
+ assert.match(f.w.document.querySelector('#bch button[aria-pressed=true]').getAttribute('aria-label'),/سرمایه‌گذاری ۸۰۰ تومان/);
+ assert.equal(f.w.document.querySelector('#invest-overlay'),null);assert.equal(f.w.document.querySelector('#report-loan-note').closest('[data-report-view]').dataset.reportView,'cash');assert.equal(f.w.document.querySelectorAll('.invest-bar').length,6);assert.match(f.w.document.querySelector('#trend-readout').textContent,/سرمایه‌گذاری۸۰۰ تومان/);
  assert.deepEqual(copy(f.run('totals(reportPeriodRows(0,1405))')),{i:0,e:0,b:0});f.run("switchTrend('invest')");
  assert.match(f.w.document.querySelector('#trend-detail').textContent,/طرف مقابل/);assert.equal(f.run('JSON.stringify(ST)===saved'),true);
 });
