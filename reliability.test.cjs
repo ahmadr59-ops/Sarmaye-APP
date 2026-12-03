@@ -1095,3 +1095,15 @@ test('expense use is optional and survives edits and backup without changing amo
  const backup=copy(f.run('ST'));f.w.back49=backup;await f.run('applyBackupObject(back49)');assert.equal(f.run("ST.tx.find(x=>x.id===key49).expenseUse"),'current');
  assert.equal(f.run("ST.tx.find(x=>x.id==='legacy').expenseUse"),undefined);assert.equal(f.run("ST.tx.find(x=>x.id===key49).cat"),'e7');assert.equal(f.run("calcAccBalance('a')"),-100);assert.equal(f.run('totals(ST.tx).e'),100);
 });
+
+test('monthly expense stack reconciles with the filtered ledger after editing a past purchase',async t=>{
+ const f=setup(t);await f.run('init()');const d=f.w.document;
+ f.run(dailyBase+`SY=1400;SM=4;curScreen=3;ST.tx=[['groceries',30,'current'],['fridge',60,'durable'],['desk',10,null]].map(([id,a,use])=>({id,tp:'expense',cat:'e7',a,day:1,m:SM,y:SY,accId:'a',...(use?{expenseUse:use}:{})}));rRep();selectTrendMonth(SY*12+SM)`);
+ const bars=()=>Array.from(d.querySelectorAll('#bch button[aria-pressed=true] .expense-stack b'),el=>el.style.height);
+ assert.deepEqual(bars(),['30%','60%','10%']);assert.match(d.querySelector('#avg-key').textContent,/کل هزینه/);
+ f.run(d.querySelector('#trend-readout button[onclick*="unknown"]').getAttribute('onclick'));assert.deepEqual(copy(f.run('ledgerEntries(ledgerQuery).map(t=>t.id)')),['desk']);
+ f.run("openTxDetails('desk');editDetailedTx();document.getElementById('t-use').value='durable'");await f.run("finishSaveTx(10,'e7','',1,SM,SY,'a')");
+ assert.deepEqual(bars(),['30%','70%']);assert.equal(f.run("calcAccBalance('a')"),-100);
+ f.run(d.querySelector('#trend-readout button[onclick*="durable"]').getAttribute('onclick'));assert.deepEqual(copy(f.run('ledgerEntries(ledgerQuery).map(t=>t.id).sort()')),['desk','fridge']);
+ assert.match(d.querySelector('#ledger-summary').textContent,/۷۰ تومان/);
+});
