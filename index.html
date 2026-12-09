@@ -397,8 +397,9 @@ button:active:not(:disabled){filter:brightness(.9)}button:disabled{cursor:wait}
   <div style="color:#fff;font-family:'Vazirmatn',sans-serif;font-weight:800;font-size:16px;margin-bottom:4px">سرمایه قفل است</div>
   <div id="lockmsg" style="color:rgba(255,255,255,.6);font-family:'Vazirmatn',sans-serif;font-size:12.5px;margin-bottom:20px">کد امنیتی را وارد کنید</div>
   <input id="lockpin" type="password" inputmode="numeric" maxlength="8" autocomplete="off" style="width:180px;text-align:center;letter-spacing:6px;font-size:20px;padding:12px;border-radius:14px;border:1.5px solid rgba(255,255,255,.25);background:rgba(255,255,255,.08);color:#fff;font-family:'Vazirmatn',sans-serif" onkeydown="if(event.key==='Enter')submitLockPin()">
-  <button onclick="submitLockPin()" style="margin-top:14px;width:180px;padding:11px;border-radius:14px;border:none;background:linear-gradient(145deg,#2E83DE,#0D4DB5);color:#fff;font-family:'Vazirmatn',sans-serif;font-weight:700;font-size:14px;cursor:pointer">ورود</button>
-  <button onclick="confirmForgotPin()" style="margin-top:12px;background:none;border:none;color:rgba(255,255,255,.45);font-family:'Vazirmatn',sans-serif;font-size:12px;cursor:pointer">کد را فراموش کرده‌ام</button>
+  <button type="button" id="lock-submit-btn" onclick="submitLockPin()" style="margin-top:14px;width:180px;padding:11px;border-radius:14px;border:none;background:linear-gradient(145deg,#2E83DE,#0D4DB5);color:#fff;font-family:'Vazirmatn',sans-serif;font-weight:700;font-size:14px;cursor:pointer">ورود</button>
+  <button type="button" id="lockbio" onclick="unlockWithBiometric()" style="display:none;margin-top:10px;width:180px;padding:10px 12px;border-radius:14px;border:1px solid rgba(255,255,255,.28);background:rgba(255,255,255,.10);color:#fff;font-family:'Vazirmatn',sans-serif;font-weight:700;font-size:12.5px;cursor:pointer">ورود با اثر انگشت / چهره</button>
+  <button type="button" onclick="confirmForgotPin()" style="margin-top:12px;background:none;border:none;color:rgba(255,255,255,.45);font-family:'Vazirmatn',sans-serif;font-size:12px;cursor:pointer">کد را فراموش کرده‌ام</button>
 </div>
 
 <div class="app">
@@ -633,6 +634,10 @@ button:active:not(:disabled){filter:brightness(.9)}button:disabled{cursor:wait}
     <button class="btn btns" style="margin:0" onclick="openCatMgr('expense')">هزینه‌ها <span id="cat-exp-count" style="font-size:12px;opacity:.75"></span></button>
   </div>
   <div class="sg-div"></div>
+  <div class="sg-lbl">تراکنش‌های تکراری</div>
+  <div class="sg-txt" id="rec-count"></div>
+  <button class="btn btns" onclick="cls('setm');openRecurring()">مدیریت تراکنش‌های تکراری</button>
+  <div class="sg-div"></div>
   <details id="settings-advanced" class="ux-more"><summary>ورود داده و ابزارهای پیشرفته</summary>
     <p class="sg-txt">خروجی CSV در «گزارش» و پشتیبان و بازیابی در «بیشتر ← پشتیبان و بازیابی» قرار دارند.</p>
     <button class="btn btns" onclick="cls('setm');openSms()">ورود دستی متن پیامک</button>
@@ -753,8 +758,15 @@ button:active:not(:disabled){filter:brightness(.9)}button:disabled{cursor:wait}
 <div class="mdl">
   <div class="mh"></div>
   <div class="ttog" id="qa-tp" style="grid-template-columns:repeat(4,1fr)"><button class="tb te" data-k="expense" onclick="qaTp('expense')">هزینه</button><button class="tb" data-k="income" onclick="qaTp('income')">درآمد</button><button class="tb" data-k="transfer" onclick="qaTp('transfer')">انتقال</button><button class="tb" data-k="deposit" onclick="qaTp('deposit')">پول پیش</button></div>
-  <input id="qa-amt" inputmode="numeric" autocomplete="off" placeholder="۰" oninput="qaFmt(this);qaWords();transferPreview('qa')" style="width:100%;font-size:32px;font-weight:800;text-align:center;border:none;background:transparent;color:var(--t1);outline:none;font-family:'Vazirmatn',sans-serif;margin:10px 0 0">
-  <div id="qa-words" style="text-align:center;font-size:13px;color:var(--t3);margin-bottom:12px;min-height:20px">تومان</div>
+  <input id="qa-amt" inputmode="numeric" autocomplete="off" placeholder="۰" oninput="qaAmtInput(this);qaWords();transferPreview('qa')" onkeydown="if(event.key==='='||event.key==='Enter'){event.preventDefault();qaCommitExpr();}" style="width:100%;font-size:32px;font-weight:800;text-align:center;border:none;background:transparent;color:var(--t1);outline:none;font-family:'Vazirmatn',sans-serif;margin:10px 0 0">
+  <div id="qa-words" style="text-align:center;font-size:13px;color:var(--t3);margin-bottom:8px;min-height:20px">تومان</div>
+  <div id="qa-fastbar" role="group" aria-label="کلیدهای سریع مبلغ و ماشین‌حساب" style="display:grid;grid-template-columns:1.35fr 1.35fr .9fr .9fr .9fr;gap:6px;margin-bottom:12px">
+    <button type="button" class="qchip" id="qa-k-thousand" onmousedown="event.preventDefault()" onclick="qaScaleLast(1000)">هزار (۰۰۰)</button>
+    <button type="button" class="qchip" id="qa-k-million" onmousedown="event.preventDefault()" onclick="qaScaleLast(1000000)">میلیون</button>
+    <button type="button" class="qchip" id="qa-k-plus" aria-label="جمع" onmousedown="event.preventDefault()" onclick="qaAppendOp('+')">＋</button>
+    <button type="button" class="qchip" id="qa-k-minus" aria-label="تفریق" onmousedown="event.preventDefault()" onclick="qaAppendOp('-')">−</button>
+    <button type="button" class="qchip" id="qa-k-eq" aria-label="مساوی" onmousedown="event.preventDefault()" onclick="qaCommitExpr()">＝</button>
+  </div>
   <div class="fg" id="qa-catw"><label>دسته</label><div id="qa-chips" class="ux-chips"></div><select id="qa-cat" onchange="qaCatPick(this.value)"></select></div>
   <label id="qa-amlakw" style="display:none;align-items:center;gap:8px;font-size:13px;margin:-4px 2px 12px"><input type="checkbox" id="qa-amlak" style="width:18px;height:18px"> ارسال به «املاک» (پرداخت اجارهٔ مستأجر)</label>
   <div id="qa-depw" style="display:none">
@@ -1137,7 +1149,17 @@ button:active:not(:disabled){filter:brightness(.9)}button:disabled{cursor:wait}
 
 <div class="ntf" id="ntf"></div>
 
-<!-- MODAL: Recurring reminder detail -->
+<!-- MODAL: Recurring list & reminder detail -->
+<div class="ov" id="reclistm" role="dialog" aria-modal="true" aria-labelledby="reclist-title">
+<div class="mdl">
+  <div class="mh"></div>
+  <h2 id="reclist-title">تراکنش‌های تکراری</h2>
+  <p class="ux-note">در روز سررسید هر ماه در «کارهای من» نمایش داده می‌شوند؛ هیچ تراکنشی بدون تأیید شما خودکار ثبت نمی‌شود.</p>
+  <div id="reclist-body" style="margin-bottom:14px"></div>
+  <button class="btn btnp" onclick="openRec(null)">➕ تراکنش تکراری جدید</button>
+  <button class="btn btns" onclick="cls('reclistm')">بستن</button>
+</div>
+</div>
 <div class="ov" id="recm">
 <div class="mdl">
   <div class="mh"></div>
@@ -1146,12 +1168,14 @@ button:active:not(:disabled){filter:brightness(.9)}button:disabled{cursor:wait}
     <button class="tb ti" id="rbi" onclick="rtyp('income')"><svg viewBox="0 0 24 24"><path d="M12 19V5M5 12l7-7 7 7"/></svg>درآمد</button>
     <button class="tb" id="rbe" onclick="rtyp('expense')"><svg viewBox="0 0 24 24"><path d="M12 5v14M5 12l7 7 7-7"/></svg>هزینه</button>
   </div>
-  <div class="fg"><label>دسته‌بندی</label><select id="rcat"></select></div>
-  <div class="fg"><label>مبلغ (تومان)</label><input type="number" id="ramt" inputmode="numeric"></div>
-  <div class="fg"><label>توضیحات / عنوان</label><input type="text" id="rdsc" placeholder="مثال: اشتراک اینترنت"></div>
-  <div class="fg"><label>روز سررسید در ماه</label><input type="number" id="rday" min="1" max="31" inputmode="numeric" placeholder="مثال: 5"></div>
+  <div class="fg"><label for="rcat">دسته‌بندی</label><select id="rcat"></select></div>
+  <div class="fg"><label for="ramt">مبلغ (تومان)</label><input type="text" id="ramt" inputmode="numeric" autocomplete="off" placeholder="مثال: ۵۰۰٬۰۰۰" oninput="qaFmt(this)"></div>
+  <div class="fg"><label for="rdsc">توضیحات / عنوان</label><input type="text" id="rdsc" placeholder="مثال: اشتراک اینترنت"></div>
+  <div class="fg"><label for="racc">حساب پیش‌فرض (اختیاری)</label><select id="racc"><option value="">بدون حساب پیش‌فرض</option></select></div>
+  <div class="fg"><label for="rday">روز سررسید در ماه</label><input type="number" id="rday" min="1" max="31" inputmode="numeric" placeholder="مثال: ۵"></div>
+  <label class="ux-row"><span>یادآوری ماهانه فعال باشد</span><input type="checkbox" id="ractive" checked></label>
   <button class="btn btnp" onclick="saveRec()">ذخیره</button>
-  <button class="btn btns" onclick="cls('recm')">انصراف</button>
+  <button class="btn btns" onclick="cls('recm');openRecurring()">انصراف</button>
   <button class="btn btnd" id="drecb" style="display:none" onclick="delRec()"><svg viewBox="0 0 24 24"><path d="M3 6h18M8 6V4a2 2 0 012-2h4a2 2 0 012 2v2m3 0v14a2 2 0 01-2 2H7a2 2 0 01-2-2V6h14z"/></svg>حذف</button>
 </div>
 </div>
@@ -1160,17 +1184,31 @@ button:active:not(:disabled){filter:brightness(.9)}button:disabled{cursor:wait}
 <div class="ov" id="secm">
 <div class="mdl">
   <div class="mh"></div>
-  <h2>قفل ورود</h2><p class="ux-note">این کد، ورود به رابط برنامه را محدود می‌کند؛ اطلاعات ذخیره‌شده روی دستگاه را رمزگذاری نمی‌کند.</p>
+  <h2>قفل ورود</h2><p class="ux-note">این کد، ورود به برنامه را محدود می‌کند، در پس‌زمینه خودکار قفل می‌شود و توکن/رمز GitHub روی این دستگاه را رمزنگاری می‌کند (داده‌های تراکنش در IndexedDB رمزگذاری نمی‌شوند).</p>
   <div id="sec-off-view">
-    <div style="font-size:12.5px;color:var(--t2);line-height:1.8;margin-bottom:14px">با فعال کردن قفل، هر بار باز کردن برنامه یک کد عبور خواسته می‌شود. اگر کد را فراموش کنید، تنها راه بازیابی، پاک کردن کامل داده‌های برنامه است — پس حتماً پیش از فعال‌سازی یک پشتیبان (Backup) تهیه کنید.</div>
-    <div class="fg"><label>کد عبور (۴ تا ۸ رقم)</label><input type="password" id="sec-pin1" inputmode="numeric" maxlength="8" placeholder="****"></div>
-    <div class="fg"><label>تکرار کد عبور</label><input type="password" id="sec-pin2" inputmode="numeric" maxlength="8" placeholder="****"></div>
+    <div style="font-size:12.5px;color:var(--t2);line-height:1.8;margin-bottom:14px">با فعال کردن قفل، هنگام باز کردن برنامه یا بازگشت از پس‌زمینه کد عبور خواسته می‌شود. اگر کد را فراموش کنید، تنها راه بازیابی، پاک کردن کامل داده‌های برنامه است — پس حتماً پیش از فعال‌سازی یک پشتیبان (Backup) تهیه کنید.</div>
+    <div class="fg"><label for="sec-pin1">کد عبور (۴ تا ۸ رقم)</label><input type="password" id="sec-pin1" inputmode="numeric" maxlength="8" placeholder="****"></div>
+    <div class="fg"><label for="sec-pin2">تکرار کد عبور</label><input type="password" id="sec-pin2" inputmode="numeric" maxlength="8" placeholder="****"></div>
     <button class="btn btnp" onclick="enablePinLock()">فعال‌سازی قفل</button>
   </div>
   <div id="sec-on-view" style="display:none">
     <div style="display:flex;align-items:center;gap:10px;background:var(--grl);border-radius:12px;padding:12px;margin-bottom:14px">
       <svg viewBox="0 0 24 24" style="width:22px;height:22px;stroke:var(--gr);stroke-width:2;fill:none;flex-shrink:0"><path d="M20 6L9 17l-5-5"/></svg>
       <span style="font-size:12.5px;color:var(--gr);font-weight:700">قفل امنیتی فعال است</span>
+    </div>
+    <div class="fg"><label for="sec-autolock">قفل خودکار پس از رفتن به پس‌زمینه</label>
+      <select id="sec-autolock" onchange="saveAutoLockMin(this.value)">
+        <option value="0">فوری (به‌محض خروج از برنامه)</option>
+        <option value="1">پس از ۱ دقیقه</option>
+        <option value="2">پس از ۲ دقیقه (پیشنهادی)</option>
+        <option value="5">پس از ۵ دقیقه</option>
+        <option value="-1">غیرفعال (فقط هنگام بازشدن برنامه)</option>
+      </select>
+    </div>
+    <div id="sec-bio-wrap" class="ux-section" hidden>
+      <div style="font-size:13px;font-weight:700">ورود بیومتریک (اثر انگشت / تشخیص چهره)</div>
+      <p id="sec-bio-status" class="ux-note" style="margin:4px 0 8px"></p>
+      <button type="button" class="btn btns" id="sec-bio-btn" style="margin:0" onclick="toggleBiometricLock()">فعال‌سازی ورود بیومتریک</button>
     </div>
     <button class="btn btns" onclick="document.getElementById('sec-on-view').style.display='none';document.getElementById('sec-off-view').style.display='block'">تغییر کد عبور</button>
     <button class="btn btnd" onclick="disablePinLock()">غیرفعال کردن قفل</button>
@@ -2032,7 +2070,7 @@ const BANK_STYLE={
 };
 // Fixed id for the auto-created savings account (savings modeled as a transfer, not an expense)
 const SAVINGS_ACC_ID='sav_main';
-const APP_VERSION='v24.53';
+const APP_VERSION='v24.54';
 const SCHEMA_VERSION=2;
 const BANK_LOGO={
   'بانک ملی':'bank-meli.png',
@@ -4434,9 +4472,9 @@ function rWeek(){
   </div></div>`;
 }
 // ---------- Quick add ----------
-let qaType='expense',qaCat='',qaDep='in';
+let qaType='expense',qaCat='',qaDep='in',qaRecId=null;
 function qaDepDir(d){qaDep=d;['in','out'].forEach(k=>{const b=document.getElementById('qa-dep-'+k);if(b){b.style.background=k===d?'var(--pr)':'';b.style.color=k===d?'#fff':'';}});}
-function openQuick(){resetFeeForm('qa');
+function openQuick(){resetFeeForm('qa');qaRecId=null;
   document.getElementById('qa-use').value='current';qaType='expense';qaCat='';document.getElementById('qa-more').open=false;
   document.getElementById('qa-amt').value='';document.getElementById('qa-dsc').value='';
   qaToday();document.getElementById('qa-words').textContent='تومان';document.getElementById('qa-amlak').checked=false;
@@ -4464,7 +4502,65 @@ function qaTp(k){
 }
 function qaCatPick(v){if(v==='__new__'){document.getElementById('qa-cat').value='';openCat(qaType);return;}qaCat=v;document.getElementById('qa-cat').value=v;qaRentUI();quickCategories();}
 function qaRentUI(){const isRent=qaType==='income'&&qaCat&&categoryRole(getCat('income',qaCat),'rent');document.getElementById('qa-amlakw').style.display=isRent?'flex':'none';}
-function qaWords(){const a=toLn(document.getElementById('qa-amt').value);document.getElementById('qa-words').textContent=a?amtWords(a)+' تومان':'تومان';}
+function normAmtExpr(raw){
+  return normDigits(String(raw??'')).trim().replace(/[,،٬\s]/g,'').replace(/٫/g,'.').replace(/[＋]/g,'+').replace(/[−–—－]/g,'-');
+}
+function evalAmtExpr(raw,allowTrailing=false){
+  let s=normAmtExpr(raw);if(!s)return 0;
+  if(allowTrailing&&/[+-]$/.test(s))s=s.slice(0,-1);
+  if(!s)return 0;
+  if(!/[+-]/.test(s.slice(1))){const v=toLn(s);return v>0?Math.round(v):0;}
+  if(!/^\d+(?:\.\d+)?(?:[+-]\d+(?:\.\d+)?)+$/.test(s))return 0;
+  const terms=s.match(/[+-]?\d+(?:\.\d+)?/g);if(!terms)return 0;
+  let sum=0;for(const term of terms){const v=Number(term);if(!Number.isFinite(v))return 0;sum+=v;}
+  const rounded=Math.round(sum);
+  return Number.isFinite(rounded)&&rounded>0&&rounded<=1e11?rounded:0;
+}
+function qaFormatExpr(raw){
+  const s=normAmtExpr(raw);if(!s)return '';
+  if(/^\d+(?:[+-]\d+)*[+-]?$/.test(s))return s.replace(/\d+/g,m=>nf(Number(m))).replace(/-/g,'−');
+  if(!/[+-]/.test(s.slice(1))){const v=toLn(raw);return v>0?nf(v):'';}
+  return String(raw);
+}
+function qaAmtInput(el){el.value=qaFormatExpr(el.value);document.getElementById('qa-err').style.display='none';}
+function qaAmtValue(){return evalAmtExpr(document.getElementById('qa-amt').value,false);}
+function qaScaleLast(mult){
+  const el=document.getElementById('qa-amt');if(!el)return;
+  const s=normAmtExpr(el.value);
+  let next='';
+  if(!s){next=String(mult);}
+  else if(/[+-]$/.test(s)){next=s+String(mult);}
+  else{
+    const m=/^(.*?)(\d+(?:\.\d+)?)$/.exec(s);if(!m)return;
+    const scaled=Math.round(Number(m[2])*mult);
+    if(!Number.isFinite(scaled)||scaled<=0||scaled>1e11){qaErr('⚠️ مبلغ بیش از حد مجاز است');return;}
+    next=m[1]+String(scaled);
+  }
+  el.value=qaFormatExpr(next);document.getElementById('qa-err').style.display='none';qaWords();transferPreview('qa');
+}
+function qaAppendOp(op){
+  const el=document.getElementById('qa-amt');if(!el||!['+','-'].includes(op))return;
+  const s=normAmtExpr(el.value);if(!s)return;
+  const next=/[+-]$/.test(s)?s.slice(0,-1)+op:(/^\d+(?:\.\d+)?(?:[+-]\d+(?:\.\d+)?)*$/.test(s)?s+op:'');
+  if(!next)return;
+  el.value=qaFormatExpr(next);document.getElementById('qa-err').style.display='none';qaWords();transferPreview('qa');
+}
+function qaCommitExpr(){
+  const el=document.getElementById('qa-amt');if(!el)return;
+  const s=normAmtExpr(el.value);if(!s)return;
+  const v=evalAmtExpr(s,true);
+  if(!(v>0)){qaErr('⚠️ حاصل محاسبه باید مبلغی بیشتر از صفر باشد');return;}
+  el.value=nf(v);document.getElementById('qa-err').style.display='none';qaWords();transferPreview('qa');
+}
+function qaWords(){
+  const raw=document.getElementById('qa-amt').value,s=normAmtExpr(raw),hasOp=/[+-]/.test(s.slice(1));
+  if(hasOp){
+    const v=evalAmtExpr(s,true);
+    document.getElementById('qa-words').textContent=v>0?`= ${nf(v)} (${amtWords(v)} تومان)`:'عبارت را کامل کنید (حاصل باید مثبت باشد)';
+    return;
+  }
+  const a=toLn(raw);document.getElementById('qa-words').textContent=a?amtWords(a)+' تومان':'تومان';
+}
 function amtWords(a){const parts=[];const u=[[1e9,'میلیارد'],[1e6,'میلیون'],[1e3,'هزار']];let r=Math.round(a);
   for(const [v,n] of u){const q=Math.floor(r/v);if(q){parts.push(toFa(q)+' '+n);r-=q*v;}}if(r)parts.push(toFa(r));return parts.join(' و ');}
 function qaDays(){const m=parseInt(document.getElementById('qa-mon').value),y=parseInt(document.getElementById('qa-yr').value);const d=document.getElementById('qa-day');const cur=parseInt(d.value)||1;
@@ -4489,8 +4585,9 @@ function sfPushFromTransfer(fromId,toId,a,date){
 }
 
 async function qaSave(){
-  const a=toLn(document.getElementById('qa-amt').value);
-  if(!(a>0)){qaErr('⚠️ مبلغ را وارد کنید');hiErr('qa-amt');return;}
+  const amtEl=document.getElementById('qa-amt'),a=qaAmtValue();
+  if(!(a>0)){qaErr(/[+-]/.test(normAmtExpr(amtEl.value).slice(1))?'⚠️ عبارت جمع/تفریق کامل یا معتبر نیست':'⚠️ مبلغ را وارد کنید');hiErr('qa-amt');return;}
+  amtEl.value=nf(a);
   if(qaType==='transfer'){
     const f=document.getElementById('qa-from').value,t=document.getElementById('qa-to').value;
     if(!f||!t){qaErr('⚠️ حساب مبدأ و مقصد را انتخاب کنید');return;}
@@ -4500,9 +4597,10 @@ async function qaSave(){
     {const d=dupTransfer(f,t,a,day,m,y);if(d&&!dupAsk(d))return;}
     const fee=readFee('qa');if(!Number.isFinite(fee)||a>1e11){qaErr('مبلغ یا کارمزد نامعتبر است');return;}
     const bal=calcAccBalance(f);if(bal<a+fee&&!confirm(`موجودی «${getAccName(f)}» در اپ ${nf(bal)} تومان است (کمتر از مبلغ). اگر موجودی واقعی کافی است، ثبت شود؟`))return;
-    const dsc=document.getElementById('qa-dsc').value.trim()||'انتقال بین حساب‌ها';const transferId=uid();
-    ST.tx.push({id:uid(),tp:'expense',cat:'transfer',a,dsc:'انتقال به '+getAccName(t)+' · '+dsc,day,m,y,accId:f,isTransfer:true,transferId,nature:'transfer'},
-               {id:uid(),tp:'income',cat:'transfer',a,dsc:'دریافت از '+getAccName(f)+' · '+dsc,day,m,y,accId:t,isTransfer:true,transferId,nature:'transfer'});
+    const dsc=document.getElementById('qa-dsc').value.trim()||'انتقال بین حساب‌ها';const transferId=uid();const recTag=qaRecId?{recId:qaRecId}:{};
+    ST.tx.push({id:uid(),tp:'expense',cat:'transfer',a,dsc:'انتقال به '+getAccName(t)+' · '+dsc,day,m,y,accId:f,isTransfer:true,transferId,nature:'transfer',...recTag},
+               {id:uid(),tp:'income',cat:'transfer',a,dsc:'دریافت از '+getAccName(f)+' · '+dsc,day,m,y,accId:t,isTransfer:true,transferId,nature:'transfer',...recTag});
+    qaRecId=null;
     const sf=document.getElementById('qa-sfw').style.display!=='none'&&document.getElementById('qa-sf').checked;
     writeFee(transferId,fee,f,day,m,y);if(sf)sfPushFromTransfer(f,t,a,{y,m,d:day});
     ST.lastAccId=f;await sv();cls('qam');rDash();rTx();if(sf)flushSarafiOutbox();return;
@@ -4514,7 +4612,7 @@ async function qaSave(){
   if(!(y>1380&&y<1500)||!(day>=1&&day<=jMaxDay(m,y))){qaErr(dateMsg(day,m,y));hiErr('qa-day');return;}
   const acc=document.getElementById('qa-acc').value;
   {const d=dupSameDay(qaType,a,acc,day,m,y);if(d&&!dupAsk(d))return;}
-  const rec={id:uid(),tp:qaType,cat:qaCat,a,dsc:document.getElementById('qa-dsc').value.trim(),day,m,y,accId:acc,nature:'operating'};applyExpenseUse(rec,'qa-use');ST.tx.push(rec);
+  const rec={id:uid(),tp:qaType,cat:qaCat,a,dsc:document.getElementById('qa-dsc').value.trim(),day,m,y,accId:acc,nature:'operating',...(qaRecId?{recId:qaRecId}:{})};qaRecId=null;applyExpenseUse(rec,'qa-use');ST.tx.push(rec);
   let toAmlak=false;if(document.getElementById('qa-amlakw').style.display!=='none'&&document.getElementById('qa-amlak').checked){if(!ST.amlakOutbox)ST.amlakOutbox=[];
     const ac=(ST.accounts||[]).find(x=>x.id===acc);ST.amlakOutbox.push({id:uid(),sourceTxId:rec.id,kind:'rent',dir:'in',a,date:{y,m,d:day},bank:ac?ac.bank:'',acc:acc?getAccName(acc):'',createdAt:Date.now()});rec.amlakSent=1;toAmlak=true;}
   if(acc)ST.lastAccId=acc;
@@ -4581,9 +4679,50 @@ function undoable(name,label){
 // Every backup is a commit → full version history on GitHub.
 // ============================================================
 const GH_KEY='srm_gh_cfg',GH_LAST='srm_gh_last',GH_FILE='sarmaye-backup.json';
-let ghTimer=null,ghBusy=false;
+let ghTimer=null,ghBusy=false,__appLocked=false,__pinWrapKey=null,__pinRawBytes=null,__ghSecretCache=null;
 function activeLoans(){return (ST.loans||[]).filter(l=>Array.isArray(l.schedule)?loanDueItems(l).some(s=>s.left>0):l.active!==false&&l.remaining>0);}
-function ghCfg(){try{return JSON.parse(localStorage.getItem(GH_KEY)||'{}')||{};}catch(e){return{};}}
+function ghRawCfg(){try{return JSON.parse(localStorage.getItem(GH_KEY)||'{}')||{};}catch(e){return{};}}
+function ghCfg(){
+  if(__appLocked)return{};
+  const raw=ghRawCfg();
+  if(raw&&raw.enc){
+    const sec=__ghSecretCache||{};
+    return {owner:raw.owner||'',repo:raw.repo||'',...(raw.lastSha?{lastSha:raw.lastSha}:{}),token:sec.token||'',pass:sec.pass||''};
+  }
+  return raw;
+}
+async function persistGhCfgObject(c){
+  const clean={owner:c.owner||'',repo:c.repo||'',...(c.lastSha?{lastSha:c.lastSha}:{})};
+  if(ST?.security?.enabled&&__pinWrapKey&&crypto?.subtle&&typeof crypto.subtle.encrypt==='function'){
+    const iv=crypto.getRandomValues(new Uint8Array(12));
+    const plain=new TextEncoder().encode(JSON.stringify({token:c.token||'',pass:c.pass||''}));
+    const cipher=new Uint8Array(await crypto.subtle.encrypt({name:'AES-GCM',iv},__pinWrapKey,plain));
+    __ghSecretCache={token:c.token||'',pass:c.pass||''};
+    localStorage.setItem(GH_KEY,JSON.stringify({...clean,enc:{v:1,iv:buf2b64(iv),data:buf2b64(cipher)}}));
+  }else{
+    __ghSecretCache={token:c.token||'',pass:c.pass||''};
+    localStorage.setItem(GH_KEY,JSON.stringify({...clean,token:c.token||'',pass:c.pass||''}));
+  }
+}
+function saveGhLastSha(sha){
+  try{
+    const raw=ghRawCfg();if(!raw.owner&&!raw.repo)return;
+    raw.lastSha=sha;if(raw.enc){delete raw.token;delete raw.pass;}
+    localStorage.setItem(GH_KEY,JSON.stringify(raw));
+  }catch(e){}
+}
+async function unlockGhSecretsWithKey(wrapKey){
+  const raw=ghRawCfg();
+  if(raw&&raw.enc&&wrapKey){
+    try{
+      const plain=await crypto.subtle.decrypt({name:'AES-GCM',iv:b642buf(raw.enc.iv)},wrapKey,b642buf(raw.enc.data));
+      const sec=JSON.parse(new TextDecoder().decode(new Uint8Array(plain)));
+      __ghSecretCache={token:sec.token||'',pass:sec.pass||''};
+    }catch(e){__ghSecretCache=null;}
+  }else if(raw&&(raw.token||raw.pass)&&wrapKey&&ST?.security?.enabled){
+    await persistGhCfgObject(raw);
+  }
+}
 function ghOn(){const c=ghCfg();return !!(c.owner&&c.repo&&c.token);}
 function ghB64(str){const b=new TextEncoder().encode(str);let s='';for(let i=0;i<b.length;i+=32768)s+=String.fromCharCode.apply(null,b.subarray(i,i+32768));return btoa(s);}
 function ghFetch(path,opt){
@@ -4611,7 +4750,7 @@ async function ghBackup(silent){
     const t=today();const hm=new Date().toTimeString().slice(0,5);
     const p=await ghFetch('/contents/'+GH_FILE,{method:'PUT',body:JSON.stringify({message:`پشتیبان ${t.y}/${t.m}/${t.d} ${hm} — ${APP_VERSION}`,content:ghB64(payload),sha})});
     if(!p.ok)throw new Error(ghErr(p));
-    const result=await p.json();c.lastSha=result.content.sha;localStorage.setItem(GH_KEY,JSON.stringify(c));
+    const result=await p.json();c.lastSha=result.content.sha;saveGhLastSha(c.lastSha);
     localStorage.setItem(GH_LAST,String(Date.now()));ghStatus();rTodo();
     if(!silent)ntf('✅ پشتیبان در GitHub ذخیره شد');return true;
   }catch(e){const el=document.getElementById('gh-status');if(el)el.textContent='⚠️ پشتیبان GitHub انجام نشد: '+(e.message||'اتصال برقرار نشد');if(!silent)ntf('⚠️ پشتیبان GitHub: '+(e.message||'اتصال برقرار نشد'));return false;}
@@ -4630,6 +4769,7 @@ async function ghRestore(sha){
     let p=JSON.parse(await r.text());
     if(p.srmEnc===1){const pass=ghCfg().pass||prompt('رمز رمزنگاری پشتیبان را وارد کنید:');if(!pass)return;
       try{p=await decryptJSON(p,pass);}catch(e){ntf('⚠️ رمز اشتباه است');return;}}
+    else if(p.zip==='gzip'){p=JSON.parse(new TextDecoder().decode(await gunzipBytes(b642buf(p.data))));}
     if(!(p.tx&&p.cats)){ntf('⚠️ این نسخه فایل معتبر سرمایه نیست');return;}
     await applyBackupObject(p);cls('ghm');cls('setm');
   }catch(e){ntf('⚠️ بازیابی GitHub: '+(e.message||'اتصال برقرار نشد'));}
@@ -4637,8 +4777,9 @@ async function ghRestore(sha){
 function ghStatus(){
   const el=document.getElementById('gh-status');if(!el)return;
   if(!ghOn()){el.textContent='تنظیم نشده — مشخصات مخزن خودتان را وارد کنید؛ دسترسی شبکه برای اتصال لازم است';return;}
-  const c=ghCfg();const last=+localStorage.getItem(GH_LAST)||0;
-  el.textContent=`خودکار؛ حدود ۱۵ ثانیه پس از آخرین تغییر، هنگام بازبودن اپ و دسترسی به اینترنت — ${c.owner}/${c.repo}${c.pass?' (رمزنگاری‌شده)':''}؛ `+(last?'آخرین پشتیبان: '+new Date(last).toLocaleString('fa-IR'):'هنوز پشتیبانی ثبت نشده');
+  const c=ghCfg(),raw=ghRawCfg();const last=+localStorage.getItem(GH_LAST)||0;
+  const prot=raw.enc?' · 🔒 توکن روی دستگاه رمزنگاری‌شده':(!ST?.security?.enabled?' · برای رمزنگاری توکن روی دستگاه، قفل ورود را فعال کنید':'');
+  el.textContent=`خودکار؛ حدود ۱۵ ثانیه پس از آخرین تغییر، هنگام بازبودن اپ و دسترسی به اینترنت — ${c.owner}/${c.repo}${c.pass?' (پشتیبان رمزنگاری‌شده)':''}${prot}؛ `+(last?'آخرین پشتیبان: '+new Date(last).toLocaleString('fa-IR'):'هنوز پشتیبانی ثبت نشده');
 }
 function openGhModal(){
   ghStatus();const c=ghCfg();
@@ -4655,12 +4796,12 @@ async function saveGhCfg(){
     token:document.getElementById('gh-token').value.trim(),pass:document.getElementById('gh-pass').value};
   if(!c.owner||!c.repo||!c.token){ntf('⚠️ نام کاربری، ریپو و توکن را وارد کنید');return;}
   const old=ghCfg();if(['owner','repo','token','pass'].every(k=>old[k]===c[k]))c.lastSha=old.lastSha;
-  localStorage.setItem(GH_KEY,JSON.stringify(c));ghStatus();
+  await persistGhCfgObject(c);ghStatus();
   ntf('⏳ آزمایش اتصال و اولین پشتیبان…');
   if(await ghBackup(false)){document.getElementById('gh-off').style.display='';}
 }
 function ghDisable(){if(!confirm('پشتیبان GitHub روی این دستگاه غیرفعال شود؟ (نسخه‌های روی GitHub پاک نمی‌شوند)'))return;
-  localStorage.removeItem(GH_KEY);localStorage.removeItem(GH_LAST);ghStatus();cls('ghm');ntf('پشتیبان GitHub غیرفعال شد');}
+  __ghSecretCache=null;localStorage.removeItem(GH_KEY);localStorage.removeItem(GH_LAST);ghStatus();cls('ghm');ntf('پشتیبان GitHub غیرفعال شد');}
 async function ghShowHistory(){
   const box=document.getElementById('gh-hist');box.innerHTML='<div style="font-size:12px;color:var(--t3)">در حال دریافت…</div>';
   try{const H=await ghHistory();
@@ -4916,6 +5057,7 @@ function rTodo(){
   manualInv().forEach(a=>{const ag=valAge(a.id);if(ag===null||ag>7)R('📈',`ارزش «${esc(a.bank)}» ${ag===null?'تاریخ ندارد':toFa(ag)+' روز است به‌روز نشده'}`,`openVal('${a.id}')`,'به‌روزرسانی','var(--am)');});
   {const dm=depMismatch();if(dm)R('🏠',`ودیعهٔ مستأجران: املاک ${nf(dm.amlak)} ولی سرمایه ${nf(dm.sarmaye)} تومان`,'openDepCompare()','مقایسه','var(--am)');}
   loanHomeTasks(R);
+  recurringHomeTasks(rows,t);
   const gh=ghOn()?(+localStorage.getItem(GH_LAST)||0):0;const last=Math.max(gh,getLastBackupTs());const days=last?Math.floor((Date.now()-last)/864e5):null;
   if(ghOn()?(!gh||Date.now()-gh>=3*864e5):(!last||Date.now()-last>=7*864e5))
     R('🛡️',days===null?'هنوز پشتیبانی گرفته نشده':`آخرین پشتیبان ${toFa(days)} روز پیش`,'openProtection()','پشتیبان');
@@ -5178,25 +5320,52 @@ function exportCSV(){
 // ============================================================
 // BACKUP CRYPTO + SHARE
 // ============================================================
-function buf2b64(buf){let bin='';buf.forEach(b=>bin+=String.fromCharCode(b));return btoa(bin);}
+function buf2b64(buf){let bin='';for(let i=0;i<buf.length;i+=32768)bin+=String.fromCharCode.apply(null,buf.subarray(i,i+32768));return btoa(bin);}
 function b642buf(b64){const bin=atob(b64);const buf=new Uint8Array(bin.length);for(let i=0;i<bin.length;i++)buf[i]=bin.charCodeAt(i);return buf;}
+async function streamBytes(readable){
+  const reader=readable.getReader(),chunks=[];let total=0;
+  while(true){const {done,value}=await reader.read();if(done)break;chunks.push(value);total+=value.byteLength;}
+  const out=new Uint8Array(total);let off=0;for(const c of chunks){out.set(c,off);off+=c.byteLength;}return out;
+}
+async function gzipBytes(u8){
+  if(typeof CompressionStream!=='function')return null;
+  try{const cs=new CompressionStream('gzip'),w=cs.writable.getWriter(),p=streamBytes(cs.readable);await w.write(u8);await w.close();return await p;}catch(e){return null;}
+}
+async function gunzipBytes(u8){
+  if(typeof DecompressionStream!=='function')throw new Error('مرورگر از بازکردن داده فشرده پشتیبانی نمی‌کند');
+  const ds=new DecompressionStream('gzip'),w=ds.writable.getWriter(),p=streamBytes(ds.readable);await w.write(u8);await w.close();return p;
+}
 async function encryptJSON(obj,pass){
   const enc=new TextEncoder();
   const salt=crypto.getRandomValues(new Uint8Array(16));
   const iv=crypto.getRandomValues(new Uint8Array(12));
   const iterations=150000; // Envelope stores the cost for backward-compatible decryption.
+  const raw=enc.encode(JSON.stringify(obj));
+  const zipped=await gzipBytes(raw);
+  const useZip=!!(zipped&&zipped.byteLength<raw.byteLength);
   const keyMat=await crypto.subtle.importKey('raw',enc.encode(pass),{name:'PBKDF2'},false,['deriveKey']);
   const key=await crypto.subtle.deriveKey({name:'PBKDF2',salt,iterations,hash:'SHA-256'},keyMat,{name:'AES-GCM',length:256},false,['encrypt']);
-  const cipher=await crypto.subtle.encrypt({name:'AES-GCM',iv},key,enc.encode(JSON.stringify(obj)));
-  return {srmEnc:1,iter:iterations,salt:buf2b64(salt),iv:buf2b64(iv),data:buf2b64(new Uint8Array(cipher))};
+  const cipher=await crypto.subtle.encrypt({name:'AES-GCM',iv},key,useZip?zipped:raw);
+  return {srmEnc:1,...(useZip?{zip:'gzip'}:{}),iter:iterations,salt:buf2b64(salt),iv:buf2b64(iv),data:buf2b64(new Uint8Array(cipher))};
 }
 async function decryptJSON(envelope,pass){
   const enc=new TextEncoder();
   const iterations=envelope.iter||150000; // backward-compatible with backups made before this field existed
   const keyMat=await crypto.subtle.importKey('raw',enc.encode(pass),{name:'PBKDF2'},false,['deriveKey']);
   const key=await crypto.subtle.deriveKey({name:'PBKDF2',salt:b642buf(envelope.salt),iterations,hash:'SHA-256'},keyMat,{name:'AES-GCM',length:256},false,['decrypt']);
-  const plain=await crypto.subtle.decrypt({name:'AES-GCM',iv:b642buf(envelope.iv)},key,b642buf(envelope.data));
-  return JSON.parse(new TextDecoder().decode(plain));
+  const plain=new Uint8Array(await crypto.subtle.decrypt({name:'AES-GCM',iv:b642buf(envelope.iv)},key,b642buf(envelope.data)));
+  const bytes=envelope.zip==='gzip'?await gunzipBytes(plain):plain;
+  return JSON.parse(new TextDecoder().decode(bytes));
+}
+async function packCloudPayload(obj,pass){
+  if(pass)return encryptJSON(obj,pass);
+  const text=JSON.stringify(obj),raw=new TextEncoder().encode(text),zipped=await gzipBytes(raw);
+  return zipped&&zipped.byteLength<raw.byteLength?{srmEnc:0,zip:'gzip',data:buf2b64(zipped)}:{srmEnc:0,data:text};
+}
+async function unpackCloudPayload(p,passPrompt){
+  if(p.srmEnc===1){const pass=passPrompt();if(!pass)return null;return decryptJSON(p,pass);}
+  if(p.zip==='gzip')return JSON.parse(new TextDecoder().decode(await gunzipBytes(b642buf(p.data))));
+  return JSON.parse(p.data);
 }
 // Try the native share sheet first (lets the user save straight to Drive/Telegram/etc.);
 // fall back to a normal file download if sharing isn't available or is cancelled.
@@ -5299,6 +5468,8 @@ async function restore(inp){
           ntf('⚠️ رمز عبور نادرست است یا فایل خراب شده');
           inp.value='';return;
         }
+      }else if(p.zip==='gzip'){
+        p=JSON.parse(new TextDecoder().decode(await gunzipBytes(b642buf(p.data))));
       }
       if(p.tx&&p.cats){
         await applyBackupObject(p);
@@ -5451,51 +5622,122 @@ function rtyp(tp){
   fillCat('rcat',tp);
 }
 
+function recurringDismissKey(r,y,m0){return 'rec_'+r.id+'_'+y+'_'+m0;}
+function isRecurringSatisfied(r,m0,y){
+  const list=getTx(m0,y);
+  if(list.some(tx=>tx.recId===r.id))return true;
+  if(r.isSavings)return list.some(tx=>tx.isTransfer&&tx.tp==='income'&&tx.accId===SAVINGS_ACC_ID&&tx.a===r.amt);
+  return list.some(tx=>isPnL(tx)&&tx.cat===r.cat&&tx.tp===r.tp&&tx.a===r.amt);
+}
+function dueRecurringItems(t=today()){
+  const list=ST.recurring||[];if(!list.length)return [];
+  const m0=t.m-1,y=t.y,maxD=jMaxDay(m0,y);
+  return list.filter(r=>{
+    if(!r||r.active===false)return false;
+    const dueDay=Math.min(Math.max(1,r.day||1),maxD);
+    if(t.d<dueDay)return false;
+    if(ST.dismissed&&ST.dismissed[recurringDismissKey(r,y,m0)])return false;
+    return !isRecurringSatisfied(r,m0,y);
+  });
+}
+function recurringHomeTasks(rows,t=today()){
+  dueRecurringItems(t).forEach(r=>{
+    const cat=r.isSavings?{n:'پس‌انداز'}:getCat(r.tp,r.cat);
+    const title=r.dsc||cat.n;
+    rows.push(`<div style="display:flex;align-items:center;gap:8px;padding:9px 0;border-bottom:1px solid var(--border)">
+      <span style="font-size:18px">🔁</span><div style="flex:1;min-width:0;font-size:13px;font-weight:700;color:var(--t1)">سررسید ماهانه: «${esc(title)}» (${nf(r.amt)} ت)</div>
+      <button type="button" class="qchip" style="padding:6px 10px;min-height:38px;font-size:12px" data-id="${esc(r.id)}" onclick="skipRecurringMonth(this.dataset.id)">رد ماه</button>
+      <button type="button" class="btn btns" style="margin:0;width:auto;padding:7px 12px;font-size:12.5px" data-id="${esc(r.id)}" onclick="actRecurring(this.dataset.id)">ثبت</button></div>`);
+  });
+}
+function actRecurring(id){
+  const r=(ST.recurring||[]).find(x=>x.id===id);if(!r)return;
+  cls('reclistm');
+  if(r.isSavings){
+    const sav=ensureSavingsAccount();
+    openQuick();qaRecId=r.id;qaTp('transfer');
+    document.getElementById('qa-amt').value=nf(r.amt);
+    document.getElementById('qa-dsc').value=r.dsc||'پس‌انداز';
+    const accs=activeAccounts();
+    const opt=sel=>'<option value="">انتخاب کنید…</option>'+accs.map(a=>`<option value="${a.id}"${a.id===sel?' selected':''}>${esc(a.bank)}${a.name?' - '+esc(a.name):''}</option>`).join('');
+    const fromId=r.accId&&accs.some(a=>a.id===r.accId&&a.id!==sav.id)?r.accId:(accs.find(a=>a.id===ST.lastAccId&&a.id!==sav.id)||accs.find(a=>a.id!==sav.id)||{}).id||'';
+    document.getElementById('qa-from').innerHTML=opt(fromId);
+    document.getElementById('qa-to').innerHTML=opt(sav.id);
+    qaSfUI();qaWords();
+    ntf('پس‌انداز ماهانه آماده ثبت است؛ بررسی و تأیید کنید');
+    return;
+  }
+  openQuick();qaRecId=r.id;qaTp(r.tp);qaCatPick(r.cat);
+  document.getElementById('qa-amt').value=nf(r.amt);
+  document.getElementById('qa-dsc').value=r.dsc||'';
+  if(r.accId&&activeAccounts().some(a=>a.id===r.accId))document.getElementById('qa-acc').value=r.accId;
+  document.getElementById('qa-more').open=!!r.dsc;
+  qaWords();
+  ntf('تراکنش تکراری آماده ثبت است؛ مبلغ و حساب را تأیید کنید');
+}
+async function skipRecurringMonth(id){
+  const r=(ST.recurring||[]).find(x=>x.id===id);if(!r)return;
+  const t=today(),key=recurringDismissKey(r,t.y,t.m-1);
+  if(!ST.dismissed)ST.dismissed={};
+  ST.dismissed[key]=1;await sv();rDash();
+  if(document.getElementById('reclistm')?.classList.contains('on'))openRecurring();
+  showUndo('یادآور این ماه رد شد',async()=>{if(ST.dismissed)delete ST.dismissed[key];await sv();rDash();if(document.getElementById('reclistm')?.classList.contains('on'))openRecurring();ntf('↶ یادآور برگشت');});
+}
 function openRecurring(){
   if(!ST.recurring) ST.recurring=[];
-  const list=ST.recurring;
-  // Show management panel inside notification-style modal reuse
-  // Build inline manager in a simple alert-style
-  const lines=list.map((r,i)=>{
-    const cat=getCat(r.tp,r.cat);
-    return `<div style="display:flex;align-items:center;gap:10px;background:var(--inp-bg);border-radius:12px;padding:11px 13px;border:1px solid var(--border);margin-bottom:8px">
+  const list=ST.recurring,t=today(),dueIds=new Set(dueRecurringItems(t).map(r=>r.id));
+  const lines=list.map(r=>{
+    const cat=r.isSavings?{n:'پس‌انداز',i:'coin'}:getCat(r.tp,r.cat);
+    const accTxt=r.accId?(' · '+getAccName(r.accId)):'';
+    const isDue=dueIds.has(r.id);
+    return `<div style="display:flex;align-items:center;gap:10px;background:var(--inp-bg);border-radius:12px;padding:11px 13px;border:1px solid var(--border);margin-bottom:8px;${r.active===false?'opacity:.55':''}">
       <span style="width:34px;height:34px;border-radius:10px;background:${r.tp==='income'?'var(--grl)':'var(--rdl)'};display:flex;align-items:center;justify-content:center;flex-shrink:0">
         <svg viewBox="0 0 24 24" style="width:16px;height:16px;stroke:${r.tp==='income'?'var(--gr)':'var(--rd)'};stroke-width:1.8;fill:none;stroke-linecap:round;stroke-linejoin:round">${ICONS[cat.i]||ICONS.more}</svg>
       </span>
       <div style="flex:1;min-width:0">
         <div style="font-size:13.5px;font-weight:700">${esc(r.dsc||cat.n)}</div>
-        <div style="font-size:12.5px;color:var(--t3);margin-top:2px">${nf(r.amt)} ت · هر ماه ${toFa(r.day)}ام</div>
+        <div style="font-size:12.5px;color:var(--t3);margin-top:2px">${nf(r.amt)} ت · هر ماه ${toFa(r.day)}ام${esc(accTxt)}${r.active===false?' · غیرفعال':isDue?' · سررسید این ماه':''}</div>
       </div>
-      <button onclick="openRec('${r.id}')" style="background:var(--prl);border:none;border-radius:8px;padding:5px 10px;font-size:12px;color:var(--pr);cursor:pointer;font-family:'Vazirmatn',sans-serif;font-weight:600">ویرایش</button>
+      ${isDue?`<button type="button" data-id="${esc(r.id)}" onclick="actRecurring(this.dataset.id)" style="background:var(--grl);border:none;border-radius:8px;padding:5px 10px;font-size:12px;color:var(--gr);cursor:pointer;font-family:'Vazirmatn',sans-serif;font-weight:700">ثبت</button>`:''}
+      <button type="button" data-id="${esc(r.id)}" onclick="openRec(this.dataset.id)" style="background:var(--prl);border:none;border-radius:8px;padding:5px 10px;font-size:12px;color:var(--pr);cursor:pointer;font-family:'Vazirmatn',sans-serif;font-weight:600">ویرایش</button>
     </div>`;
   }).join('');
-
-  document.getElementById('notif-panel-list').innerHTML=`
-    <div style="margin-bottom:14px">${lines||'<div style="text-align:center;padding:20px;color:var(--t3);font-size:13px">تراکنش تکراری تعریف نشده</div>'}</div>
-    <button class="btn btnp" onclick="openRec(null)" style="margin-bottom:0">➕ تراکنش تکراری جدید</button>`;
-  document.getElementById('notifpanel').classList.add('on');
-  // update count in settings
+  const box=document.getElementById('reclist-body');
+  if(box)box.innerHTML=lines||'<div style="text-align:center;padding:20px;color:var(--t3);font-size:13px">تراکنش تکراری تعریف نشده است.</div>';
+  document.getElementById('reclistm').classList.add('on');
   updateRecCount();
 }
 
 function updateRecCount(){
   const el=document.getElementById('rec-count');
-  if(el) el.textContent=`${(ST.recurring||[]).length} مورد فعال`;
+  if(el){
+    const act=(ST.recurring||[]).filter(r=>r.active!==false).length,due=dueRecurringItems().length;
+    el.textContent=act?`${toFa(act)} مورد فعال`+(due?` · ${toFa(due)} سررسید این ماه`:''):'بدون تراکنش تکراری فعال';
+  }
+}
+
+function fillRecAccSelect(selectedId=''){
+  const sel=document.getElementById('racc');if(!sel)return;
+  const accs=activeAccounts().slice();
+  if(selectedId&&!accs.some(a=>a.id===selectedId)){const old=(ST.accounts||[]).find(a=>a.id===selectedId);if(old)accs.push(old);}
+  sel.innerHTML='<option value="">بدون حساب پیش‌فرض</option>'+accs.map(a=>`<option value="${esc(a.id)}"${a.id===selectedId?' selected':''}>${esc(getAccName(a.id))}</option>`).join('');
 }
 
 function openRec(id){
   erecId=id||null;
   if(!ST.recurring) ST.recurring=[];
-  cls('notifpanel');
+  cls('reclistm');cls('notifpanel');
   document.getElementById('recmt').textContent=id?'ویرایش تکراری':'تراکنش تکراری جدید';
   if(id){
     const r=ST.recurring.find(x=>x.id===id);
     if(r){
-      rtyp(r.tp);
-      setTimeout(()=>{document.getElementById('rcat').value=r.cat;},30);
-      document.getElementById('ramt').value=r.amt;
+      rtyp(r.tp||'expense');
+      if(!r.isSavings)document.getElementById('rcat').value=r.cat;
+      document.getElementById('ramt').value=r.amt?nf(r.amt):'';
       document.getElementById('rdsc').value=r.dsc||'';
       document.getElementById('rday').value=r.day||1;
+      fillRecAccSelect(r.accId||'');
+      const actEl=document.getElementById('ractive');if(actEl)actEl.checked=r.active!==false;
       document.getElementById('drecb').style.display='block';
     }
   } else {
@@ -5503,6 +5745,8 @@ function openRec(id){
     document.getElementById('ramt').value='';
     document.getElementById('rdsc').value='';
     document.getElementById('rday').value='';
+    fillRecAccSelect(ST.lastAccId||'');
+    const actEl=document.getElementById('ractive');if(actEl)actEl.checked=true;
     document.getElementById('drecb').style.display='none';
   }
   document.getElementById('recm').classList.add('on');
@@ -5510,49 +5754,42 @@ function openRec(id){
 
 async function saveRec(){
   if(!ST.recurring) ST.recurring=[];
-  const cat=document.getElementById('rcat').value;
+  const prev=erecId?ST.recurring.find(r=>r.id===erecId):null;
+  const cat=prev?.isSavings?'sav':document.getElementById('rcat').value;
   const amt=toLn(document.getElementById('ramt').value);
   const dsc=document.getElementById('rdsc').value.trim();
-  const day=parseInt(document.getElementById('rday').value);
+  const day=parseInt(normDigits(document.getElementById('rday').value),10);
+  const accId=(document.getElementById('racc')||{}).value||'';
+  const active=document.getElementById('ractive')?document.getElementById('ractive').checked:true;
   // --- Validation ---
-  if(!cat||cat===''||cat==='انتخاب کنید...'){ntf('⚠️ دسته‌بندی را انتخاب کنید');hiErr('rcat');return;}
-  if(!amt||amt<=0){ntf('⚠️ مبلغ باید بزرگتر از صفر باشد');hiErr('ramt');return;}
+  if(!prev?.isSavings&&(!cat||cat===''||cat==='انتخاب کنید...')){ntf('⚠️ دسته‌بندی را انتخاب کنید');hiErr('rcat');return;}
+  if(!amt||amt<=0||!Number.isSafeInteger(Math.round(amt))){ntf('⚠️ مبلغ باید بزرگتر از صفر باشد');hiErr('ramt');return;}
   if(amt>100000000000){ntf('⚠️ مبلغ وارد شده غیرمنطقی است');hiErr('ramt');return;}
   if(!day||day<1||day>31){ntf('⚠️ روز سررسید باید بین ۱ تا ۳۱ باشد');hiErr('rday');return;}
+  if(accId&&!(ST.accounts||[]).some(a=>a.id===accId)){ntf('⚠️ حساب پیش‌فرض معتبر نیست');return;}
+  const roundedAmt=Math.round(amt);
   if(erecId){
     const idx=ST.recurring.findIndex(r=>r.id===erecId);
-    if(idx>=0) ST.recurring[idx]={...ST.recurring[idx],tp:rectp,cat,amt,dsc,day};
+    if(idx>=0) ST.recurring[idx]={...ST.recurring[idx],tp:prev?.isSavings?prev.tp:rectp,cat,amt:roundedAmt,dsc,day,accId,active};
   } else {
-    ST.recurring.push({id:uid(),tp:rectp,cat,amt,dsc,day,active:true});
+    ST.recurring.push({id:uid(),tp:rectp,cat,amt:roundedAmt,dsc,day,accId,active});
   }
-  await sv();cls('recm');ntf('✅ ذخیره شد');updateRecCount();
+  await sv();cls('recm');ntf('✅ ذخیره شد');updateRecCount();rDash();openRecurring();
 }
 
 async function delRec(){
   if(!erecId) return;
   ST.recurring=(ST.recurring||[]).filter(r=>r.id!==erecId);
-  await sv();cls('recm');ntf('🗑️ حذف شد');updateRecCount();
+  await sv();cls('recm');ntf('🗑️ حذف شد');updateRecCount();rDash();openRecurring();
 }
 
 // Check recurring reminders (called on init and on month change)
 function chkRecurring(){
-  if(!ST.recurring||!ST.recurring.length) return;
-  const t=today();
-  const reminders=ST.recurring.filter(r=>r.active&&t.d>=r.day);
-  if(!reminders.length) return;
-  // Check which ones are NOT already in this month's transactions
-  const thisMonthTx=getTx(t.m-1,t.y);
-  const pending=reminders.filter(r=>{
-    if(r.isSavings){
-      // savings reminders are satisfied by a transfer INTO the savings account this month
-      return !thisMonthTx.some(tx=>tx.isTransfer&&tx.tp==='income'&&tx.accId===SAVINGS_ACC_ID&&tx.a===r.amt);
-    }
-    return !thisMonthTx.some(tx=>tx.cat===r.cat&&tx.tp===r.tp&&tx.a===r.amt);
-  });
+  const pending=dueRecurringItems();
   if(pending.length){
-    const names=pending.map(r=>r.dsc||getCat(r.tp,r.cat).n).join('، ');
+    const names=pending.map(r=>r.dsc||(r.isSavings?'پس‌انداز':getCat(r.tp,r.cat).n)).join('، ');
     ntf(`🔔 یادآور: ${names}`);
-    if(Notification.permission==='granted'){
+    if(typeof Notification!=='undefined'&&Notification.permission==='granted'){
       new Notification('سرمایه — یادآور تراکنش',{
         body:`ثبت نشده: ${names}`,
         icon:'icon-192.png'
@@ -6332,7 +6569,7 @@ function writeFee(tid,a,accId,day,m,y){
  if(old)Object.assign(old,row);else ST.tx.push({id:uid(),...row});
 }
 function transferPreview(k){
- const val=id=>document.getElementById(k+'-'+id).value,a=toLn(val('amt')),fee=readFee(k),f=val('from'),t=val('to');
+ const val=id=>document.getElementById(k+'-'+id).value,a=k==='qa'?qaAmtValue():toLn(val('amt')),fee=readFee(k),f=val('from'),t=val('to');
  document.getElementById(k+'-preview').textContent=a>0&&Number.isFinite(fee)&&f&&t&&f!==t?'برداشت از '+getAccName(f)+': '+money(a+fee)+' · واریز به '+getAccName(t)+': '+money(a)+(fee?' · هزینهٔ کارمزد: '+money(fee):''):'';
 }
 function internalLeg(t){return !!t?.isTransfer&&!t.fxId&&!String(t.transferId||'').startsWith('fx_');}
@@ -6560,15 +6797,25 @@ function setBtnBusy(id,busyText){
   b.disabled=true;b.style.opacity='0.6';b.style.cursor='wait';b.textContent=busyText;
   return ()=>{ b.disabled=false;b.style.opacity='';b.style.cursor='';b.textContent=orig; };
 }
+const CLOUD_DOC_MAX_BYTES=900000;
+function cloudHistoryRef(ref){return ref&&typeof ref.collection==='function'?ref.collection('history').doc('previous'):null;}
+function cloudByteSize(v){return new TextEncoder().encode(JSON.stringify(v??null)).byteLength;}
 async function cloudRestore(previous=false){
   if(!fbAuth.currentUser){ntf('⚠️ ابتدا وارد حساب شوید');return;}
   const done=setBtnBusy('cloud-restore-btn','⏳ در حال دریافت...');
   try{
-    const doc=await fbDb.collection('backups').doc(fbAuth.currentUser.uid).get();
+    const ref=fbDb.collection('backups').doc(fbAuth.currentUser.uid);
+    const doc=await ref.get();
     if(!doc.exists){ntf('⚠️ هیچ بکاپ ابری یافت نشد');return;}
-    const p=previous===true?doc.data().sarmayePrevious:doc.data();if(!p){ntf('⚠️ نسخه ابری قبلی موجود نیست');return;}let obj;
-    if(p.srmEnc===1){const pass=prompt('رمز عبور بکاپ ابری را وارد کنید:');if(!pass)return;obj=await decryptJSON(p,pass);}
-    else obj=JSON.parse(p.data);
+    let p=null;
+    if(previous===true){
+      const prevRef=cloudHistoryRef(ref);
+      if(prevRef){const prevDoc=await prevRef.get();if(prevDoc&&prevDoc.exists&&prevDoc.data()?.data)p=prevDoc.data();}
+      if(!p)p=doc.data().sarmayePrevious;
+    }else p=doc.data();
+    if(!p||!p.data){ntf('⚠️ نسخه ابری قبلی موجود نیست');return;}
+    const obj=await unpackCloudPayload(p,()=>prompt('رمز عبور بکاپ ابری را وارد کنید:'));
+    if(!obj)return;
     if(await applyBackupObject(obj))cls('cloudm');
   }catch(e){ntf('⚠️ بازیابی انجام نشد: '+e.message);}finally{done();}
 }
@@ -6582,16 +6829,25 @@ async function cloudBackupManual(){
   if(pass===null)return false;
   const snapshot=JSON.parse(JSON.stringify(ST));
   try{
-    const ref=fbDb.collection('backups').doc(fbAuth.currentUser.uid);
+    const ref=fbDb.collection('backups').doc(fbAuth.currentUser.uid),prevRef=cloudHistoryRef(ref);
     const before=await ref.get();const old=before.exists?before.data():{};
     if(!confirm(`پشتیبان ابری با ${nf(snapshot.tx.length)} تراکنش این دستگاه جایگزین شود؟ نسخه قبلی نیز نگهداری می‌شود.`))return false;
-    const payload=pass?await encryptJSON(snapshot,pass):{srmEnc:0,data:JSON.stringify(snapshot)};
-    const fingerprint=v=>JSON.stringify([v.srmEnc,v.data,v.iv,v.salt]);
+    const payload=await packCloudPayload(snapshot,pass);
+    const payloadBytes=cloudByteSize(payload);
+    if(payloadBytes>CLOUD_DOC_MAX_BYTES)throw new Error('حجم پشتیبان از سقف ۱ مگابایتی سند Firebase بیشتر است؛ از پشتیبان فایل یا GitHub استفاده کنید');
+    const fingerprint=v=>JSON.stringify([v.srmEnc,v.zip||null,v.data,v.iv,v.salt]);
     await fbDb.runTransaction(async tx=>{
       const latest=await tx.get(ref);const current=latest.exists?latest.data():{};
       if(fingerprint(current)!==fingerprint(old))throw new Error('بکاپ ابری در دستگاه دیگری تغییر کرده؛ دوباره بررسی کنید');
-      const previous=old.data?Object.fromEntries(['srmEnc','data','iter','salt','iv'].filter(k=>old[k]!==undefined).map(k=>[k,old[k]])):null;
-      tx.set(ref,{...payload,sarmayePrevious:previous,updatedAt:firebase.firestore.FieldValue.serverTimestamp()},{merge:true});
+      const previous=old.data?Object.fromEntries(['srmEnc','zip','data','iter','salt','iv'].filter(k=>old[k]!==undefined).map(k=>[k,old[k]])):null;
+      if(prevRef){
+        if(previous)tx.set(prevRef,{...previous,savedAt:old.updatedAt||firebase.firestore.FieldValue.serverTimestamp()});
+        const delField=firebase.firestore?.FieldValue?.delete?firebase.firestore.FieldValue.delete():null;
+        tx.set(ref,{...payload,sarmayePreviousSplit:!!previous,sarmayePrevious:delField,updatedAt:firebase.firestore.FieldValue.serverTimestamp()},{merge:true});
+      }else{
+        if(previous&&payloadBytes+cloudByteSize(previous)>CLOUD_DOC_MAX_BYTES)throw new Error('حجم مجموع نسخه فعلی و قبلی از سقف ۱ مگابایتی سند Firebase بیشتر است');
+        tx.set(ref,{...payload,sarmayePrevious:previous,updatedAt:firebase.firestore.FieldValue.serverTimestamp()},{merge:true});
+      }
     });
     ntf('✅ پشتیبان ابری ذخیره شد');renderCloudPanel();return true;
   }catch(e){ntf('⚠️ پشتیبان ابری ذخیره نشد: '+e.message);return false;}
@@ -6655,11 +6911,112 @@ function chkAutoBackup(){
 }
 
 // ============================================================
-// APP LOCK (PIN)
+// APP LOCK (PIN + PBKDF2 + AUTO-LOCK + WEBAUTHN BIOMETRIC)
 // ============================================================
+const PIN_LOCKOUT_KEY='srm_pin_lockout',BIO_CFG_KEY='srm_bio_cfg',PIN_PBKDF2_ITER=150000;
+let __hiddenAt=0;
 async function hashPin(pin){
   const buf=await crypto.subtle.digest('SHA-256', new TextEncoder().encode('srm_salt_'+pin));
   return Array.from(new Uint8Array(buf)).map(b=>b.toString(16).padStart(2,'0')).join('');
+}
+function bytesToHex(u8){return Array.from(u8).map(b=>b.toString(16).padStart(2,'0')).join('');}
+async function derivePinMaterial(pin,saltB64,iterations=PIN_PBKDF2_ITER){
+  const enc=new TextEncoder(),salt=b642buf(saltB64);
+  const keyMat=await crypto.subtle.importKey('raw',enc.encode('srm_pin_v2:'+pin),{name:'PBKDF2'},false,['deriveBits']);
+  const bits=new Uint8Array(await crypto.subtle.deriveBits({name:'PBKDF2',salt,iterations,hash:'SHA-256'},keyMat,512));
+  const verifierHex=bytesToHex(bits.slice(0,32)),rawWrap=bits.slice(32,64);
+  const wrapKey=await crypto.subtle.importKey('raw',rawWrap,{name:'AES-GCM'},false,['encrypt','decrypt']);
+  return {verifierHex,rawWrap,wrapKey};
+}
+async function importPinWrapBytes(rawBytes){
+  return crypto.subtle.importKey('raw',rawBytes,{name:'AES-GCM'},false,['encrypt','decrypt']);
+}
+function bioSupported(){
+  return !!(typeof window!=='undefined'&&window.PublicKeyCredential&&navigator?.credentials?.create&&navigator?.credentials?.get&&crypto?.subtle&&typeof crypto.subtle.importKey==='function');
+}
+function bioCfg(){try{return JSON.parse(localStorage.getItem(BIO_CFG_KEY)||'null');}catch(e){return null;}}
+function bioConfigured(){const c=bioCfg();return !!(c&&c.credB64&&c.iv&&c.data&&bioSupported());}
+async function deriveBioAesKey(devSecretBytes,credRawBytes){
+  const joined=new Uint8Array(devSecretBytes.length+credRawBytes.length);
+  joined.set(devSecretBytes,0);joined.set(credRawBytes,devSecretBytes.length);
+  const digest=await crypto.subtle.digest('SHA-256',joined);
+  return crypto.subtle.importKey('raw',digest,{name:'AES-GCM'},false,['encrypt','decrypt']);
+}
+async function wrapPinForBio(rawWrapBytes,credRawBytes,devSecretBytes){
+  const aesKey=await deriveBioAesKey(devSecretBytes,credRawBytes),iv=crypto.getRandomValues(new Uint8Array(12));
+  const cipher=new Uint8Array(await crypto.subtle.encrypt({name:'AES-GCM',iv},aesKey,rawWrapBytes));
+  localStorage.setItem(BIO_CFG_KEY,JSON.stringify({credB64:buf2b64(credRawBytes),iv:buf2b64(iv),data:buf2b64(cipher)}));
+}
+async function clearBiometricConfig(){
+  try{localStorage.removeItem(BIO_CFG_KEY);}catch(e){}
+  try{if(db)await dbDel('bio_secret');}catch(e){}
+}
+function renderBiometricSettings(){
+  const wrap=document.getElementById('sec-bio-wrap');if(!wrap)return;
+  if(!bioSupported()){wrap.hidden=true;return;}
+  wrap.hidden=false;const on=bioConfigured();
+  const st=document.getElementById('sec-bio-status'),btn=document.getElementById('sec-bio-btn');
+  if(st)st.textContent=on?'فعال روی این دستگاه — می‌توانید هنگام قفل با اثر انگشت یا تشخیص چهره وارد شوید.':'غیرفعال — در صورت پشتیبانی گوشی یا سیستم، بدون تایپ کد وارد شوید.';
+  if(btn)btn.textContent=on?'غیرفعال کردن ورود بیومتریک':'فعال‌سازی ورود بیومتریک';
+}
+async function toggleBiometricLock(){
+  if(!bioSupported()){ntf('⚠️ این مرورگر یا دستگاه از ورود بیومتریک پشتیبانی نمی‌کند');return;}
+  if(bioConfigured()){await clearBiometricConfig();renderBiometricSettings();ntf('ورود بیومتریک غیرفعال شد');return;}
+  if(!__pinRawBytes){ntf('⚠️ برای فعال‌سازی بیومتریک، ابتدا یک‌بار کد عبور را تغییر دهید یا مجدداً وارد شوید');return;}
+  try{
+    const challenge=crypto.getRandomValues(new Uint8Array(32)),userId=crypto.getRandomValues(new Uint8Array(16));
+    const cred=await navigator.credentials.create({publicKey:{
+      challenge,rp:{name:'سرمایه'},user:{id:userId,name:'sarmaye-local',displayName:'کاربر سرمایه'},
+      pubKeyCredParams:[{type:'public-key',alg:-7},{type:'public-key',alg:-257}],
+      authenticatorSelection:{authenticatorAttachment:'platform',userVerification:'required'},timeout:60000
+    }});
+    if(!cred||!cred.rawId)throw new Error('گواهی بیومتریک دریافت نشد');
+    const devSecret=crypto.getRandomValues(new Uint8Array(32));
+    await dbSet('bio_secret',buf2b64(devSecret));
+    await wrapPinForBio(__pinRawBytes,new Uint8Array(cred.rawId),devSecret);
+    renderBiometricSettings();ntf('✅ ورود بیومتریک فعال شد');
+  }catch(e){if(e?.name!=='NotAllowedError')ntf('⚠️ فعال‌سازی بیومتریک انجام نشد: '+(e.message||'عدم پشتیبانی دستگاه'));}
+}
+async function unlockWithBiometric(){
+  const cfg=bioCfg();if(!cfg||!bioSupported())return false;
+  if(pinCooldownRemaining()>0){showPinCooldownMsg();return false;}
+  try{
+    const devSecretB64=db?await dbGet('bio_secret'):null;
+    if(!devSecretB64){await clearBiometricConfig();updateLockBioBtn();ntf('⚠️ اطلاعات بیومتریک این دستگاه یافت نشد؛ کد عبور را وارد کنید');return false;}
+    const assertion=await navigator.credentials.get({publicKey:{
+      challenge:crypto.getRandomValues(new Uint8Array(32)),
+      allowCredentials:[{id:b642buf(cfg.credB64),type:'public-key'}],
+      userVerification:'required',timeout:60000
+    }});
+    if(!assertion||!assertion.rawId)return false;
+    const aesKey=await deriveBioAesKey(b642buf(devSecretB64),new Uint8Array(assertion.rawId));
+    const rawWrap=new Uint8Array(await crypto.subtle.decrypt({name:'AES-GCM',iv:b642buf(cfg.iv)},aesKey,b642buf(cfg.data)));
+    const wrapKey=await importPinWrapBytes(rawWrap);
+    await completeAppUnlock(wrapKey,rawWrap);
+    return true;
+  }catch(e){
+    const msg=document.getElementById('lockmsg');
+    if(msg&&e?.name!=='NotAllowedError'){msg.textContent='تأیید بیومتریک ناموفق بود؛ کد عبور را وارد کنید';msg.style.color='#FF8A80';}
+    return false;
+  }
+}
+function updateLockBioBtn(){
+  const b=document.getElementById('lockbio');
+  if(b)b.style.display=bioConfigured()?'block':'none';
+}
+function readPinLockout(){try{return JSON.parse(localStorage.getItem(PIN_LOCKOUT_KEY)||'{}')||{};}catch(e){return{};}}
+function pinCooldownRemaining(){const s=readPinLockout();return Math.max(0,(Number(s.until)||0)-Date.now());}
+function recordPinFailure(){
+  const s=readPinLockout(),fails=(Number(s.fails)||0)+1;
+  const waitSec=fails<4?0:Math.min(60,5*Math.pow(2,fails-4));
+  const until=waitSec?Date.now()+waitSec*1000:0;
+  try{localStorage.setItem(PIN_LOCKOUT_KEY,JSON.stringify({fails,until}));}catch(e){}
+  return {fails,waitSec};
+}
+function resetPinFailures(){try{localStorage.removeItem(PIN_LOCKOUT_KEY);}catch(e){}}
+function showPinCooldownMsg(){
+  const rem=Math.ceil(pinCooldownRemaining()/1000),msg=document.getElementById('lockmsg');
+  if(msg&&rem>0){msg.textContent=`تلاش‌های ناموفق زیاد؛ ${toFa(rem)} ثانیه صبر کنید`;msg.style.color='#FF8A80';}
 }
 function openSecuritySettings(){
   const on=!!(ST.security&&ST.security.enabled);
@@ -6667,21 +7024,45 @@ function openSecuritySettings(){
   document.getElementById('sec-on-view').style.display=on?'block':'none';
   document.getElementById('sec-pin1').value='';
   document.getElementById('sec-pin2').value='';
+  const al=document.getElementById('sec-autolock');
+  if(al)al.value=String(ST.security?.autoLockMin??2);
+  renderBiometricSettings();
   document.getElementById('secm').classList.add('on');
 }
+async function saveAutoLockMin(val){
+  const n=parseInt(val,10);if(![-1,0,1,2,5].includes(n)||!ST.security)return;
+  ST.security.autoLockMin=n;await sv();updateLockStatusLabel();ntf('✅ زمان قفل خودکار ذخیره شد');
+}
 async function enablePinLock(){
-  const p1=document.getElementById('sec-pin1').value.trim();
-  const p2=document.getElementById('sec-pin2').value.trim();
+  const p1=normDigits(document.getElementById('sec-pin1').value).trim();
+  const p2=normDigits(document.getElementById('sec-pin2').value).trim();
   if(!/^\d{4,8}$/.test(p1)){ntf('⚠️ کد عبور باید ۴ تا ۸ رقم باشد');return;}
   if(p1!==p2){ntf('⚠️ دو کد عبور یکسان نیستند');return;}
-  ST.security={enabled:true,pinHash:await hashPin(p1)};
+  const currentGh=ghCfg();
+  const saltB64=buf2b64(crypto.getRandomValues(new Uint8Array(16)));
+  const mat=await derivePinMaterial(p1,saltB64,PIN_PBKDF2_ITER);
+  const autoLockMin=ST.security?.autoLockMin??2;
+  ST.security={enabled:true,pinHash:mat.verifierHex,pinSalt:saltB64,pinIter:PIN_PBKDF2_ITER,autoLockMin};
+  __pinWrapKey=mat.wrapKey;__pinRawBytes=mat.rawWrap;__appLocked=false;resetPinFailures();
+  if(currentGh&&(currentGh.owner||currentGh.token||currentGh.pass))await persistGhCfgObject(currentGh);
+  if(bioConfigured()){
+    try{const devSecretB64=db?await dbGet('bio_secret'):null;if(devSecretB64)await wrapPinForBio(__pinRawBytes,b642buf(bioCfg().credB64),b642buf(devSecretB64));else await clearBiometricConfig();}
+    catch(e){await clearBiometricConfig();}
+  }
   await sv();
   ntf('✅ قفل امنیتی فعال شد');
   cls('secm');rSett();
 }
 async function disablePinLock(){
   if(!confirm('قفل امنیتی غیرفعال شود؟')) return;
+  const currentGh=ghCfg();
   ST.security={enabled:false,pinHash:null};
+  __pinWrapKey=null;if(__pinRawBytes){__pinRawBytes.fill(0);__pinRawBytes=null;}__appLocked=false;resetPinFailures();
+  await clearBiometricConfig();
+  if(currentGh&&(currentGh.owner||currentGh.token||currentGh.pass)){
+    const plain={owner:currentGh.owner||'',repo:currentGh.repo||'',...(currentGh.lastSha?{lastSha:currentGh.lastSha}:{}),token:currentGh.token||'',pass:currentGh.pass||''};
+    localStorage.setItem(GH_KEY,JSON.stringify(plain));
+  }
   await sv();
   ntf('🔓 قفل امنیتی غیرفعال شد');
   cls('secm');rSett();
@@ -6689,31 +7070,83 @@ async function disablePinLock(){
 function updateLockStatusLabel(){
   const el=document.getElementById('lock-status-lbl');
   if(!el) return;
-  const on=!!(ST.security&&ST.security.enabled);
-  el.textContent=on?'فعال — باز کردن برنامه نیاز به کد عبور دارد':'غیرفعال — داده‌های مالی بدون قفل قابل مشاهده‌اند';
+  const on=!!(ST.security&&ST.security.enabled),m=ST.security?.autoLockMin??2;
+  const autoTxt=m<0?'بدون قفل پس‌زمینه':m===0?'قفل فوری در پس‌زمینه':`قفل خودکار پس از ${toFa(m)} دقیقه`;
+  el.textContent=on?`فعال (${autoTxt}${bioConfigured()?' · بیومتریک فعال':''})`:'غیرفعال — داده‌های مالی بدون قفل قابل مشاهده‌اند';
 }
-let lockResolve=null;
+let lockResolve=null,lockPromise=null;
+function wipeUnlockedSecrets(){
+  __appLocked=true;__pinWrapKey=null;__ghSecretCache=null;
+  if(__pinRawBytes){try{__pinRawBytes.fill(0);}catch(e){}__pinRawBytes=null;}
+}
 function lockApp(){
-  return new Promise(res=>{
+  if(__appLocked&&lockPromise)return lockPromise;
+  wipeUnlockedSecrets();
+  if(NW_SHOW){NW_SHOW=false;try{rDash();}catch(e){}}
+  lockPromise=new Promise(res=>{
     lockResolve=res;
-    document.getElementById('lockscr').style.display='flex';
-    document.getElementById('lockmsg').textContent='کد امنیتی را وارد کنید';
-    setTimeout(()=>document.getElementById('lockpin').focus(),200);
+    const scr=document.getElementById('lockscr');if(scr)scr.style.display='flex';
+    const msg=document.getElementById('lockmsg');
+    if(msg){msg.style.color='rgba(255,255,255,.6)';msg.textContent='کد امنیتی را وارد کنید';}
+    if(pinCooldownRemaining()>0)showPinCooldownMsg();
+    updateLockBioBtn();
+    setTimeout(()=>document.getElementById('lockpin')?.focus(),200);
   });
+  return lockPromise;
+}
+async function completeAppUnlock(wrapKey,rawBytes){
+  const wasReLock=!lockResolve;
+  __appLocked=false;__pinWrapKey=wrapKey||null;__pinRawBytes=rawBytes||null;__hiddenAt=0;
+  resetPinFailures();
+  if(wrapKey)await unlockGhSecretsWithKey(wrapKey);
+  document.getElementById('lockscr').style.display='none';
+  const el=document.getElementById('lockpin');if(el)el.value='';
+  const resolve=lockResolve;lockResolve=null;lockPromise=null;
+  if(resolve)resolve();
+  else if(wasReLock||storageHealthy){try{rDash();}catch(e){}}
 }
 async function submitLockPin(){
   const el=document.getElementById('lockpin');
-  const val=el.value.trim();
+  const val=normDigits(el.value).trim();
   if(!val) return;
-  const h=await hashPin(val);
-  if(h===ST.security.pinHash){
-    document.getElementById('lockscr').style.display='none';
-    el.value='';
-    if(lockResolve){lockResolve();lockResolve=null;}
+  if(pinCooldownRemaining()>0){showPinCooldownMsg();el.value='';return;}
+  let ok=false,wrapKey=null,rawBytes=null;
+  if(ST.security?.pinSalt){
+    const mat=await derivePinMaterial(val,ST.security.pinSalt,ST.security.pinIter||PIN_PBKDF2_ITER);
+    if(mat.verifierHex===ST.security.pinHash){ok=true;wrapKey=mat.wrapKey;rawBytes=mat.rawWrap;}
+  }else{
+    const h=await hashPin(val);
+    if(h===ST.security.pinHash){
+      ok=true;
+      if(crypto?.subtle&&typeof crypto.subtle.deriveBits==='function'){
+        const saltB64=buf2b64(crypto.getRandomValues(new Uint8Array(16)));
+        const mat=await derivePinMaterial(val,saltB64,PIN_PBKDF2_ITER);
+        wrapKey=mat.wrapKey;rawBytes=mat.rawWrap;
+        ST.security={...ST.security,pinHash:mat.verifierHex,pinSalt:saltB64,pinIter:PIN_PBKDF2_ITER,autoLockMin:ST.security.autoLockMin??2};
+        sv().catch(()=>{});
+      }
+    }
+  }
+  if(ok){
+    await completeAppUnlock(wrapKey,rawBytes);
   } else {
-    document.getElementById('lockmsg').textContent='کد عبور اشتباه است — دوباره تلاش کنید';
-    document.getElementById('lockmsg').style.color='#FF8A80';
+    const {waitSec}=recordPinFailure();
+    const msg=document.getElementById('lockmsg');
+    msg.textContent=waitSec>0?`کد اشتباه است — ${toFa(waitSec)} ثانیه صبر کنید`:'کد عبور اشتباه است — دوباره تلاش کنید';
+    msg.style.color='#FF8A80';
     el.value='';el.focus();
+  }
+}
+function checkBackgroundVisibility(){
+  if(!(ST&&ST.security&&ST.security.enabled&&ST.security.pinHash))return;
+  const autoMin=ST.security.autoLockMin??2;
+  if(document.visibilityState==='hidden'){
+    __hiddenAt=Date.now();
+    if(autoMin===0&&!__appLocked)lockApp();
+  }else if(document.visibilityState==='visible'){
+    if(autoMin>=0&&__hiddenAt>0&&!__appLocked&&(Date.now()-__hiddenAt)>=autoMin*60000){
+      lockApp();
+    }else if(!__appLocked){__hiddenAt=0;}
   }
 }
 function confirmForgotPin(){
@@ -6733,10 +7166,11 @@ async function init(){
   updateAccCountDisplay();
   updateLockStatusLabel();
   rDash();
-  // Automatic cloud backup when the app is closed or sent to background (if signed in)
+  // Background auto-lock + refresh when returning to foreground
   document.addEventListener('visibilitychange',()=>{
+    checkBackgroundVisibility();
     if(document.visibilityState==='hidden') cloudAutoBackupIfSignedIn();
-    else if(storageHealthy&&!stateReplacing){rDash();chkLoansDue().catch(()=>{});}
+    else if(!__appLocked&&storageHealthy&&!stateReplacing){rDash();chkLoansDue().catch(()=>{});}
   });
   // Check if weekly LOCAL-FILE backup reminder is needed — skipped for users who
   // already have automatic cloud backup running, to avoid two competing prompts

@@ -1107,3 +1107,122 @@ test('monthly expense stack reconciles with the filtered ledger after editing a 
  f.run(d.querySelector('#trend-readout button[onclick*="durable"]').getAttribute('onclick'));assert.deepEqual(copy(f.run('ledgerEntries(ledgerQuery).map(t=>t.id).sort()')),['desk','fridge']);
  assert.match(d.querySelector('#ledger-summary').textContent,/۷۰ تومان/);
 });
+
+test('gzip backup compression shrinks encrypted and cloud backups and splits Firestore history document',async t=>{
+ const f=setup(t);f.w.CompressionStream=CompressionStream;f.w.DecompressionStream=DecompressionStream;await f.boot();
+ f.run(`ST.accounts=[{id:'a',bank:'بانک ملی',initBalance:0}];for(let i=0;i<60;i++)ST.tx.push({id:'tx'+i,tp:'expense',cat:'e7',a:1000+i,dsc:'خرید روزمره تکراری برای آزمایش فشرده‌سازی متن فارسی',day:1,m:0,y:1405,accId:'a',nature:'operating'})`);
+ const rawLen=f.run('JSON.stringify(ST).length');
+ const enc=await f.run(`encryptJSON(ST,'pass-123')`);
+ assert.equal(enc.srmEnc,1);assert.equal(enc.zip,'gzip');assert.ok(enc.data.length<rawLen*0.6);
+ f.w.__enc=enc;const dec=await f.run(`decryptJSON(__enc,'pass-123')`);assert.equal(dec.tx.length,60);
+ let mainDoc={srmEnc:0,data:JSON.stringify({...copy(f.run('ST')),appName:'PREV_CLOUD'}),amlak:{keep:true}},prevDoc=null;
+ const prevRef={get:async()=>({exists:!!prevDoc,data:()=>copy(prevDoc)})};
+ const mainRef={get:async()=>({exists:true,data:()=>copy(mainDoc)}),collection:name=>({doc:id=>{assert.equal(name,'history');assert.equal(id,'previous');return prevRef;}})};
+ f.w.__db={collection:()=>({doc:()=>mainRef}),runTransaction:async fn=>fn({get:mainRef.get,set:(target,v)=>{if(target===prevRef)prevDoc=copy(v);else{mainDoc={...mainDoc,...copy(v)};if(mainDoc.sarmayePrevious==='__DEL__')delete mainDoc.sarmayePrevious;}}})};
+ f.w.__auth={currentUser:{uid:'u1'}};f.w.firebase={firestore:{FieldValue:{serverTimestamp:()=>99,delete:()=>'__DEL__'}}};
+ f.w.prompt=()=>'';f.run(`ST.appName='CUR_CLOUD';fbReady=true;fbAuth=__auth;fbDb=__db;renderCloudPanel=()=>{}`);
+ assert.equal(await f.run('cloudBackupManual()'),true);
+ assert.equal(mainDoc.zip,'gzip');assert.equal(mainDoc.sarmayePrevious,undefined);assert.equal(mainDoc.sarmayePreviousSplit,true);assert.equal(mainDoc.amlak.keep,true);
+ assert.ok(prevDoc&&prevDoc.data);
+ await f.run('cloudRestore(true)');assert.equal(f.run('ST.appName'),'PREV_CLOUD');
+ await f.run('cloudRestore(false)');assert.equal(f.run('ST.appName'),'CUR_CLOUD');
+});
+
+test('PIN lock encrypts GitHub secrets at rest, migrates legacy SHA-256 PINs, enforces lockout and survives ghBackup sha updates',async t=>{
+ const f=setup(t);await f.run('init()');const d=f.w.document;
+ f.run(`localStorage.setItem(GH_KEY,JSON.stringify({owner:'ahmad',repo:'bk',token:'ghp_secret_token',pass:'bk_secret_pass',lastSha:'sha0'}))`);
+ d.getElementById('sec-pin1').value='۱۲۳۴';d.getElementById('sec-pin2').value='1234';
+ await f.run('enablePinLock()');
+ assert.ok(f.run('ST.security.pinSalt'));assert.equal(f.run('ST.security.pinIter'),150000);
+ const storedRaw=f.storage.get('srm_gh_cfg');
+ assert.ok(!storedRaw.includes('ghp_secret_token'));assert.ok(!storedRaw.includes('bk_secret_pass'));
+ assert.equal(JSON.parse(storedRaw).enc.v,1);assert.equal(f.run('ghCfg().token'),'ghp_secret_token');
+ f.run('lockApp()');
+ assert.equal(d.getElementById('lockscr').style.display,'flex');
+ assert.equal(f.run('ghOn()'),false);assert.equal(f.run('ghCfg().token'),undefined);
+ for(let i=0;i<4;i++){d.getElementById('lockpin').value='9999';await f.run('submitLockPin()');}
+ assert.ok(f.run('pinCooldownRemaining()')>0);
+ d.getElementById('lockpin').value='1234';await f.run('submitLockPin()');
+ assert.equal(f.run('__appLocked'),true);
+ f.run('resetPinFailures()');
+ d.getElementById('lockpin').value='۱۲۳۴';await f.run('submitLockPin()');
+ assert.equal(f.run('__appLocked'),false);assert.equal(f.run('ghCfg().token'),'ghp_secret_token');assert.equal(f.run('ghCfg().pass'),'bk_secret_pass');
+ f.w.__ghPut=async(_p,opt)=>opt?.method==='PUT'?{ok:true,json:async()=>({content:{sha:'sha1'}})}:{ok:true,json:async()=>({sha:'sha0'})};
+ f.run(`ghFetch=__ghPut;ST.tx=[{id:'t1',tp:'income',cat:'s1',a:100,day:1,m:0,y:1405}]`);
+ assert.equal(await f.run('ghBackup(true)'),true);
+ assert.equal(f.run('ghCfg().lastSha'),'sha1');
+ assert.ok(!f.storage.get('srm_gh_cfg').includes('ghp_secret_token'));
+ // Legacy SHA-256 PIN auto-upgrades on first unlock
+ const legacyHash=await f.run(`hashPin('5678')`);
+ f.run(`ST.security={enabled:true,pinHash:'${legacyHash}'};lockApp()`);
+ d.getElementById('lockpin').value='5678';await f.run('submitLockPin()');
+ assert.equal(f.run('__appLocked'),false);assert.ok(f.run('ST.security.pinSalt'));
+});
+
+test('background auto-lock and WebAuthn biometric unlock protect and restore session secrets',async t=>{
+ const f=setup(t);await f.run('init()');const d=f.w.document;
+ const rawCredId=new Uint8Array([11,22,33,44,55,66,77,88]);
+ f.w.PublicKeyCredential=function(){};
+ Object.defineProperty(f.w.navigator,'credentials',{configurable:true,value:{
+  create:async()=>({rawId:rawCredId.buffer}),
+  get:async()=>({rawId:rawCredId.buffer})
+ }});
+ f.run(`localStorage.setItem(GH_KEY,JSON.stringify({owner:'u',repo:'r',token:'bio_tok',pass:'bio_pw'}))`);
+ d.getElementById('sec-pin1').value='4321';d.getElementById('sec-pin2').value='4321';
+ await f.run('enablePinLock()');
+ await f.run('toggleBiometricLock()');
+ assert.equal(f.run('bioConfigured()'),true);
+ // Simulate 3 minutes in background with default 2-minute auto-lock
+ f.run('NW_SHOW=true');
+ let vis='hidden';Object.defineProperty(d,'visibilityState',{configurable:true,get:()=>vis});
+ f.run('checkBackgroundVisibility();__hiddenAt-=180000');
+ vis='visible';f.run('checkBackgroundVisibility()');
+ assert.equal(f.run('__appLocked'),true);assert.equal(f.run('NW_SHOW'),false);assert.equal(f.run('ghOn()'),false);
+ assert.equal(d.getElementById('lockbio').style.display,'block');
+ assert.equal(await f.run('unlockWithBiometric()'),true);
+ assert.equal(f.run('__appLocked'),false);assert.equal(d.getElementById('lockscr').style.display,'none');
+ assert.equal(f.run('ghCfg().token'),'bio_tok');
+});
+
+test('Quick Add fast Toman multipliers and inline calculator evaluate cleanly and reject incomplete expressions',async t=>{
+ const f=setup(t);await f.run('init()');const d=f.w.document;
+ f.run(`ST.accounts=[{id:'a',bank:'بانک ملت',initBalance:0}];openQuick();qaCatPick('e7');document.getElementById('qa-acc').value='a'`);
+ d.getElementById('qa-amt').value='120';f.run(`qaScaleLast(1000);qaAppendOp('+')`);
+ assert.equal(d.getElementById('qa-amt').value,'۱۲۰٬۰۰۰+');
+ // Unfinished trailing operator must not silently post partial expression
+ d.getElementById('qa-amt').value='۱۲۰٬۰۰۰+abc';await f.run('qaSave()');assert.equal(f.run('ST.tx.length'),0);
+ d.getElementById('qa-amt').value='120';f.run(`qaScaleLast(1000);qaAppendOp('+')`);
+ d.getElementById('qa-amt').value+='85';f.run(`qaScaleLast(1000)`);
+ assert.match(d.getElementById('qa-words').textContent,/۲۰۵٬۰۰۰/);
+ await f.run('qaSave()');
+ assert.equal(f.run('ST.tx.length'),1);assert.equal(f.run('ST.tx[0].a'),205000);
+ f.run(`openQuick();qaCatPick('e7');document.getElementById('qa-acc').value='a'`);
+ d.getElementById('qa-amt').value='2';f.run(`qaScaleLast(1000000);qaAppendOp('-')`);
+ d.getElementById('qa-amt').value+='250';f.run(`qaScaleLast(1000);qaCommitExpr()`);
+ assert.equal(d.getElementById('qa-amt').value,'۱٬۷۵۰٬۰۰۰');
+ // Non-positive subtraction is rejected
+ d.getElementById('qa-amt').value='100-150';await f.run('qaSave()');assert.equal(f.run('ST.tx.length'),1);
+});
+
+test('recurring items clamp short months, surface in Home tasks, support skip/undo and satisfy via pre-filled Quick Add',async t=>{
+ const f=setup(t);await f.run('init()');const d=f.w.document;
+ // Esfand 1404 (non-leap 29-day month), day 29 -> a recurring item due on 31st must clamp and become due
+ f.run(`today=()=>({y:1404,m:12,d:29,wd:'شنبه'});ST.accounts=[{id:'a',bank:'بانک ملی',initBalance:0},{id:'b',bank:'بانک سامان',initBalance:0}]`);
+ f.run(`openRecurring();openRec(null);rtyp('expense');document.getElementById('rcat').value='e1';document.getElementById('ramt').value='۲۵۰٬۰۰۰';document.getElementById('rdsc').value='قبض اینترنت';document.getElementById('racc').value='b';document.getElementById('rday').value='31'`);
+ await f.run('saveRec()');
+ assert.equal(f.run('ST.recurring.length'),1);assert.equal(f.run('ST.recurring[0].accId'),'b');
+ assert.equal(f.run('dueRecurringItems().length'),1);
+ f.run('rDash()');assert.match(d.getElementById('dashTodo').textContent,/قبض اینترنت/);
+ const recId=f.run('ST.recurring[0].id');
+ await f.run(`skipRecurringMonth('${recId}')`);assert.equal(f.run('dueRecurringItems().length'),0);
+ await f.run('doUndo()');assert.equal(f.run('dueRecurringItems().length'),1);
+ // Confirming with a slightly different actual bill amount still satisfies this month's recurring task via recId
+ f.run(`actRecurring('${recId}')`);
+ assert.equal(d.getElementById('qam').classList.contains('on'),true);
+ assert.equal(d.getElementById('qa-acc').value,'b');
+ d.getElementById('qa-amt').value='275000';
+ await f.run('qaSave()');
+ assert.equal(f.run('ST.tx.length'),1);assert.equal(f.run('ST.tx[0].a'),275000);assert.equal(f.run('ST.tx[0].accId'),'b');
+ assert.equal(f.run('dueRecurringItems().length'),0);
+ assert.doesNotThrow(()=>f.run('validateBackup(ST)'));
+});
