@@ -1271,3 +1271,99 @@ test('legacy in-app tenant screens are retired while historical rental data, acc
  await f.run('qaSave()');
  assert.equal(f.run('ST.amlakOutbox.length'),1);assert.equal(f.run('ST.amlakOutbox[0].a'),12000000);
 });
+
+test('neobank and new bank SMS profiles parse Rial/Toman amounts, learn deposit keys, extract merchants and pre-fill rule editor safely',async t=>{
+ const f=setup(t);await f.run('init()');const d=f.w.document;
+ f.run(`ST.accounts=[{id:'saman1',bank:'بانک سامان',name:'بلو',initBalance:975000},{id:'wep1',bank:'ویپاد',initBalance:1685000},{id:'mehr1',bank:'بانک مهر ایران',initBalance:3000000}]`);
+ // 1) BluBank conversational Rial SMS + merchant + alias matching to Saman/Blu account
+ const blu=copy(f.run(String.raw`parseBankSms('BLU','بلوبانک\nخرید از کافه نادری\n۱,۲۵۰,۰۰۰ ریال از حساب شما کسر شد.\nموجودی: ۸,۵۰۰,۰۰۰ ریال\n۱۴۰۵/۰۴/۱۰ ۱۴:۲۲')`));
+ assert.equal(blu.profile,'blu');assert.equal(blu.bank,'بلوبانک');assert.equal(blu.tp,'expense');
+ assert.equal(blu.a,125000);assert.equal(blu.bal,850000);assert.equal(blu.party,'کافه نادری');
+ assert.deepEqual(blu.d,{y:1405,m:3,d:10});assert.equal(blu.time,'14:22');
+ f.w.__blu=blu;assert.equal(f.run('smsAccFor(__blu).id'),'saman1');
+ // 2) Wepod conversational Toman SMS (must NOT divide Toman by 10)
+ const wep=copy(f.run(String.raw`parseBankSms('Wepod','ویپاد\nخرید اینترنتی از اسنپ فود\n۲۸۵,۰۰۰ تومان از حساب شما برداشت شد\nموجودی: ۱,۴۰۰,۰۰۰ تومان\n۱۴۰۵/۰۴/۱۱')`));
+ assert.equal(wep.profile,'wepod');assert.equal(wep.a,285000);assert.equal(wep.bal,1400000);assert.equal(wep.party,'اسنپ فود');
+ // 3) Mehr Iran with سپرده identity key + payer name
+ const mehr=copy(f.run(String.raw`parseBankSms('QMB','بانک قرض الحسنه مهر ایران\nواریز به سپرده: 9012345678\nمبلغ: 15,000,000 ریال\nواریزکننده: علی رضایی\nمانده: 45,000,000 ریال\n1405/04/12')`));
+ assert.equal(mehr.profile,'mehr');assert.equal(mehr.tp,'income');assert.equal(mehr.a,1500000);assert.equal(mehr.party,'علی رضایی');assert.ok(mehr.keys.includes('a:9012345678'));
+ // 4) Pasargad, Saderat, Sepah, Keshavarzi + guard against card/account numbers polluting merchant name
+ assert.equal(f.run(String.raw`parseBankSms('BPI','بانک پاسارگاد\nخرید: 900,000 ریال\nپذیرنده: فروشگاه افق کوروش در تاریخ 1405/04/12').party`),'فروشگاه افق کوروش');
+ assert.equal(f.run(String.raw`parseBankSms('BSI','بانک صادرات ایران\nبرداشت از سپرده 0102345678001\nمبلغ 4,200,000 ریال\nدرگاه: دیجی کالا\n1405/04/12').profile`),'saderat');
+ assert.equal(f.run(String.raw`parseBankSms('SEPAH','بانک سپه\nکسر از حساب: 750,000 ریال\nبابت: شارژ ساختمان\nمانده: 5,000,000 ریال\n1405/04/12').party`),'شارژ ساختمان');
+ assert.equal(f.run(String.raw`parseBankSms('BKI','بانک کشاورزی\nخرید از کارت 6037****1234\nمبلغ: 300,000 ریال\n1405/04/12').party`),'');
+ assert.equal(f.run(String.raw`parseBankSms('BKI','بانک کشاورزی\nخرید از حساب جاری\nمبلغ: 300,000 ریال\n1405/04/12').party`),'');
+ // 5) End-to-end SMS review pre-fills merchant in description & rule editor, escapes HTML, and keeps details closed
+ f.run(String.raw`smsImport('بلوبانک\nخرید از کافه نادری <img src=x onerror=1>\n۱,۲۵۰,۰۰۰ ریال از حساب شما کسر شد.\nموجودی: ۸,۵۰۰,۰۰۰ ریال\n۱۴۰۵/۰۴/۱۰ ۱۴:۲۲');openSmsQueue()`);
+ assert.equal(d.getElementById('smsq-details').open,false);
+ assert.equal(d.querySelector('#smsq-party img'),null);
+ assert.match(d.getElementById('smsq-party').textContent,/کافه نادری/);
+ assert.match(d.getElementById('smsq-dsc').value,/کافه نادری/);
+ f.run(`document.getElementById('smsq-cat').value='e2';openSmsRules('expense',true)`);
+ assert.match(d.getElementById('smsrule-term').value,/کافه نادری/);
+ f.run('closeSmsRules()');await f.run('smsqSave()');
+ assert.equal(f.run('ST.tx.length'),1);assert.equal(f.run('ST.tx[0].a'),125000);assert.match(f.run('ST.tx[0].dsc'),/کافه نادری/);
+});
+
+test('budget pacing compares elapsed days in current month honestly and shows final outcome on past months',async t=>{
+ const f=setup(t);await f.run('init()');const d=f.w.document;
+ // Mehr 1405 (30-day month, m=6 zero-based), day 10 => 33% of month elapsed
+ f.run(`today=()=>({y:1405,m:7,d:10,wd:'جمعه'});SY=1405;SM=6;ST.accounts=[{id:'a',bank:'بانک ملت',initBalance:0}];
+  ST.budgetMonths={'1405_6':{e2:3000000,e5:3000000,e1:3000000,e3:1000000},'1405_5':{e2:2000000}};
+  ST.tx=[
+   {id:'fast1',tp:'expense',cat:'e2',a:1800000,day:8,m:6,y:1405,accId:'a'},
+   {id:'slow1',tp:'expense',cat:'e5',a:450000,day:5,m:6,y:1405,accId:'a'},
+   {id:'ok1',tp:'expense',cat:'e1',a:1000000,day:9,m:6,y:1405,accId:'a'},
+   {id:'over1',tp:'expense',cat:'e3',a:1200000,day:7,m:6,y:1405,accId:'a'},
+   {id:'past1',tp:'expense',cat:'e2',a:1500000,day:25,m:5,y:1405,accId:'a'}
+  ];rRep()`);
+ assert.equal(d.querySelectorAll('#budgetTbl .budget-pace-tick').length,4);
+ assert.equal(d.querySelector('#budgetTbl [data-pace="fast"]')!==null,true);
+ assert.equal(d.querySelector('#budgetTbl [data-pace="slow"]')!==null,true);
+ assert.equal(d.querySelector('#budgetTbl [data-pace="onTrack"]')!==null,true);
+ assert.equal(d.querySelector('#budgetTbl [data-pace="over"]')!==null,true);
+ f.run(`openReportRows('expense',6,1405,'e2')`);
+ assert.match(d.querySelector('#category-history p').textContent,/۳٬۰۰۰٬۰۰۰ تومان.*تندتر از آهنگ ماه/);
+ // Past month (Shahrivar 1405, m=5): no live time tick, shows completed month status
+ f.run(`cls('ledgerm');selectReportPeriod('1405_5')`);
+ assert.equal(d.querySelectorAll('#budgetTbl .budget-pace-tick').length,0);
+ assert.match(d.getElementById('budgetTbl').textContent,/پایان ماه: در محدوده بودجه/);
+});
+
+test('event #tags support 1-tap chips, normalize Persian/Arabic text, filter cross-month transactions and aggregate in reports',async t=>{
+ const f=setup(t);await f.run('init()');const d=f.w.document;
+ f.run(`today=()=>({y:1405,m:1,d:15,wd:'شنبه'});SY=1405;SM=0;ST.accounts=[{id:'a',bank:'بانک ملت',initBalance:0}]`);
+ // Pure numbers after # (e.g. receipt #1405) must not become event tags
+ assert.equal(f.run(`extractTags('فاکتور شماره #1405').length`),0);
+ // Trip spanning Esfand 1404 and Farvardin 1405 across 3 categories (including Arabic ي/ك variant)
+ f.run(`ST.tx=[
+  {id:'old0',tp:'expense',cat:'e7',a:900000,dsc:'خرید قدیمی بدون تگ',day:5,m:8,y:1404,accId:'a'},
+  {id:'tr1',tp:'expense',cat:'e5',a:1200000,dsc:'بنزین جاده #سفر_شمال',day:28,m:11,y:1404,accId:'a'},
+  {id:'tr2',tp:'expense',cat:'e7',a:3500000,dsc:'اقامت ویلا #سفر_شمال',day:2,m:0,y:1405,accId:'a'}
+ ]`);
+ // Add 3rd trip item via Quick Add + 1-tap tag chip toggle
+ f.run(`openQuick();qaCatPick('e2');document.getElementById('qa-acc').value='a';document.getElementById('qa-amt').value='800000';document.getElementById('qa-dsc').value='ناهار'`);
+ assert.match(d.getElementById('qa-tag-chips').textContent,/#سفر_شمال/);
+ f.run(`toggleTagInInput('qa-dsc','سفر_شمال','qa-tag-chips')`);
+ assert.equal(d.getElementById('qa-dsc').value,'ناهار #سفر_شمال');
+ await f.run('qaSave()');
+ // Filter on Transactions screen (#s1) spans all months (bypasses 2-month truncation) and displays total
+ f.run(`nav(1);setTxTagFilter('سفر_شمال')`);
+ assert.equal(d.querySelectorAll('#txl .txi').length,3);
+ assert.match(d.getElementById('tx-filter-summary').textContent,/۵٬۵۰۰٬۰۰۰ تومان/);
+ f.run('clearTxFilters()');assert.equal(f.run('txTagFilter'),'');
+ // Reports screen (#s3) shows both selected month (4,300,000) and full cross-month event total (5,500,000)
+ f.run('nav(3)');
+ const tagCard=d.getElementById('report-tags');
+ assert.equal(tagCard.hidden,false);
+ assert.match(tagCard.textContent,/این ماه: ۴٬۳۰۰٬۰۰۰ تومان/);
+ assert.match(tagCard.textContent,/کل رویداد: ۵٬۵۰۰٬۰۰۰ تومان/);
+ f.run(`openTagRows('سفر_شمال')`);
+ assert.equal(f.run('ledgerEntries(ledgerQuery).length'),3);
+ assert.match(d.getElementById('ledger-summary').textContent,/جمع هزینه: ۵٬۵۰۰٬۰۰۰ تومان · ۳ ثبت/);
+ // Tapping tag chip in transaction details navigates directly to filtered transactions
+ f.run(`openTxDetails('tr1');filterByTagFromModal('سفر_شمال')`);
+ assert.equal(d.getElementById('s1').classList.contains('on'),true);
+ assert.equal(f.run('txTagFilter'),'سفر_شمال');
+ assert.equal(d.querySelectorAll('button button').length,0);
+});

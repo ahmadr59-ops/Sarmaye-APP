@@ -519,7 +519,7 @@ button:active:not(:disabled){filter:brightness(.9)}button:disabled{cursor:wait}
     <button id="fltr-d-month" class="fpill" onclick="setTxDateFilter('month')">ماه جاری</button>
     <button id="fltr-d-week" class="fpill" onclick="setTxDateFilter('week')">هفته اخیر</button>
   </div>
-  <div class="frow" id="fltr-acc-row"></div><div id="tx-filter-summary" class="ux-note" aria-live="polite"></div>
+  <div class="frow" id="fltr-acc-row"></div><div class="frow" id="fltr-tag-row"></div><div id="tx-filter-summary" class="ux-note" aria-live="polite"></div>
   <div class="card" style="padding:6px 16px;margin-top:10px"><div id="txl"></div></div>
 </div>
 
@@ -542,7 +542,7 @@ button:active:not(:disabled){filter:brightness(.9)}button:disabled{cursor:wait}
 
     <div id="trend-detail" aria-live="polite"></div>
   </section>
-  <div class="card" id="report-categories"></div></div>
+  <div class="card" id="report-categories"></div><div class="card" id="report-tags" hidden></div></div>
   <div data-report-view="cash" hidden><div class="card" id="report-cashflow"></div><div id="report-loan-note"></div></div>
   <div data-report-view="budget" hidden><div id="report-budget-empty" class="card" hidden><p>برای این ماه بودجه‌ای تعیین نشده است.</p><button class="btn btns" onclick="openBudgetMgr()">تعیین بودجهٔ ماه</button></div>
   <div class="card" id="budgetCard" style="display:none">
@@ -693,7 +693,7 @@ button:active:not(:disabled){filter:brightness(.9)}button:disabled{cursor:wait}
   <label id="tamlakw" style="display:none;align-items:center;gap:8px;font-size:13px;margin:-4px 2px 12px"><input type="checkbox" id="tamlak" style="width:18px;height:18px"> ارسال به «املاک» (پرداخت اجارهٔ مستأجر)</label>
   <div id="tamlaksent" style="display:none;font-size:12.5px;color:var(--gr);font-weight:700;margin:-4px 2px 12px">✓ این واریز قبلاً به «املاک» ارسال شده است</div>
   <div class="fg"><label>مبلغ (تومان)</label><input type="text" id="tamt" inputmode="numeric" autocomplete="off" placeholder="مثال: ۵٬۰۰۰٬۰۰۰" oninput="qaFmt(this)"></div>
-  <div class="fg" id="t-use-wrap"><label for="t-use">نوع هزینه</label><select id="t-use"><option value="current">هزینهٔ جاری</option><option value="durable">خرید بادوام (مثل لپ‌تاپ یا یخچال)</option></select></div><div class="fg"><label>توضیحات</label><input type="text" id="tdsc" placeholder="اختیاری"></div>
+  <div class="fg" id="t-use-wrap"><label for="t-use">نوع هزینه</label><select id="t-use"><option value="current">هزینهٔ جاری</option><option value="durable">خرید بادوام (مثل لپ‌تاپ یا یخچال)</option></select></div><div class="fg"><label>توضیحات</label><input type="text" id="tdsc" placeholder="اختیاری (مثلاً #سفر_شمال)" oninput="renderInputTagChips('tx-tag-chips','tdsc')"><div id="tx-tag-chips" class="ux-chips" style="margin-top:6px"></div></div>
   <div class="fg" id="acc-select-wrap">
     <label>حساب بانکی (اختیاری)</label>
     <select id="tacc">
@@ -755,7 +755,7 @@ button:active:not(:disabled){filter:brightness(.9)}button:disabled{cursor:wait}
     <details class="ux-more" id="qa-fee-more"><summary>کارمزد بانکی (اختیاری)</summary><label for="qa-fee">کارمزد از حساب مبدأ، به تومان</label><input id="qa-fee" inputmode="numeric" placeholder="۰" oninput="transferPreview('qa')"></details><p class="ux-note" aria-live="polite" id="qa-preview"></p>
     <label id="qa-sfw" style="display:none;align-items:center;gap:8px;font-size:13px;margin:-4px 2px 12px"><input type="checkbox" id="qa-sf" style="width:18px;height:18px"> ارسال به «صرافی» (پرداخت/دریافت یک معاملهٔ ارز)</label>
   </div>
-  <details id="qa-more" class="ux-more"><summary>جزئیات بیشتر · تاریخ، توضیح و نوع هزینه</summary><div class="fg" id="qa-use-wrap"><label for="qa-use">نوع هزینه</label><select id="qa-use"><option value="current">هزینهٔ جاری</option><option value="durable">خرید بادوام (مثل لپ‌تاپ یا یخچال)</option></select></div><div class="fg"><label>توضیح (اختیاری)</label><input id="qa-dsc" type="text"></div>
+  <details id="qa-more" class="ux-more"><summary>جزئیات بیشتر · تاریخ، توضیح و نوع هزینه</summary><div class="fg" id="qa-use-wrap"><label for="qa-use">نوع هزینه</label><select id="qa-use"><option value="current">هزینهٔ جاری</option><option value="durable">خرید بادوام (مثل لپ‌تاپ یا یخچال)</option></select></div><div class="fg"><label>توضیح (اختیاری)</label><input id="qa-dsc" type="text" placeholder="مثلاً #سفر_شمال" oninput="renderInputTagChips('qa-tag-chips','qa-dsc')"><div id="qa-tag-chips" class="ux-chips" style="margin-top:6px"></div></div>
   <div class="fg"><label>تاریخ <button type="button" class="qchip" style="padding:2px 10px;margin-inline-start:6px;font-size:12px" onclick="qaToday()">امروز</button></label>
     <div style="display:grid;grid-template-columns:1fr 1.4fr 1.1fr;gap:8px">
       <select id="qa-day" aria-label="روز"></select><select id="qa-mon" onchange="qaDays()" aria-label="ماه"></select><select id="qa-yr" onchange="qaDays()" aria-label="سال"></select>
@@ -914,17 +914,23 @@ button:active:not(:disabled){filter:brightness(.9)}button:disabled{cursor:wait}
     <label>نام بانک</label>
     <select id="acc-bank" style="width:100%;padding:13px 14px;border:1.5px solid var(--border);border-radius:14px;font-size:16px;font-family:'Vazirmatn',sans-serif;background:#FAFBFD;-webkit-appearance:none">
       <option value="بانک ملی">بانک ملی</option>
-      <option value="بانک تجارت">بانک تجارت</option>
-      <option value="بانک شهر">بانک شهر</option>
       <option value="بانک ملت">بانک ملت</option>
+      <option value="بانک تجارت">بانک تجارت</option>
+      <option value="بانک سامان">بانک سامان</option>
+      <option value="بلوبانک">بلوبانک (سامان)</option>
+      <option value="بانک پاسارگاد">بانک پاسارگاد</option>
+      <option value="ویپاد">ویپاد (پاسارگاد)</option>
+      <option value="بانک مهر ایران">بانک مهر ایران</option>
+      <option value="بانک رسالت">بانک رسالت</option>
+      <option value="بانک شهر">بانک شهر</option>
       <option value="بانک صادرات">بانک صادرات</option>
       <option value="بانک سپه">بانک سپه</option>
-      <option value="بانک پارسیان">بانک پارسیان</option>
-      <option value="بانک سامان">بانک سامان</option>
-      <option value="بانک پاسارگاد">بانک پاسارگاد</option>
-      <option value="بانک مسکن">بانک مسکن</option>
+      <option value="بانک کشاورزی">بانک کشاورزی</option>
       <option value="بانک رفاه">بانک رفاه</option>
-      <option value="بانک رسالت">بانک رسالت</option>
+      <option value="بانک پارسیان">بانک پارسیان</option>
+      <option value="بانک مسکن">بانک مسکن</option>
+      <option value="بانک اقتصاد نوین">بانک اقتصاد نوین</option>
+      <option value="بانک آینده">بانک آینده</option>
       <option value="سایر">سایر</option>
     </select>
   </div>
@@ -1953,7 +1959,7 @@ const BANK_STYLE={
 };
 // Fixed id for the auto-created savings account (savings modeled as a transfer, not an expense)
 const SAVINGS_ACC_ID='sav_main';
-const APP_VERSION='v24.55';
+const APP_VERSION='v24.56';
 const SCHEMA_VERSION=2;
 const BANK_LOGO={
   'بانک ملی':'bank-meli.png',
@@ -2371,13 +2377,97 @@ function txHtml(t){
       <svg viewBox="0 0 24 24" style="width:24px;height:24px;stroke:#fff;stroke-width:1.8;fill:none;stroke-linecap:round;stroke-linejoin:round">${ICONS[cat.i]||ICONS.more}</svg>
     </div>
     <div class="txin">
-      <div class="txt">${esc(cat.n)}</div>${description?'<div class="txd">'+esc(description)+'</div>':''}
+      <div class="txt">${esc(cat.n)}</div>${description?'<div class="txd">'+formatDscWithTags(description)+'</div>':''}
       <div class="txd">${fmtDate(t.day,t.m,t.y||1404)}${t.rentPeriod?` · دورهٔ ${fmtMonthYear(t.rentPeriod.m,t.rentPeriod.y)}`:''}</div>
     </div>
     <div class="txa" style="color:${isI?'var(--gr)':'var(--rd)'}">${isI?'+':'-'}${nf(t.a)} ت</div>
   </div>`;
 }
-let txAccFilter='';
+let txAccFilter='',txTagFilter='';
+function normalizeTagKey(raw){
+  const s=normalizeMatch(String(raw||'').replace(/^#+/,'')).replace(/\s+/g,'_');
+  return s.length>=2&&s.length<=40&&/\p{L}/u.test(s)?s:'';
+}
+function extractTags(text){
+  const s=String(text||'');if(!s.includes('#'))return[];
+  const out=[],seen=new Set(),re=/(?:^|[\s،,;؛(\[«])#([\p{L}\p{N}_\-‌]{2,40})/gu;
+  let m;while((m=re.exec(s))){
+    const label=m[1].replace(/^[\-_‌]+|[\-_‌]+$/g,''),key=normalizeTagKey(label);
+    if(key&&!seen.has(key)){seen.add(key);out.push({key,label});}
+  }
+  return out;
+}
+function formatDscWithTags(text){
+  const s=esc(text||'');if(!s.includes('#'))return s;
+  return s.replace(/(^|[\s،,;؛(\[«])#([\p{L}\p{N}_\-‌]{2,40})/gu,(full,pre,tok)=>normalizeTagKey(tok)?`${pre}<span class="tx-tag" style="display:inline-block;background:var(--prl);color:var(--pr);border-radius:6px;padding:0 6px;font-size:11.5px;font-weight:700">#${tok}</span>`:full);
+}
+function txHasTag(t,tagKey){
+  const k=normalizeTagKey(tagKey);if(!k||!t)return false;
+  if(extractTags(t.dsc).some(x=>x.key===k))return true;
+  const p=t.isTransfer?findTransferPair(t):null;
+  return !!(p&&extractTags(p.dsc).some(x=>x.key===k));
+}
+function allKnownTags(limit=16){
+  const map=new Map();
+  sortByDate((ST.tx||[]).filter(t=>!t.isOpening&&natureOf(t)!=='revaluation'&&!(t.isTransfer&&t.tp==='income'&&findTransferPair(t)))).forEach(t=>{
+    extractTags(t.dsc).forEach(({key,label})=>{
+      const cur=map.get(key);
+      if(cur)cur.count++;else map.set(key,{key,label,count:1});
+    });
+  });
+  return [...map.values()].sort((a,b)=>b.count-a.count).slice(0,limit);
+}
+function tagLabelFromKey(key){
+  const k=normalizeTagKey(key);
+  return allKnownTags(200).find(x=>x.key===k)?.label||String(key||'').replace(/^#+/,'');
+}
+function insertHashPrefix(inputId,containerId){
+  const el=document.getElementById(inputId);if(!el)return;
+  const v=el.value;if(!/#$/.test(v))el.value=v&&!/\s$/.test(v)?v+' #':v+'#';
+  el.focus();if(containerId)renderInputTagChips(containerId,inputId);
+}
+function toggleTagInInput(inputId,tagLabel,containerId){
+  const el=document.getElementById(inputId);if(!el)return;
+  const k=normalizeTagKey(tagLabel);if(!k)return;
+  const has=extractTags(el.value).some(x=>x.key===k);
+  if(has){
+    el.value=el.value.replace(/(^|[\s،,;؛(\[«])#([\p{L}\p{N}_\-‌]{2,40})/gu,(full,pre,tok)=>normalizeTagKey(tok)===k?(pre===' '?'':pre):full).replace(/\s{2,}/g,' ').trim();
+  }else{
+    el.value=(el.value.trim()?el.value.trim()+' ':'')+'#'+String(tagLabel).replace(/^#+/,'');
+  }
+  if(containerId)renderInputTagChips(containerId,inputId);
+}
+function renderInputTagChips(containerId,inputId){
+  const box=document.getElementById(containerId),inp=document.getElementById(inputId);if(!box||!inp)return;
+  const typed=extractTags(inp.value),active=new Set(typed.map(x=>x.key)),known=allKnownTags(8);
+  const merged=[...known];typed.forEach(t=>{if(!merged.some(x=>x.key===t.key))merged.unshift({key:t.key,label:t.label,count:0});});
+  box.innerHTML=`<button type="button" class="qchip" onclick="insertHashPrefix('${inputId}','${containerId}')">＋ #برچسب</button>`+
+    merged.map(t=>{const on=active.has(t.key);return `<button type="button" class="qchip${on?' selected':''}" aria-pressed="${on}" data-tag="${esc(t.label)}" onclick="toggleTagInInput('${inputId}',this.dataset.tag,'${containerId}')">#${esc(t.label)}</button>`;}).join('');
+}
+function setTxTagFilter(key){
+  const k=key?normalizeTagKey(key):'';
+  txTagFilter=txTagFilter===k?'':k;
+  renderTagFilterChips();
+  rTx();
+}
+function filterByTagFromModal(key){
+  const k=normalizeTagKey(key);if(!k)return;
+  cls('txdetailm');cls('ledgerm');
+  txTagFilter=k;
+  if(curScreen!==1)nav(1);else rTx();
+}
+function renderTagFilterChips(){
+  const row=document.getElementById('fltr-tag-row');if(!row)return;
+  const tags=allKnownTags(12);
+  if(!tags.length&&!txTagFilter){row.innerHTML='';return;}
+  const list=[...tags];
+  if(txTagFilter&&!list.some(t=>t.key===txTagFilter))list.unshift({key:txTagFilter,label:tagLabelFromKey(txTagFilter),count:0});
+  const chip=(key,label)=>{
+    const active=txTagFilter===key;
+    return `<button type="button" class="fpill${active?' on':''}" data-tag="${esc(key)}" onclick="setTxTagFilter(this.dataset.tag)" style="background:${active?'var(--grad)':'var(--card)'};color:${active?'#fff':'var(--t2)'}">${label}</button>`;
+  };
+  row.innerHTML=chip('','همه برچسب‌ها')+list.map(t=>chip(t.key,'#'+esc(t.label)+(t.count?' ('+toFa(t.count)+')':''))).join('');
+}
 function pillState(btn,active,bg){
   btn.classList.toggle('on',active);
   btn.style.background=active?bg:'var(--card)';
@@ -2438,13 +2528,14 @@ function setTxSearch(v){
 }
 function rTx(){
   document.getElementById('fltr-income').textContent=txAccFilter?'ورودی':'درآمد';document.getElementById('fltr-expense').textContent=txAccFilter?'خروجی':'هزینه';
-  renderAccFilterChips();renderFilterSummary();
+  renderAccFilterChips();renderTagFilterChips();renderFilterSummary();
   let txs=sortByDate(ST.tx.filter(t=>!t.isOpening&&t.nature!=='revaluation')); // v24.15: real money movements only
   const hiddenVal=ST.tx.filter(t=>t.nature==='revaluation').length;
   if(txFilter==='income') txs=txs.filter(t=>t.tp==='income'&&(txAccFilter||isPnL(t)));
   else if(txFilter==='expense') txs=txs.filter(t=>t.tp==='expense'&&(txAccFilter||isPnL(t)));
   else if(txFilter==='transfer')txs=txs.filter(internalLeg);
   if(txAccFilter) txs=txs.filter(t=>t.accId===txAccFilter);
+  if(txTagFilter) txs=txs.filter(t=>txHasTag(t,txTagFilter));
   // v24.19: across all accounts a transfer is ONE row (its outgoing side represents the pair)
   TX_UNIFIED=!txAccFilter;
   if(TX_UNIFIED) txs=txs.filter(t=>!(t.isTransfer&&t.tp==='income'&&findTransferPair(t)));
@@ -2468,9 +2559,9 @@ function rTx(){
   }
   const c=document.getElementById('txl');
   if(!txs.length){c.innerHTML=emptyHtml('bag','تراکنشی یافت نشد');return;}
-  // v24.4: render the latest N months only (long histories stay fast); search shows all matches
+  // v24.4: render the latest N months only (long histories stay fast); search/tag filter shows all matches
   let more=0;
-  if(!txSearchTerm&&txDateFilter!=='week'&&txDateFilter!=='month'){
+  if(!txSearchTerm&&!txTagFilter&&txDateFilter!=='week'&&txDateFilter!=='month'){
     const months=[];txs.forEach(x=>{const k=(x.y||1404)*12+(x.m||0);if(!months.includes(k))months.push(k);});
     if(months.length>txMonths){const keep=new Set(months.slice(0,txMonths));more=months.length-txMonths;txs=txs.filter(x=>keep.has((x.y||1404)*12+(x.m||0)));}
   }
@@ -2525,6 +2616,7 @@ function openTx(){
   fillMon('tmon',t.m-1);styp('income');
   fillAccSelects();
   document.getElementById('tacc').value='';
+  renderInputTagChips('tx-tag-chips','tdsc');
   document.getElementById('txm').classList.add('on');
 }
 function edTx(id){
@@ -2544,6 +2636,7 @@ function edTx(id){
   fillAccSelects();
   setTimeout(()=>{if(t.accId)document.getElementById('tacc').value=t.accId;},30);
   document.getElementById('dtxb').style.display='block';txLock(!!t.sfSpend);
+  renderInputTagChips('tx-tag-chips','tdsc');
   if(t.sfSpend)document.getElementById('tx-src').innerHTML+=`<div style="font-size:12.5px;color:var(--am);font-weight:700;line-height:1.8;margin:6px 0 10px">💶 این هزینه از «صرافی» آمده است؛ مبلغ، تاریخ و حذف را در صرافی انجام دهید (تب صندوق ← خرج‌ها). اینجا فقط دسته قابل تغییر است.</div>`;
   document.getElementById('txm').classList.add('on');
 }
@@ -2691,6 +2784,9 @@ function rialToToman(v){ return v>0?Math.round(v/10):0; }
 // ---- Bank detection rules (priority order) ----
 // Each rule: { name, patterns[] — if ANY matches in raw text, bank is detected }
 const BANK_RULES=[
+  {name:'بلوبانک',          p:[/بلوبانک|blubank|(?:^|\n|\s)بلو(?:\s|:|\n|$)/i]},
+  {name:'ویپاد',            p:[/ویپاد|ويپاد|wepod/i]},
+  {name:'بانک مهر ایران',   p:[/مهر\s*ايران|مهر\s*ایران|qarzolhasaneh|qmb\.ir/i]},
   {name:'بانک ملی ایران',  p:[/بانك\s*ملي|بانک\s*ملی|bnk\.melli|bmi\.ir/i]},
   {name:'بانک تجارت',      p:[/بانك\s*تجارت|بانک\s*تجارت|tejaratbank|tejarat\.ir/i]},
   {name:'بانک ملت',        p:[/بانك\s*ملت|بانک\s*ملت|bankmellat|mellat\.ir/i]},
@@ -3050,6 +3146,7 @@ function showReportView(view){
  if(!Array.from(picker.options).some(o=>o.value===view))return;
  picker.value=view;
  document.getElementById('report-categories').hidden=view==='investTrend';
+ const rt=document.getElementById('report-tags');if(rt)rt.hidden=view==='investTrend'||!rt.dataset.hasTags;
  if(view==='investTrend'||view==='month'){const mode=view==='investTrend'?'invest':'pnl';if(mode!==trendMode)switchTrend(mode);}
  document.querySelectorAll('[data-report-view]').forEach(p=>p.hidden=p.dataset.reportView!==(view==='investTrend'?'month':view));
  const date=document.getElementById('report-date');date.hidden=view==='assets';
@@ -3058,7 +3155,7 @@ function showReportView(view){
 }
 function rRep(chartEnd=SY*12+SM){
   rReportOverview();rInvest();rInvestmentFlows();
-  renderReportCategories();
+  renderReportCategories();renderReportTags();
   rBudgets();
   document.getElementById('report-budget-empty').hidden=document.getElementById('budgetCard').style.display!=='none';
   document.getElementById('report-assets-empty').hidden=!document.getElementById('investment-flows').hidden;
@@ -3323,41 +3420,83 @@ async function clearNotifLog(){
 // ============================================================
 const SMS_NUM='(\\d{1,3}(?:[,،٬]\\d{3})+|\\d{4,})';
 const SMS_PROFILES=[
-  {id:'shahr',  bank:'بانک شهر',  sender:/shahr/i,    text:/بانک\s*شهر/},
-  {id:'resalat',bank:'بانک رسالت',sender:/resalat/i,  text:/رسالت/},
-  {id:'refah',  bank:'بانک رفاه', sender:/refah/i,    text:/بانک\s*رفاه/},
-  {id:'tejarat',bank:'بانک تجارت',sender:/tejarat/i,  text:/بانک\s*تجارت/},
-  {id:'mellat', bank:'بانک ملت',  sender:/mellat/i,   text:/بانک\s*ملت/},
-  {id:'melli',  bank:'بانک ملی',  sender:/melli|bmi/i,text:/بانک\s*ملی/}
+  {id:'blu',       bank:'بلوبانک',        aliases:['بلو','سامان'],             sender:/^blu\b|blubank/i,          text:/بلوبانک|(?:^|\n|\s)بلو(?:\s|:|\n|$)/},
+  {id:'wepod',     bank:'ویپاد',          aliases:['پاسارگاد'],                sender:/wepod/i,                   text:/ویپاد|wepod/i},
+  {id:'mehr',      bank:'بانک مهر ایران', aliases:['قرض‌الحسنه مهر','مهر'],    sender:/mehr|qmb/i,                text:/مهر\s*ایران|قرض\s*الحسنه\s*مهر/},
+  {id:'pasargad',  bank:'بانک پاسارگاد',  sender:/pasargad|bpi/i,              text:/بانک\s*پاسارگاد|پاسارگاد/},
+  {id:'saderat',   bank:'بانک صادرات',    sender:/saderat|bsi/i,               text:/بانک\s*صادرات|صادرات\s*ایران/},
+  {id:'sepah',     bank:'بانک سپه',       sender:/sepah/i,                     text:/بانک\s*سپه/},
+  {id:'keshavarzi',bank:'بانک کشاورزی',   sender:/keshavarzi|agribank|bki/i,   text:/بانک\s*کشاورزی/},
+  {id:'saman',     bank:'بانک سامان',     sender:/saman|sb24/i,                text:/بانک\s*سامان/},
+  {id:'parsian',   bank:'بانک پارسیان',   sender:/parsian|pec/i,               text:/بانک\s*پارسیان/},
+  {id:'maskan',    bank:'بانک مسکن',      sender:/maskan/i,                    text:/بانک\s*مسکن/},
+  {id:'shahr',     bank:'بانک شهر',       sender:/shahr/i,                     text:/بانک\s*شهر/},
+  {id:'resalat',   bank:'بانک رسالت',     sender:/resalat/i,                   text:/رسالت/},
+  {id:'refah',     bank:'بانک رفاه',      sender:/refah/i,                     text:/بانک\s*رفاه/},
+  {id:'tejarat',   bank:'بانک تجارت',     sender:/tejarat/i,                   text:/بانک\s*تجارت/},
+  {id:'mellat',    bank:'بانک ملت',       sender:/mellat/i,                    text:/بانک\s*ملت/},
+  {id:'melli',     bank:'بانک ملی',       sender:/melli|bmi/i,                 text:/بانک\s*ملی/}
 ];
 function smsNorm(s){return normDigits(String(s||'')).replace(/ي/g,'ی').replace(/ك/g,'ک').replace(/\u200c/g,' ').replace(/\r/g,'');}
 function smsNum(s){return +String(s).replace(/[,،٬\s]/g,'')||0;}
 function smsHash(s){let h=0x811c9dc5;for(let i=0;i<s.length;i++){h^=s.charCodeAt(i);h=Math.imul(h,0x01000193)>>>0;}return h.toString(16);}
+function cleanSmsParty(raw){
+  let c=String(raw||'').split(/\s+(?:در\s+تاریخ|تاریخ|مورخ|ساعت|مبلغ|مانده|موجودی|کارت|حساب|سپرده|شماره|پیگیری|رهگیری|بابت)(?=\s|:|$)/)[0]||'';
+  c=c.replace(/^[\s:\-_*#«»"'()[\]]+|[\s:\-_*#«»"'()[\].،,;؛]+$/g,'').replace(/\s+/g,' ').trim();
+  if(c.length<2||c.length>60||!/[آ-یa-zA-Z]/.test(c))return '';
+  if(/^ir\d{10,}/i.test(c.replace(/\s/g,''))||/\d{4}\s*\*+\s*\d{4}/.test(c)||/^\d[\d.\-\/\s]+$/.test(c))return '';
+  if(/^(?:حساب|سپرده|کارت|شبا|پایا|ساتنا|پل|سحاب|شتاب|اینترنتی|خرید|برداشت|واریز|انتقال|موفق|نامشخص|ندارد|بانک|خودپرداز|پایانه)$/i.test(c))return '';
+  return c;
+}
+function extractSmsParty(t){
+  const patterns=[
+    /(?:نام\s*پذیرنده|پذیرنده|فروشگاه|درگاه|پایانه\s*فروش)\s*[:\-]\s*([^\n\r|،,;؛]+)/,
+    /(?:^|\n)\s*خرید(?:\s+اینترنتی|\s+کارت|\s+با\s+کارت)?\s+از\s+(?!(?:حساب|سپرده|کارت|طریق)(?=\s|:|$)|(?:درگاه|پایانه)\s*$)([^\n\r|،,;؛]+)/,
+    /(?:واریز\s*کننده|فرستنده|گیرنده|ذینفع|به\s*نام|توسط|از\s*طرف)\s*[:\-]\s*([^\n\r|،,;؛]+)/,
+    /(?:^|\n)\s*(?:بابت|شرح)\s*[:\-]\s*([^\n\r|،,;؛]+)/
+  ];
+  for(const re of patterns){
+    const m=re.exec(t);
+    if(m){const clean=cleanSmsParty(m[1]);if(clean)return clean;}
+  }
+  return '';
+}
 // ref = {y,m(1-based),d} used to resolve short dates; defaults to today
 function parseBankSms(sender,raw,ref){
   const t=smsNorm(raw);const snd=String(sender||'');
   ref=ref||today();
   const P=SMS_PROFILES.find(p=>snd&&p.sender.test(snd))||SMS_PROFILES.find(p=>p.text.test(t))||null;
   const bank=P?P.bank:(typeof detectBankName==='function'?detectBankName(raw):'');
-  let a=0,tp='',m;
+  let a=0,tp='',m,aUnit='';
   // 1) explicit sign beside the number is the strongest signal
-  if((m=new RegExp('(?:^|\\n|کارت|حساب|:)\\s*([+-])\\s*'+SMS_NUM+'|'+SMS_NUM+'\\s*([+-])(?=\\s|$)','m').exec(t))){
-    a=smsNum(m[2]||m[3]);tp=(m[1]||m[4])==='+'?'income':'expense';
+  if((m=new RegExp('(?:^|\\n|کارت|حساب|سپرده|:)\\s*([+-])\\s*'+SMS_NUM+'(\\s*(?:تومان|ریال))?|'+SMS_NUM+'\\s*([+-])(?=\\s|$)','m').exec(t))){
+    a=smsNum(m[2]||m[4]);tp=(m[1]||m[5])==='+'?'income':'expense';aUnit=(m[3]||'').trim();
   }
   // 2) labeled amount
-  // v24.25: the colon is optional — Mellat writes «برداشت3,512,470»
-  if(!a&&(m=new RegExp('(?:مبلغ(?:\\s*تراکنش)?|برداشت|واریز|خرید|انتقال)\\s*:?\\s*'+SMS_NUM).exec(t))) a=smsNum(m[1]);
+  // v24.25: the colon is optional — Mellat writes «برداشت3,512,470»; neobanks write «واریز پول» / «برداشت وجه»
+  if(!a&&(m=new RegExp('(?:مبلغ(?:\\s*تراکنش)?|برداشت(?:\\s*(?:پول|وجه))?|واریز(?:\\s*(?:پول|وجه))?|خرید|انتقال(?:\\s*(?:پول|وجه))?|کسر)\\s*:?\\s*'+SMS_NUM+'(\\s*(?:تومان|ریال))?').exec(t))){a=smsNum(m[1]);aUnit=(m[2]||'').trim();}
+  // 2b) conversational neobank lines where the amount precedes «ریال/تومان» (e.g. «1,250,000 ریال از حساب شما کسر شد»)
+  if(!a){
+    for(const line of t.split('\n')){
+      if(/(?:مانده|موجودی|کارمزد)/.test(line))continue;
+      const lm=new RegExp(SMS_NUM+'\\s*(تومان|ریال)').exec(line);
+      if(lm){a=smsNum(lm[1]);aUnit=lm[2];break;}
+    }
+  }
   // 3) keywords (first occurrence wins when both kinds appear)
   if(!tp){
     const inc=t.search(/واریز|بستانکار|دریافت/),exp=t.search(/خرید|برداشت|کسر|پرداخت|بدهکار/);
     if(inc>=0&&(exp<0||inc<exp)) tp='income'; else if(exp>=0) tp='expense';
   }
   // balance — an empty field («مانده: ریال») must not grab a later number
-  let bal=0,balKnown=false;
-  if((m=new RegExp('(?:مانده|موجودی)(?:\\s*حساب)?\\s*:?\\s*(-)?\\s*'+SMS_NUM).exec(t))){bal=smsNum(m[2])*(m[1]?-1:1);balKnown=true;}
+  let bal=0,balKnown=false,balUnit='';
+  if((m=new RegExp('(?:مانده|موجودی)(?:\\s*(?:حساب|سپرده|قابل\\s*برداشت))?\\s*:?\\s*(-)?\\s*'+SMS_NUM+'(\\s*(?:تومان|ریال))?').exec(t))){bal=smsNum(m[2])*(m[1]?-1:1);balKnown=true;balUnit=(m[3]||'').trim();}
   if(!tp&&/مقصد/.test(t)&&/(?:مبدأ|مبدا)/.test(t))tp='expense'; // v24.17: bank-app receipt of an outgoing transfer
-  const toman=/تومان/.test(t);
-  if(!toman){a=Math.round(a/10);bal=Math.round(bal/10);}
+  const defaultToman=/تومان/.test(t)&&!/ریال/.test(t);
+  const aIsToman=aUnit?aUnit==='تومان':defaultToman||(/تومان/.test(t)&&aUnit!=='ریال');
+  const balIsToman=balUnit?balUnit==='تومان':defaultToman||(/تومان/.test(t)&&balUnit!=='ریال');
+  if(!aIsToman)a=Math.round(a/10);
+  if(!balIsToman)bal=Math.round(bal/10);
   // date
   let d=null,guessed=false,time='';
   if((m=/(1[34]\d{2})[\/\-](\d{1,2})[\/\-](\d{1,2})/.exec(t))) d={y:+m[1],m:+m[2],d:+m[3]};
@@ -3373,8 +3512,8 @@ function parseBankSms(sender,raw,ref){
   const keys=[],others=[];
   const cm=/(\d{4})\s*\*{2,}\s*(\d{4})/.exec(t);                     // masked card = your own card (RTL may flip order)
   if(cm) keys.push('c:'+[cm[1],cm[2]].sort().join('-'));
-  const own=/(?:^|\n)\s*(?:شماره\s*)?حساب\s*:?\s*([\d][\d.\-]{7,})/m.exec(t)   // «حساب: 0123…» at line start
-        ||/(?:برداشت|واریز)\s+(?:از|به)\s*:\s*([\d][\d.\-]{7,})/.exec(t)        // «برداشت از:9001…»
+  const own=/(?:^|\n)\s*(?:شماره\s*)?(?:حساب|سپرده)\s*:?\s*([\d][\d.\-]{7,})/m.exec(t)   // «حساب/سپرده: 0123…» at line start
+        ||/(?:برداشت|واریز|کسر)\s+(?:از|به)\s*(?:حساب|سپرده)?\s*:?\s*([\d][\d.\-]{7,})/.exec(t) // «برداشت از سپرده:9001…»
         ||/^\s*(\d{1,3}\.\d{4,}\.\d{1,3})\s*$/m.exec(t);                        // bare «10.3061520.1»
   if(own) keys.push('a:'+own[1].replace(/\D/g,''));
   (t.match(/\d[\d.\-]{7,}\d/g)||[]).forEach(n=>{const k=n.replace(/\D/g,'');
@@ -3383,11 +3522,12 @@ function parseBankSms(sender,raw,ref){
   // v24.17: receipts without a printed date — Paya/Satna tracking numbers begin with the date (14050528…)
   if(guessed){const r=/(?:رهگیری|پیگیری)\s*(?:بانک\s*مرکزی)?\s*:\s*(14\d{2})(\d{2})(\d{2})\d{6,}/.exec(t);
     if(r&&+r[2]>=1&&+r[2]<=12&&+r[3]>=1&&+r[3]<=31){d={y:+r[1],m:+r[2],d:+r[3]};guessed=false;}}
-  return{profile:P?P.id:'',bank,tp,a,bal,balKnown,d:{y:d.y,m:d.m-1,d:d.d},time,dateGuessed:guessed,keys:[...new Set(keys)],others:[...new Set(others)],ignore,hash:smsHash(snd.trim().toLowerCase()+'|'+t.trim())};
+  const party=ignore?'':extractSmsParty(t);
+  return{profile:P?P.id:'',bank,tp,a,bal,balKnown,party,d:{y:d.y,m:d.m-1,d:d.d},time,dateGuessed:guessed,keys:[...new Set(keys)],others:[...new Set(others)],ignore,hash:smsHash(snd.trim().toLowerCase()+'|'+t.trim())};
 }
 // Shortcut file: records start with a line «###SMS», then ISO date, sender, body
 // a block is a separate SMS only if it has an amount AND a transaction word («مانده/موجودی» alone is just a balance line)
-function looksLikeSms(t){t=String(t||'');return /[\d۰-۹][\d۰-۹,٬]{2,}/.test(t)&&/(برداشت|واریز|واريز|مبلغ|خرید|خريد|انتقال|(?:^|\n|:)\s*[+\-]\s*[\d۰-۹])/.test(t);}
+function looksLikeSms(t){t=String(t||'');return /[\d۰-۹][\d۰-۹,٬]{2,}/.test(t)&&/(برداشت|واریز|واريز|مبلغ|خرید|خريد|انتقال|کسر|پرداخت|بدهکار|بستانکار|(?:^|\n|:)\s*[+\-]\s*[\d۰-۹])/.test(t);}
 function splitSmsFile(text){
   const s=String(text||'').replace(/\r/g,'');
   if(!/^###SMS\s*$/m.test(s)){
@@ -3426,7 +3566,16 @@ function smsImport(text){
 function smsAccFor(p){
   const accs=activeAccounts();
   for(const k of p.keys){const id=(ST.smsKeys||{})[k];if(id&&accs.some(a=>a.id===id))return{id,learned:true};}
-  if(p.bank){const short=p.bank.replace('بانک','').trim();const m=accs.filter(a=>a.bank&&(a.bank===p.bank||a.bank.includes(short)));if(m.length===1)return{id:m[0].id,learned:false};}
+  if(p.bank){
+    const short=p.bank.replace('بانک','').trim();
+    const m=accs.filter(a=>a.bank&&(a.bank===p.bank||a.bank.includes(short)));
+    if(m.length===1)return{id:m[0].id,learned:false};
+    const prof=SMS_PROFILES.find(x=>x.id===p.profile||x.bank===p.bank);
+    if(!m.length&&prof?.aliases){
+      const am=accs.filter(a=>prof.aliases.some(al=>((a.bank||'')+' '+(a.name||'')).includes(al)));
+      if(am.length===1)return{id:am[0].id,learned:false};
+    }
+  }
   return{id:'',learned:false};
 }
 function smsLearn(keys,acc){if(!acc)return;if(!ST.smsKeys)ST.smsKeys={};(keys||[]).forEach(k=>{ST.smsKeys[k]=acc;});}
@@ -3486,6 +3635,7 @@ function renderSmsQueue(){
   <div style="background:var(--bg);border-radius:12px;padding:12px;margin-bottom:10px">
     ${p.a>0?`<div style="font-size:24px;font-weight:800;color:${p.tp==='income'?'var(--gr)':'var(--rd)'}">${p.tp==='income'?'+':'−'}${nf(p.a)} <span style="font-size:12px;color:var(--t3)">تومان</span></div>`:`<div style="font-size:15px;font-weight:800;color:var(--am)">⚠️ مبلغ در این پیامک پیدا نشد — اگر تراکنش نیست «نادیده» را بزنید</div>`}
     <div style="font-size:12px;color:var(--t2);margin-top:2px">${fmtDate(p.d.d,p.d.m,p.d.y)}${p.time?' ساعت '+toFa(p.time):''}${p.dateGuessed?' <b style="color:var(--am)">(تاریخ در پیامک نبود)</b>':''}</div>
+    ${p.party?`<div id="smsq-party" style="font-size:12.5px;font-weight:700;color:var(--pr);margin-top:4px">${p.tp==='income'?'واریزکننده / شرح':'پذیرنده / طرف حساب'}: ${esc(p.party)}</div>`:''}
     <details style="margin-top:6px"><summary style="font-size:12.5px;color:var(--t3);cursor:pointer">متن پیامک</summary><pre style="white-space:pre-wrap;font-family:inherit;font-size:12px;color:var(--t2);margin-top:6px">${esc(q.raw)}</pre></details>
   </div>
   <p id="smsq-summary" class="ux-note" aria-live="polite"></p><details class="ux-more"><summary>تغییر نوع تراکنش</summary><div class="ttog" id="smsq-tp" style="grid-template-columns:repeat(3,1fr)">
@@ -3509,7 +3659,7 @@ function renderSmsQueue(){
     <div class="fg"><label>ماه</label><select id="smsq-mon" onchange="smsReviewFieldsChanged()"></select></div>
     <div class="fg"><label>سال</label><select id="smsq-yr" onchange="smsReviewFieldsChanged()">${YEAR_OPTS()}</select></div>
   </div>
-  <div class="fg" id="smsq-use-wrap"><label for="smsq-use">نوع هزینه</label><select id="smsq-use"><option value="current">هزینهٔ جاری</option><option value="durable">خرید بادوام (مثل لپ‌تاپ یا یخچال)</option></select></div><div class="fg"><label>توضیحات (اختیاری)</label><input id="smsq-dsc" type="text"></div>
+  <div class="fg" id="smsq-use-wrap"><label for="smsq-use">نوع هزینه</label><select id="smsq-use"><option value="current">هزینهٔ جاری</option><option value="durable">خرید بادوام (مثل لپ‌تاپ یا یخچال)</option></select></div><div class="fg"><label>توضیحات (اختیاری)</label><input id="smsq-dsc" type="text" value="${esc(p.party||'')}" oninput="renderInputTagChips('smsq-tag-chips','smsq-dsc')"><div id="smsq-tag-chips" class="ux-chips" style="margin-top:6px"></div></div>
   </details><label id="smsq-amlakw" style="display:none;align-items:center;gap:8px;font-size:13px;margin:4px 0 10px"><input type="checkbox" id="smsq-amlak" style="width:18px;height:18px"> این واریز، اجارهٔ یک ملک است (ارسال به «املاک»)</label>
   <label id="smsq-depw" style="display:none;align-items:center;gap:8px;font-size:13px;margin:4px 0 10px"><input type="checkbox" id="smsq-dep-amlak" checked style="width:18px;height:18px"> در «املاک» هم ثبت شود (برای قرارداد مستأجر)</label>
   <div style="display:none" id="smsq-depnote"></div>
@@ -3519,7 +3669,7 @@ function renderSmsQueue(){
   <div style="display:grid;grid-template-columns:1fr 1fr;gap:8px">
     <button class="btn btns" onclick="smsqMove(-1)">قبلی</button><button class="btn btns" onclick="smsqMove(1)">بعدی (بعداً)</button>
   </div>`;
-  fillMon('smsq-mon',p.d.m);document.getElementById('smsq-day').value=String(p.d.d);document.getElementById('smsq-yr').value=String(p.d.y);smsqSetTp(smsqTp);
+  fillMon('smsq-mon',p.d.m);document.getElementById('smsq-day').value=String(p.d.d);document.getElementById('smsq-yr').value=String(p.d.y);if(typeof renderInputTagChips==='function')renderInputTagChips('smsq-tag-chips','smsq-dsc');smsqSetTp(smsqTp);
 }
 function smsqSetTp(k){
   smsqTp=k;document.getElementById('smsq-use-wrap').hidden=k!=='expense';if(k==='loan')refreshSmsLoanPlan();
@@ -3772,7 +3922,7 @@ function openQuick(){resetFeeForm('qa');qaRecId=null;
   const opt=sel=>'<option value="">انتخاب کنید…</option>'+accs.map(a=>`<option value="${a.id}"${a.id===sel?' selected':''}>${esc(a.bank)}${a.name?' - '+esc(a.name):''}</option>`).join('');
   document.getElementById('qa-from').innerHTML=opt(last);document.getElementById('qa-to').innerHTML=opt('');
   document.getElementById('qa-sf').checked=false;document.getElementById('qa-err').style.display='none';
-  qaTp('expense');document.getElementById('qam').classList.add('on');
+  qaTp('expense');renderInputTagChips('qa-tag-chips','qa-dsc');document.getElementById('qam').classList.add('on');
   setTimeout(()=>document.getElementById('qa-amt').focus(),250);
 }
 function qaTp(k){
@@ -5101,6 +5251,26 @@ function updateBudgetCount(){
   const el=document.getElementById('budget-count');
   if(el){const n=Object.keys(budgetsAt()).length;el.textContent=n?`${toFa(n)} دسته دارای سقف`:'بدون سقف تعریف‌شده';}
 }
+function budgetPace(spent,cap,m=SM,y=SY){
+  if(!(cap>0))return null;
+  const now=today(),curP=now.y*12+(now.m-1),selP=y*12+m,totalDays=jMaxDay(m,y);
+  const spentPct=Math.round((spent/cap)*100);
+  if(selP===curP){
+    const elapsedDays=Math.max(1,Math.min(now.d,totalDays)),timePct=Math.round((elapsedDays/totalDays)*100);
+    const expected=Math.round((cap*elapsedDays)/totalDays),delta=spent-expected;
+    const state=spent>cap?'over':spentPct>timePct+10?'fast':spentPct<timePct-10?'slow':'onTrack';
+    const label=state==='over'?`عبور از سقف بودجه (روز ${toFa(elapsedDays)} از ${toFa(totalDays)} · ${toFa(spentPct)}٪ مصرف)`:
+      state==='fast'?`تندتر از آهنگ ماه · روز ${toFa(elapsedDays)} از ${toFa(totalDays)} (${toFa(timePct)}٪ ماه گذشته، ${toFa(spentPct)}٪ مصرف شده)`:
+      state==='slow'?`کندتر از آهنگ ماه · روز ${toFa(elapsedDays)} از ${toFa(totalDays)} (${toFa(timePct)}٪ ماه گذشته، ${toFa(spentPct)}٪ مصرف شده)`:
+      `هم‌گام با آهنگ ماه · روز ${toFa(elapsedDays)} از ${toFa(totalDays)} (${toFa(timePct)}٪ ماه · ${toFa(spentPct)}٪ مصرف)`;
+    return{isCurrent:true,elapsedDays,totalDays,timePct,spentPct,expected,delta,state,label};
+  }
+  if(selP<curP){
+    const over=spent>cap;
+    return{isCurrent:false,timePct:100,spentPct,state:over?'over':'done',label:over?`پایان ماه: بیش از سقف (${toFa(spentPct)}٪)`:`پایان ماه: در محدوده بودجه (${toFa(spentPct)}٪)`};
+  }
+  return{isCurrent:false,timePct:0,spentPct,state:'future',label:'ماه آینده'};
+}
 function rBudgets(){
   const card=document.getElementById('budgetCard');
   const box=document.getElementById('budgetTbl');
@@ -5113,14 +5283,18 @@ function rBudgets(){
     const cap=budgetsAt()[id];
     const sp=reportPeriodRows(SM,SY).filter(t=>isPnL(t)&&t.tp==='expense'&&t.cat===id).reduce((n,t)=>n+t.a,0);
     const pct=Math.min(100,Math.round((sp/cap)*100));
-    const col=pct>=100?'var(--rd)':pct>=80?'var(--am)':'var(--gr)';
-    return `<div style="padding:9px 0;border-bottom:1px solid var(--border)">
-      <div style="display:flex;justify-content:space-between;font-size:12.5px;font-weight:700;color:var(--t1);margin-bottom:6px">
+    const pace=budgetPace(sp,cap,SM,SY);
+    const col=pct>=100?'var(--rd)':pct>=80||pace?.state==='fast'?'var(--am)':'var(--gr)';
+    const paceCol=pace?.state==='over'?'var(--rd)':pace?.state==='fast'?'var(--am)':pace?.state==='slow'||pace?.state==='onTrack'||pace?.state==='done'?'var(--gr)':'var(--t3)';
+    return `<div style="padding:10px 0;border-bottom:1px solid var(--border)">
+      <div style="display:flex;justify-content:space-between;font-size:12.5px;font-weight:700;color:var(--t1);margin-bottom:5px">
         <span>${esc(c.n)}</span>
         <span style="color:${col}">${nf(sp)} از ${nf(cap)} تومان</span>
       </div>
-      <p class="ux-note">${sp<=cap?'باقی‌مانده: '+money(cap-sp):'بیش از بودجه: '+money(sp-cap)}</p><div style="height:7px;border-radius:5px;background:var(--prl);overflow:hidden">
+      <p class="ux-note" style="margin-bottom:6px">${sp<=cap?'باقی‌مانده: '+money(cap-sp):'بیش از بودجه: '+money(sp-cap)}${pace?` · <span class="budget-pace-label" data-pace="${pace.state}" style="color:${paceCol};font-weight:700">${esc(pace.label)}</span>`:''}</p>
+      <div style="position:relative;height:8px;border-radius:5px;background:var(--prl)">
         <div style="height:100%;width:${pct}%;border-radius:5px;background:${col};transition:width .4s"></div>
+        ${pace?.isCurrent?`<span class="budget-pace-tick" title="سهم زمان سپری‌شده ماه (${toFa(pace.timePct)}٪)" style="position:absolute;top:-3px;bottom:-3px;inset-inline-start:${Math.min(100,Math.max(0,pace.timePct))}%;width:2.5px;border-radius:2px;background:var(--t1);box-shadow:0 0 0 1px var(--card)"></span>`:''}
       </div>
     </div>`;
   }).join('');
@@ -6508,7 +6682,7 @@ function repeatTransaction(id){
   ntf('کپی آماده است؛ تاریخ امروز است. برای ثبت تأیید کنید');
 }
 function clearTxFilters(){
-  txAccFilter='';txSearchTerm='';txMonths=2;document.getElementById('txsearch').value='';
+  txAccFilter='';txTagFilter='';txSearchTerm='';txMonths=2;document.getElementById('txsearch').value='';
   setTxFilter('all');setTxDateFilter('all');rTx();
 }
 function renderFilterSummary(){
@@ -6516,11 +6690,17 @@ function renderFilterSummary(){
   const parts=[];if(txAccFilter)parts.push(getAccName(txAccFilter));
   if(txFilter!=='all')parts.push(document.getElementById('fltr-'+txFilter).textContent);
   if(txDateFilter!=='all')parts.push(txDateFilter==='week'?'۷ روز اخیر':'ماه جاری');
+  if(txTagFilter){
+    const tagRows=(ST.tx||[]).filter(t=>!t.isOpening&&natureOf(t)!=='revaluation'&&!(t.isTransfer&&t.tp==='income'&&findTransferPair(t))&&txHasTag(t,txTagFilter));
+    const tf=totals(tagRows);
+    parts.push('#'+tagLabelFromKey(txTagFilter)+' ('+toFa(tagRows.length)+' ثبت'+(tf.e?' · هزینه '+money(tf.e):'')+(tf.i?' · درآمد '+money(tf.i):'')+')');
+  }
   if(txSearchTerm)parts.push('جستجو: '+txSearchTerm);
   el.innerHTML=parts.length?`<span>${parts.map(esc).join(' · ')}</span><button type="button" class="qchip" onclick="clearTxFilters()">پاک‌کردن فیلترها</button>`:'همه تراکنش‌ها؛ انتقال‌های جفت‌شده در یک ردیف نمایش داده می‌شوند.';
 }
 function ledgerEntries(q){
   if(q.mode==='investMonth')return sortByDate(investMonthRows(q.m,q.y)[q.series]);
+  if(q.mode==='tag')return sortByDate(ST.tx.filter(t=>reportRecorded(t)&&!t.isOpening&&natureOf(t)!=='revaluation'&&!(t.isTransfer&&t.tp==='income'&&findTransferPair(t))&&txHasTag(t,q.tag)));
   const accountIds=new Set((ST.accounts||[]).map(a=>a.id));
   return sortByDate(ST.tx.filter(t=>{
     if(q.mode==='installmentCash')return cashFlowEntry(t,q.m,q.y)&&t.tp==='expense'&&!!t.loanId;
@@ -6544,6 +6724,7 @@ function openAccountLedger(id){
   cls('acclist');ledgerQuery={mode:'account',id};ledgerLimit=80;renderLedger();
 }
 function openInvestmentRows(id,nature=''){ledgerQuery={mode:'investment',id,nature};ledgerLimit=80;renderLedger();}
+function openTagRows(tagKey){const k=normalizeTagKey(tagKey);if(!k)return;ledgerQuery={mode:'tag',tag:k};ledgerLimit=80;renderLedger();}
 // Keep the chart in the category ledger so the monthly report stays short.
 function renderCategoryHistory(q,show){
  const box=document.getElementById('category-history');box.hidden=!show;
@@ -6554,14 +6735,14 @@ function renderCategoryHistory(q,show){
   const value=spent.reduce((n,t)=>n+(t.cat===q.cat?t.a:0),0);
   points.push({p,m,y,value,known:spent.length>0});
  }
- const max=Math.max(...points.map(x=>x.value),1),cap=budgetsAt(q.m,q.y)[q.cat];
+ const max=Math.max(...points.map(x=>x.value),1),cap=budgetsAt(q.m,q.y)[q.cat],curVal=points[points.length-1]?.value||0,pace=cap>0?budgetPace(curVal,cap,q.m,q.y):null;
  box.innerHTML='<h3>روند شش‌ماههٔ این دسته</h3>'+points.map(x=>`<div class="category-history-row"><span>${reportMonthLabel(x.m,x.y)}${reportCutoff(x.m,x.y)?' تا امروز':''}</span><span class="history-track" aria-hidden="true"><i style="width:${x.value/max*100}%"></i></span><span>${x.known?money(x.value):'بدون ثبت هزینه'}</span></div>`).join('')+
-  (cap>0?'<p class="ux-note">سقف بودجهٔ '+reportMonthLabel(q.m,q.y)+': '+money(cap)+'</p>':'');
+  (cap>0?'<p class="ux-note">سقف بودجهٔ '+reportMonthLabel(q.m,q.y)+': '+money(cap)+(pace?' · '+esc(pace.label):'')+'</p>':'');
 }
 function renderLedger(){
   if(!ledgerQuery)return;const q=ledgerQuery,rows=ledgerEntries(q);
   const sum=rows.reduce((n,t)=>n+signedAmount(t),0);
-  const title=q.mode==='investMonth'?investLabels[q.series]+' · '+reportMonthLabel(q.m,q.y):q.mode==='bankDay'?'گردش '+getAccName(q.id)+' · '+fmtDate(q.d,q.m,q.y):q.mode==='installmentCash'?'پرداخت اقساط · '+reportMonthLabel(q.m,q.y):q.mode==='cashflow'?'گردش وجوه حساب‌ها · '+fmtMonthYear(q.m,q.y):q.mode==='loanUnsplit'?'اقساط بدون تفکیک اصل و سود · '+fmtMonthYear(q.m,q.y):q.mode==='account'?'گردش '+getAccName(q.id):q.mode==='investment'?'ثبت‌های '+getAccName(q.id):q.mode==='assets'?'موجودی ثبت‌شده تا '+fmtMonthYear(q.m,q.y):
+  const title=q.mode==='tag'?'برچسب #'+tagLabelFromKey(q.tag)+' · کل سابقه':q.mode==='investMonth'?investLabels[q.series]+' · '+reportMonthLabel(q.m,q.y):q.mode==='bankDay'?'گردش '+getAccName(q.id)+' · '+fmtDate(q.d,q.m,q.y):q.mode==='installmentCash'?'پرداخت اقساط · '+reportMonthLabel(q.m,q.y):q.mode==='cashflow'?'گردش وجوه حساب‌ها · '+fmtMonthYear(q.m,q.y):q.mode==='loanUnsplit'?'اقساط بدون تفکیک اصل و سود · '+fmtMonthYear(q.m,q.y):q.mode==='account'?'گردش '+getAccName(q.id):q.mode==='investment'?'ثبت‌های '+getAccName(q.id):q.mode==='assets'?'موجودی ثبت‌شده تا '+fmtMonthYear(q.m,q.y):
     (q.use?useLabels[q.use]:q.cat?getCat(q.tp,q.cat).n:q.tp==='income'?'درآمد':q.tp==='expense'?'هزینه':'درآمد و هزینه')+' · '+(q.m===null?toFa(q.y):fmtMonthYear(q.m,q.y));
   document.getElementById('ledger-title').textContent=title;
   const cb=document.getElementById('ledger-bench');cb.hidden=!(q.mode==='report'&&q.m!==null&&q.tp==='expense'&&q.cat);
@@ -6575,7 +6756,12 @@ function renderLedger(){
     split.innerHTML+=uxRow('میانگین هزینهٔ جاری · '+(b.day?'تا همین روز در ':'')+'سه ماه قبل',b.ready?money(Math.round(b.history.reduce((n,h)=>n+h.parts.current,0)/3)):'سابقهٔ کافی نیست');}}
   const init=q.mode==='account'?(ST.accounts.find(a=>a.id===q.id)?.initBalance||0):q.mode==='assets'?(ST.accounts||[]).reduce((n,a)=>n+(a.initBalance||0),0):0;
   const displayed=q.mode==='investMonth'&&q.series==='outgoing'||q.mode==='installmentCash'||q.mode==='loanUnsplit'||(q.mode==='report'||q.mode==='cashflow')&&q.tp==='expense'?-sum:sum+init;
-  document.getElementById('ledger-summary').textContent=(q.mode==='bankDay'?'خالص گردش روز: ':'')+money(displayed)+' · '+toFa(rows.length)+' ثبت'+(q.throughDay?' · تا روز '+toFa(q.throughDay):'')+(q.mode==='account'?' · شامل موجودی اولیه و تعدیل ارزش':'');
+  if(q.mode==='tag'){
+    const tf=totals(rows);
+    document.getElementById('ledger-summary').textContent=(tf.e&&tf.i?`هزینه: ${money(tf.e)} · درآمد: ${money(tf.i)} · خالص هزینه: ${money(tf.e-tf.i)}`:tf.e?`جمع هزینه: ${money(tf.e)}`:tf.i?`جمع درآمد: ${money(tf.i)}`:'بدون اثر درآمد/هزینه')+' · '+toFa(rows.length)+' ثبت';
+  }else{
+    document.getElementById('ledger-summary').textContent=(q.mode==='bankDay'?'خالص گردش روز: ':'')+money(displayed)+' · '+toFa(rows.length)+' ثبت'+(q.throughDay?' · تا روز '+toFa(q.throughDay):'')+(q.mode==='account'?' · شامل موجودی اولیه و تعدیل ارزش':'');
+  }
   const old=TX_UNIFIED;TX_UNIFIED=false;
   document.getElementById('ledger-list').innerHTML=rows.length?rows.slice(0,ledgerLimit).map(txHtml).join(''):'<p class="ux-note">ثبتی در این محدوده وجود ندارد.</p>';
   TX_UNIFIED=old;
@@ -6595,6 +6781,8 @@ function openTxDetails(id){
   if(t.rentPeriod)rows.push(uxRow('بابت اجاره ماه',fmtMonthYear(t.rentPeriod.m,t.rentPeriod.y)));
   if(pair)rows.push(uxRow('رسید بانکی دو طرف',toFa([t,pair].filter(x=>x.smsHash||x.src?.k==='sms').length)+' از ۲'));
   rows.push(uxRow('توضیح',t.dsc||'—'));
+  const txTags=extractTags(t.dsc);
+  if(txTags.length)rows.push('<div class="ux-chips" style="margin:6px 0">'+txTags.map(tg=>`<button type="button" class="qchip" data-tag="${esc(tg.key)}" onclick="filterByTagFromModal(this.dataset.tag)">#${esc(tg.label)} · مشاهده همه</button>`).join('')+'</div>');
   rows.push(`<p class="ux-note">${nat==='loanUnsplit'?'کل مبلغ از موجودی کم شده است؛ چون اصل و سود مشخص نیست در هزینه‌های معمول نیامده و جداگانه در گزارش اقساط نمایش داده می‌شود.':isPnL(t)?'در جمع درآمد یا هزینه حساب می‌شود.':'درآمد یا هزینه روزمره نیست؛ اثر آن در موجودی و بدهی مربوط دیده می‌شود.'}</p>`);
   document.getElementById('txdetail-body').innerHTML=rows.join('')+(pair?[t,pair].filter(x=>x.src).map(x=>uxRow('رسید',getAccName(x.accId))+srcHtml(x)).join(''):srcHtml(t))+bridgeStateForTx(t);
   const regular=isPnL(t)&&!t.transferFeeFor&&!t.isRent&&!t.loanId&&!t.sfSpend&&!t.isTransfer&&!t.isOpening;
@@ -6760,8 +6948,32 @@ function renderReportCategories(){
  const render=([id,a])=>`<button class="report-category" data-cat="${esc(id)}" onclick="openReportRows('expense',SM,SY,this.dataset.cat)"><span class="report-category-head"><span>${esc(getCat('expense',id).n)}</span><b>${nf(a)}</b></span><span class="report-category-track"><span class="report-category-fill" style="width:${total?Math.min(100,a/total*100):0}%"></span></span><small>${total?toFa(Math.round(a/total*100)):toFa(0)}٪ از هزینه‌ها</small></button>`;
  const extra=rows.slice(3);
  el.innerHTML=insight+'<h2 class="report-section-title">بیشترین هزینه‌ها</h2>'+(!rows.length?'<p class="ux-note">هزینه‌ای در این ماه ثبت نشده است.</p>':rows.slice(0,3).map(render).join('')+(extra.length?'<details class="report-guide"><summary>سایر دسته‌ها ('+toFa(extra.length)+') · '+money(extra.reduce((n,r)=>n+r[1],0))+'</summary>'+extra.map(render).join('')+'</details>':''));
-
-
+}
+function renderReportTags(){
+ const el=document.getElementById('report-tags');if(!el)return;
+ const map=new Map();
+ sortByDate((ST.tx||[]).filter(t=>reportRecorded(t)&&!t.isOpening&&natureOf(t)!=='revaluation'&&!(t.isTransfer&&t.tp==='income'&&findTransferPair(t)))).forEach(t=>{
+  const tags=extractTags(t.dsc);if(!tags.length)return;
+  const inMonth=t.y===SY&&t.m===SM,pnl=isPnL(t);
+  tags.forEach(({key,label})=>{
+   let g=map.get(key);if(!g){g={key,label,monthExp:0,monthInc:0,monthCount:0,allExp:0,allInc:0,allCount:0};map.set(key,g);}
+   g.allCount++;if(inMonth)g.monthCount++;
+   if(pnl){if(t.tp==='expense'){g.allExp+=t.a;if(inMonth)g.monthExp+=t.a;}else{g.allInc+=t.a;if(inMonth)g.monthInc+=t.a;}}
+  });
+ });
+ const list=[...map.values()].sort((a,b)=>((b.monthExp+b.monthInc)-(a.monthExp+a.monthInc))||((b.allExp+b.allInc)-(a.allExp+a.allInc)));
+ if(!list.length){el.dataset.hasTags='';el.hidden=true;el.innerHTML='';return;}
+ el.dataset.hasTags='1';
+ el.hidden=document.getElementById('report-view')?.value==='investTrend';
+ const row=g=>{
+  const monthPart=g.monthCount?(g.monthExp?`این ماه: ${money(g.monthExp)}`:g.monthInc?`این ماه: +${money(g.monthInc)}`:`${toFa(g.monthCount)} ثبت این ماه`)+' · ':'';
+  const totalPart=g.allExp?`کل رویداد: ${money(g.allExp)}`:g.allInc?`کل رویداد: +${money(g.allInc)}`:`${toFa(g.allCount)} ثبت`;
+  return `<button type="button" class="ux-link ux-row" data-tag="${esc(g.key)}" onclick="openTagRows(this.dataset.tag)"><span><b>#${esc(g.label)}</b> <small style="color:var(--t3)">(${toFa(g.allCount)} ثبت)</small></span><span style="font-size:12.5px;font-weight:700;color:var(--t1)">${monthPart}${totalPart} ‹</span></button>`;
+ };
+ const active=list.filter(g=>g.monthCount>0),older=list.filter(g=>!g.monthCount);
+ el.innerHTML='<h2 class="report-section-title">برچسب‌ها و رویدادها (#تگ)</h2><p class="ux-note">جمع کل هزینه‌های یک سفر یا پروژه در همه دسته‌ها و ماه‌ها.</p>'+
+  (active.length?active.map(row).join(''):'<p class="ux-note">در ماه انتخاب‌شده برچسبی ثبت نشده است.</p>')+
+  (older.length?`<details class="report-guide"><summary>رویدادهای ماه‌های دیگر (${toFa(older.length)})</summary>${older.map(row).join('')}</details>`:'');
 }
 function rHomeSummary(rows=reportPeriodRows(SM,SY),net=totals(rows).b){
   const el=document.getElementById('home-month-net'),unsplit=rows.filter(t=>natureOf(t)==='loanUnsplit').reduce((n,t)=>n+t.a,0);if(el)el.textContent='ماه انتخاب‌شده '+fmtMonthYear(SM,SY)+(reportCutoff(SM,SY)?' تا امروز':'')+(net<0?' · کسری درآمد نسبت به هزینه: ':' · مازاد درآمد بر هزینه: ')+money(Math.abs(net))+(unsplit?' · اقساط بدون تفکیک: '+money(unsplit)+'؛ در هزینه بالا نیست':'');
@@ -6971,7 +7183,11 @@ function resetSmsRuleEditor(){
 function openSmsRules(tp='expense',fromSms=false){
   document.getElementById('smsrule-tp').value=['income','expense'].includes(tp)?tp:'expense';resetSmsRuleEditor();
   const sel=document.getElementById('smsrule-acc');sel.innerHTML='<option value="">همه حساب‌ها</option>'+(ST.accounts||[]).map(a=>`<option value="${esc(a.id)}">${esc(getAccName(a.id))}${a.archived?' (بایگانی)':''}</option>`).join('');sel.value='';
-  if(fromSms){sel.value=document.getElementById('smsq-acc').value;fillRuleCategories(document.getElementById('smsq-cat').value);}
+  if(fromSms){
+    sel.value=document.getElementById('smsq-acc').value;fillRuleCategories(document.getElementById('smsq-cat').value);
+    const party=(ST.smsQueue||[])[smsqIdx]?.p?.party||'';
+    if(normalizeMatch(party).length>=3)document.getElementById('smsrule-term').value=party;
+  }
   renderSmsRules();document.getElementById('smsrulesm').classList.add('on');
 }
 function renderSmsRules(){
