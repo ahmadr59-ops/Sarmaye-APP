@@ -107,10 +107,12 @@ for(const kind of ['Amlak','Sarafi'])test(`${kind} outbox retains new items duri
   assert.equal(f.run(`ST.${field}.length`),1);
 });
 
-test('HTML-like tenant name is rendered as text in both card and warning',async t=>{
+test('HTML-like contract and deposit descriptions are rendered as text in Amlak deposit comparison',async t=>{
   const f=setup(t);await f.boot();
-  f.run(`const now=today();ST.tenants=[{id:'t',name:'<img src=x onerror=alert(1)>'}];ST.properties=[{id:'p',type:'residential'}];ST.rentalContracts=[{id:'c',tenantId:'t',propertyId:'p',periods:[{sy:now.y,sm:now.m-2,sd:1,dur:12,rent:100}],deposit:0}];rTen()`);
-  assert.equal(f.w.document.querySelector('#alrt img'),null);assert.ok(f.w.document.getElementById('alrt').textContent.includes('<img'));
+  f.run(`ST.accounts=[{id:'a',bank:'x',initBalance:0}];ST.amlakDep={at:1,total:100,list:[{n:'<img src=x onerror=alert(1)>',dep:100}]};ST.tx=[{id:'d1',tp:'income',cat:'deposit',a:100,nature:'deposit',depositRole:'received',dsc:'<script>alert(1)</script>',accId:'a',day:1,m:0,y:1405}];openDepCompare()`);
+  const body=f.w.document.getElementById('depm-body');
+  assert.equal(body.querySelector('img'),null);assert.equal(body.querySelector('script'),null);
+  assert.ok(body.textContent.includes('<img'));assert.ok(body.textContent.includes('<script>'));
 });
 
 test('cancelled share and unconfirmed download do not update backup time',async t=>{
@@ -1225,4 +1227,47 @@ test('recurring items clamp short months, surface in Home tasks, support skip/un
  assert.equal(f.run('ST.tx.length'),1);assert.equal(f.run('ST.tx[0].a'),275000);assert.equal(f.run('ST.tx[0].accId'),'b');
  assert.equal(f.run('dueRecurringItems().length'),0);
  assert.doesNotThrow(()=>f.run('validateBackup(ST)'));
+});
+
+test('legacy in-app tenant screens are retired while historical rental data, accounting and Amlak bridge remain intact',async t=>{
+ const f=setup(t);await f.run('init()');const d=f.w.document;
+ for(const id of ['s2','tenm','paym','depdatem','smsremind','renewm','propCard','propTbl'])assert.equal(d.getElementById(id),null);
+ for(const fn of ['rTen','openTM','openPay','openDepDateModal','renderDepositNotice','openSmsRemind','rPropTable','unpaidRentSummary'])assert.equal(typeof f.w[fn],'undefined');
+ // Legacy screen index 2 and old notification deep-links route safely to More / Amlak bridge
+ f.run('nav(2)');assert.equal(d.getElementById('s4').classList.contains('on'),true);
+ f.run(`ST.notifLog=[{id:'n1',type:'rent',tenantId:'ten1',read:false},{id:'n2',type:'renew',tenantId:'ten1',read:false}]`);
+ await f.run(`gotoTenant('ten1','n1')`);
+ assert.equal(d.getElementById('bridgem').classList.contains('on'),true);assert.equal(f.run('ST.notifLog[0].read'),true);
+ f.run(`cls('bridgem')`);await f.run(`gotoRenew('ten1','n2')`);
+ assert.equal(d.getElementById('bridgem').classList.contains('on'),true);assert.equal(f.run('ST.notifLog[1].read'),true);
+ // Historical v1/v2 rental data, deposit liabilities and Amlak export survive migration, backup validation and restore
+ const legacySample={
+  sm:2,sy:1405,schemaVersion:1,cats:copy(f.run('def().cats')),
+  accounts:[{id:'a1',bank:'بانک ملت',initBalance:0}],
+  tx:[
+   {id:'r1',tp:'income',cat:'s2',a:12000000,dsc:'اجاره واحد ۲',day:5,m:2,y:1405,accId:'a1',isRent:true,tenantId:'ten1',payKey:'ten1_1405_2'},
+   {id:'dep1',tp:'income',cat:'deposit',a:200000000,dsc:'ودیعه واحد ۲',day:1,m:0,y:1405,accId:'a1',nature:'deposit',depositRole:'received',contractId:'ten1'}
+  ],
+  ten:[{id:'ten1',n:'علی رضایی',unit:'واحد ۲',tp:'مسکونی',rent:12000000,dep:200000000,due:5,start_d:1,start_m:0,start_y:1405,periods:[{sd:1,sm:0,sy:1405,dur:12,rent:12000000}],depReceived:true,depReceivedDate:'۱۴۰۵/۰۱/۰۱',accId:'a1'}],
+  pay:{'ten1_1405_2':{status:'paid',amount:12000000,date:'۱۴۰۵/۰۳/۰۵',txId:'r1'}}
+ };
+ f.w.__legacy=legacySample;
+ assert.equal(await f.run('applyBackupObject(__legacy)'),true);
+ assert.equal(f.run('ST.rentalContracts.length'),1);
+ assert.equal(f.run('ST.tenants.length'),1);
+ assert.equal(f.run('ST.properties.length'),1);
+ assert.equal(f.run('depositLiability()'),200000000);
+ assert.equal(f.run(`calcAccBalance('a1')`),212000000);
+ assert.equal(f.run('netWorth()'),12000000);
+ assert.doesNotThrow(()=>f.run('validateBackup(ST)'));
+ // Bridge modal exposes legacy contract export for Amlak and deposit comparison
+ f.run(`openBridgeStatus('amlak')`);
+ assert.match(d.getElementById('bridge-body').textContent,/خروجی قراردادهای قدیمی/);
+ assert.match(d.getElementById('bridge-body').textContent,/مقایسهٔ ودیعه‌ها/);
+ const exp=copy(f.run('buildRentExport()'));
+ assert.equal(exp.type,'sarmaye-rent-export');assert.equal(exp.rentalContracts.length,1);
+ // Forwarding a new rent receipt to Amlak outbox from Quick Add still works
+ f.run(`cls('bridgem');openQuick();qaTp('income');qaCatPick('s2');document.getElementById('qa-acc').value='a1';document.getElementById('qa-amt').value='12000000';document.getElementById('qa-amlak').checked=true`);
+ await f.run('qaSave()');
+ assert.equal(f.run('ST.amlakOutbox.length'),1);assert.equal(f.run('ST.amlakOutbox[0].a'),12000000);
 });

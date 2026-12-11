@@ -5,7 +5,7 @@ const html=fs.readFileSync(__dirname+'/index.html','utf8');
 let code=[...html.matchAll(/<script>([\s\S]*?)<\/script>/g)].map(m=>m[1]).join('\n;\n')
   .replace(/\ninit\(\);\s*$/,'\n');
 const mk=()=>({style:{},classList:{add(){},remove(){},toggle(){},contains:()=>false},
-  value:'',textContent:'',innerHTML:'',dataset:{},checked:false,
+  value:'',textContent:'',innerHTML:'',dataset:{},checked:false,options:[],focus(){},
   insertAdjacentHTML(position,text){this.innerHTML+=text;},appendChild(){},setAttribute(){},getAttribute:()=>null,addEventListener(){},
   querySelector:()=>mk(),querySelectorAll:()=>[],scrollIntoView(){},click(){},
   getBoundingClientRect:()=>({left:0,top:0,width:0,height:0})});
@@ -40,13 +40,12 @@ sb.__in=st;
 vm.runInContext('ST=migrateState(__in);SM=3;SY=1405;',sb);
 
 let fail=0;
-for(const fn of ['rDash','rTx','rTen','rRep','rPropTable','rBudgets','rSavingsAndTrend',
-                 'openPay','openLoanList','openAccList','openTM','openLoanForm',
-                 'openDepDateModal','renderDepositNotice','chkNotifBadge','exportCSV','updateLoanCount']){
+for(const fn of ['rDash','rTx','rRep','rBudgets','rSavingsAndTrend','rSett',
+                 'openQuick','openBridgeStatus','openDepCompare','openProtection','openRecurring',
+                 'openLoanList','openAccList','openLoanForm',
+                 'chkNotifBadge','exportCSV','updateLoanCount']){
   try{
-    if(fn==='openPay') vm.runInContext(`openPay('ten1')`,sb);
-    else if(fn==='openTM') vm.runInContext(`openTM('ten1')`,sb);
-    else if(fn==='openDepDateModal') vm.runInContext(`openDepDateModal('ten1','received')`,sb);
+    if(fn==='openBridgeStatus') vm.runInContext(`openBridgeStatus('amlak')`,sb);
     else if(fn==='openLoanForm') vm.runInContext(`openLoanForm()`,sb);
     else vm.runInContext(fn+'()',sb);
     console.log('  \u2713 '+fn);

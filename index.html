@@ -7,7 +7,7 @@
 <meta name="apple-mobile-web-app-status-bar-style" content="default">
 <meta name="apple-mobile-web-app-title" content="سرمایه">
 <meta name="theme-color" content="#1456A8">
-<meta name="description" content="مدیریت درآمد، هزینه و اجاره‌داران">
+<meta name="description" content="مدیریت مالی شخصی، حساب‌ها، پیامک بانکی، بودجه، وام و دارایی">
 <link rel="manifest" href="manifest.json">
 <link rel="apple-touch-icon" href="icon-180.png">
 <link rel="apple-touch-icon" sizes="152x152" href="icon-152.png">
@@ -230,16 +230,7 @@ body{font-family:'Vazirmatn',-apple-system,sans-serif;color:var(--t1);min-height
 .btnd{background:rgba(192,57,43,0.10);color:var(--rd);margin-top:10px;border:0.5px solid rgba(192,57,43,0.14);backdrop-filter:blur(12px) saturate(180%);-webkit-backdrop-filter:blur(12px) saturate(180%)}
 .dategrid{display:grid;grid-template-columns:1fr 1.5fr 1.2fr;gap:8px}
 
-/* Tenants */
-.tcrd{background:var(--card);border:0.5px solid var(--border);border-radius:var(--rad);box-shadow:var(--sh);overflow:hidden;backdrop-filter:var(--glass-blur);-webkit-backdrop-filter:var(--glass-blur);display:flex;flex-direction:column;min-height:265px}
-.thdr{padding:15px 16px;display:flex;align-items:center;gap:13px;cursor:pointer}
-.tav{width:52px;height:52px;border-radius:16px;display:flex;align-items:center;justify-content:center;flex-shrink:0;box-shadow:0 3px 10px rgba(0,0,0,0.12)}
-.tav svg{width:26px;height:26px;stroke:#fff;stroke-width:1.7;fill:none;stroke-linecap:round;stroke-linejoin:round}
-.tin{flex:1;min-width:0}
-.tn{font-size:15px;font-weight:800}
-.tu{font-size:12px;color:var(--t2);margin-top:3px;font-weight:500}
-.tbody{border-top:0.5px solid var(--border);padding:14px 16px;display:none}
-.tbody.on{display:block}
+/* Shared row & badge utilities */
 .pr{display:flex;align-items:center;justify-content:space-between;padding:10px 0;border-bottom:0.5px solid #EEF1F7}
 .pr:last-child{border-bottom:none}
 .bdg{display:inline-flex;align-items:center;gap:4px;padding:5px 12px;border-radius:14px;font-size:12px;font-weight:700}
@@ -532,20 +523,6 @@ button:active:not(:disabled){filter:brightness(.9)}button:disabled{cursor:wait}
   <div class="card" style="padding:6px 16px;margin-top:10px"><div id="txl"></div></div>
 </div>
 
-<!-- SCREEN 2: Tenants -->
-<div class="scr" id="s2">
-  <div class="hdr">
-    <div class="hdr-top">
-      <button class="hdr-btn" onclick="openTM()"><svg viewBox="0 0 24 24"><path d="M12 5v14M5 12h14"/></svg>واحد جدید</button>
-      <div style="flex:1"></div>
-      <div style="width:36px;flex-shrink:0"></div>
-    </div>
-  </div>
-  <div id="alrt"></div>
-  <div id="depNotice"></div>
-  <div id="tl" style="padding:12px 14px 8px;display:grid;grid-template-columns:repeat(2,1fr);gap:10px;align-items:start"></div>
-</div>
-
 <!-- SCREEN 3: Reports -->
 <div class="scr" id="s3">
   <div class="hdr"><div class="hdr-top report-head"><h1>گزارش</h1><select id="report-view" aria-label="انتخاب گزارش" onchange="showReportView(this.value)">
@@ -576,10 +553,6 @@ button:active:not(:disabled){filter:brightness(.9)}button:disabled{cursor:wait}
   </div>
   </div><div data-report-view="savings" hidden><div class="card"><h2 class="report-section-title">پس‌انداز و موجودی حساب‌ها</h2><div id="savRate"></div><div id="assetTrend" style="margin-top:10px"></div></div></div>
   <div data-report-view="assets" hidden><div class="card" id="report-assets-empty" hidden>حساب سرمایه‌گذاری فعالی ثبت نشده است.</div><div class="card" id="invCard" style="display:none"></div><div class="card" id="investment-flows" hidden></div></div>
-  <div class="card" id="propCard" style="display:none">
-    <div class="card-t">سودآوری و بازدهی املاک</div>
-    <div id="propTbl"></div>
-  </div>
   <div data-report-view="year" hidden><div class="card"><h2 class="report-section-title" id="report-year-title">خلاصهٔ سال</h2><div id="ys"></div></div>
   <div class="card"><button class="btn btns" onclick="exportCSV()">خروجی CSV از همهٔ تراکنش‌ها</button></div></div>
 </div>
@@ -845,75 +818,6 @@ button:active:not(:disabled){filter:brightness(.9)}button:disabled{cursor:wait}
 </div>
 </div>
 
-<!-- MODAL: Tenant -->
-<div class="ov" id="tenm">
-<div class="mdl">
-  <div class="mh"></div>
-  <h2 id="tenmt">واحد جدید</h2>
-  <div class="fg"><label>نام مستاجر</label><input type="text" id="tnm" placeholder="نام و نام خانوادگی"></div>
-  <div class="fg"><label>شماره تماس مستاجر — اختیاری</label><input type="tel" id="tphone" inputmode="tel" placeholder="۰۹۱۲..."></div>
-  <div class="fg"><label>نام/شماره واحد</label><input type="text" id="tunit" placeholder="مثال: واحد ۳ - طبقه دوم"></div>
-  <div class="fg"><label>آدرس ملک — اختیاری</label><input type="text" id="taddr" placeholder="مثال: تهران، خیابان ..."></div>
-  <div class="fg"><label>نوع ملک</label><select id="ttyp"><option value="مسکونی">مسکونی</option><option value="تجاری">تجاری</option></select></div>
-  <div class="fg"><label>اجاره ماهانه (تومان)</label><input type="number" id="trent" inputmode="numeric"></div>
-  <div class="fg"><label>ودیعه (تومان)</label><input type="number" id="tdep" inputmode="numeric"></div>
-  <div class="fg"><label>ارزش ملک (تومان) — اختیاری، برای محاسبه بازدهی سالانه</label><input type="number" id="tval" inputmode="numeric" placeholder="مثال: 3000000000"></div>
-  <div class="fg"><label>تاریخ شروع قرارداد</label>
-    <div style="display:grid;grid-template-columns:1fr 1.5fr 1.2fr;gap:8px">
-      <input type="number" id="tstart_d" min="1" max="31" inputmode="numeric" placeholder="روز">
-      <select id="tstart_m"></select>
-      <input type="number" id="tstart_y" inputmode="numeric" placeholder="سال">
-    </div>
-  </div>
-  <div class="fg"><label>مدت قرارداد (ماه)</label><input type="number" id="tdur" min="1" max="60" inputmode="numeric" placeholder="۱۲"></div>
-  <div class="fg"><label>یادداشت</label><textarea id="tnote" rows="2"></textarea></div>
-  <button class="btn btnp" onclick="saveTen()">ذخیره</button>
-  <button class="btn btns" id="renewb" style="display:none;background:var(--grl);color:var(--gr)" onclick="openRenew()">🔄 تمدید قرارداد (دوره جدید)</button>
-  <button class="btn btns" onclick="cls('tenm')">انصراف</button>
-  <button class="btn btnd" id="dtenb" style="display:none" onclick="delTen()"><svg viewBox="0 0 24 24"><path d="M3 6h18M8 6V4a2 2 0 012-2h4a2 2 0 012 2v2m3 0v14a2 2 0 01-2 2H7a2 2 0 01-2-2V6h14z"/></svg>حذف واحد</button>
-</div>
-</div>
-
-<!-- MODAL: Payment history -->
-<div class="ov" id="paym">
-<div class="mdl">
-  <div class="mh"></div>
-  <h2 id="paymt">سابقه پرداخت</h2>
-  <div id="payc"></div>
-  <button class="btn btns" style="margin-top:10px" onclick="cls('paym')">بستن</button>
-</div>
-</div>
-
-<!-- MODAL: Deposit date entry -->
-<div class="ov" id="depdatem">
-<div class="mdl">
-  <div class="mh"></div>
-  <h2 id="dd-title">ثبت دریافت ودیعه</h2>
-  <div id="dd-sub" style="font-size:12.5px;color:var(--t2);line-height:1.85;margin-bottom:12px"></div>
-  <div class="fg"><label>حساب</label><select id="dd-acc"></select></div>
-  <div style="display:grid;grid-template-columns:1fr 1fr 1fr;gap:8px">
-    <div class="fg"><label>روز</label><input type="number" id="dd-day" min="1" max="31" inputmode="numeric"></div>
-    <div class="fg"><label>ماه</label><select id="dd-mon"></select></div>
-    <div class="fg"><label>سال</label><input type="number" id="dd-year" inputmode="numeric"></div>
-  </div>
-  <button class="btn btnp" onclick="confirmDepDate()">ثبت</button>
-  <button class="btn btns" onclick="cls('depdatem')">انصراف</button>
-</div>
-</div>
-
-<!-- MODAL: SMS rent reminder -->
-<div class="ov" id="smsremind">
-<div class="mdl">
-  <div class="mh"></div>
-  <h2>یادآور پیامکی اجاره</h2>
-  <div class="fg"><label>متن پیامک (قابل ویرایش)</label><textarea id="smsr-text" rows="6" style="font-size:16px;line-height:1.9"></textarea></div>
-  <div id="smsr-log" style="font-size:12.5px;color:var(--t3);margin-bottom:8px"></div>
-  <button class="btn btnp" onclick="simulateSendSms()"><svg viewBox="0 0 24 24"><path d="M22 2L11 13M22 2l-7 20-4-9-9-4 20-7z"/></svg>شبیه‌سازی ارسال پیامک</button>
-  <button class="btn btns" onclick="copySmsText()">کپی متن</button>
-  <button class="btn btns" onclick="cls('smsremind')">بستن</button>
-</div>
-</div>
-
 <!-- MODAL: Category add/edit -->
 <div class="ov" id="catm">
 <div class="mdl">
@@ -959,7 +863,7 @@ button:active:not(:disabled){filter:brightness(.9)}button:disabled{cursor:wait}
   <div class="mh"></div>
   <h2>تنظیمات اعلان‌ها</h2>
   <div style="background:var(--prl);border-radius:14px;padding:14px;margin-bottom:14px;font-size:13.5px;line-height:1.8;color:var(--pr)">
-    <strong style="display:block;margin-bottom:4px">یادآور اجاره</strong>
+    <strong style="display:block;margin-bottom:4px">یادآور سررسیدها</strong>
     اعلان زمان‌بندی‌شده در زمان بسته‌بودن برنامه فعال نیست. سررسیدها را هنگام استفاده از برنامه بررسی کنید.
   </div>
   <div id="notif-status" style="margin-bottom:14px"></div>
@@ -974,7 +878,7 @@ button:active:not(:disabled){filter:brightness(.9)}button:disabled{cursor:wait}
 <div class="mdl">
   <div class="mh"></div>
   <h2 style="color:var(--rd)">⚠️ حذف تمام داده‌ها</h2>
-  <p style="font-size:14px;line-height:1.8;color:var(--t2);margin-bottom:20px">این عملیات تمام تراکنش‌ها، اجاره‌داران و تنظیمات را حذف می‌کند و <strong>غیرقابل بازگشت</strong> است. آیا مطمئن هستید؟</p>
+  <p style="font-size:14px;line-height:1.8;color:var(--t2);margin-bottom:20px">این عملیات تمام تراکنش‌ها، حساب‌ها، وام‌ها و تنظیمات را حذف می‌کند و <strong>غیرقابل بازگشت</strong> است. آیا مطمئن هستید؟</p>
   <button class="btn btnd" onclick="clearAllData()"><svg viewBox="0 0 24 24"><path d="M3 6h18M8 6V4a2 2 0 012-2h4a2 2 0 012 2v2m3 0v14a2 2 0 01-2 2H7a2 2 0 01-2-2V6h14z"/></svg>بله، همه چیز را حذف کن</button>
   <button class="btn btns" onclick="cls('clearm')">انصراف</button>
 </div>
@@ -1400,27 +1304,6 @@ button:active:not(:disabled){filter:brightness(.9)}button:disabled{cursor:wait}
 </div>
 </div>
 
-<!-- Renewal -->
-<div class="ov" id="renewm">
-<div class="mdl">
-  <div class="mh"></div>
-  <h2>تمدید قرارداد</h2>
-  <div id="renew-info" style="font-size:12.5px;color:var(--t3);line-height:1.8;margin-bottom:12px"></div>
-  <div class="fg"><label>تاریخ شروع دوره جدید</label>
-    <div style="display:grid;grid-template-columns:1fr 1.5fr 1.2fr;gap:8px">
-      <input type="number" id="rn-d" min="1" max="31" inputmode="numeric" placeholder="روز">
-      <select id="rn-m"></select>
-      <input type="number" id="rn-y" inputmode="numeric" placeholder="سال">
-    </div>
-  </div>
-  <div class="fg"><label>اجاره ماهانه دوره جدید (تومان)</label><input type="number" id="rn-rent" inputmode="numeric"></div>
-  <div class="fg"><label>مدت دوره جدید (ماه)</label><input type="number" id="rn-dur" min="1" max="60" value="12" inputmode="numeric"></div>
-  <div style="font-size:12px;color:var(--t3);line-height:1.7;margin-bottom:12px">دوره قبلی با نرخ خودش در تاریخچه حفظ می‌شود؛ درصد وصولی هر سال با اجاره همان دوره محاسبه می‌گردد.</div>
-  <button class="btn btnp" onclick="saveRenew()">ثبت تمدید</button>
-  <button class="btn btns" onclick="cls('renewm')">انصراف</button>
-</div>
-</div>
-
 <!-- Theme picker -->
 
 <div class="ov" id="ledgerm" role="dialog" aria-modal="true" aria-labelledby="ledger-title"><div class="mdl"><div class="mh"></div><h2 id="ledger-title"></h2><section id="category-history" hidden aria-label="روند هزینهٔ دسته"></section><p id="ledger-bench" class="ux-note" hidden></p><div id="expense-split" hidden></div><p id="ledger-summary" class="ux-note"></p><div id="ledger-list"></div><button id="ledger-more" class="btn btns" onclick="ledgerLimit+=80;renderLedger()">نمایش بیشتر</button><button class="btn btns" onclick="cls('ledgerm')">بستن</button></div></div>
@@ -1562,7 +1445,7 @@ let stateReplacing=false,stateEpoch=0;
 let txFilter='all';
 let txDateFilter='all';
 let txSearchTerm='';
-let etx=null, eten=null, txtp='income', smtp='income', pendingDupAction=null;
+let etx=null, txtp='income', smtp='income', pendingDupAction=null;
 function openDupWarning(onConfirm){
   pendingDupAction=onConfirm;
   document.getElementById('dupwarn').classList.add('on');
@@ -2070,7 +1953,7 @@ const BANK_STYLE={
 };
 // Fixed id for the auto-created savings account (savings modeled as a transfer, not an expense)
 const SAVINGS_ACC_ID='sav_main';
-const APP_VERSION='v24.54';
+const APP_VERSION='v24.55';
 const SCHEMA_VERSION=2;
 const BANK_LOGO={
   'بانک ملی':'bank-meli.png',
@@ -2297,17 +2180,17 @@ function selectMonth(idx,pid){
 // NAVIGATION
 // ============================================================
 function nav(idx,btn){
+  if(idx===2)idx=4;
   window.scrollTo(0,0);
   curScreen=idx;
   document.querySelectorAll('.scr').forEach(s=>s.classList.remove('on'));
   document.querySelectorAll('.nb').forEach(b=>{b.classList.remove('on');b.removeAttribute('aria-current');});
   document.getElementById('s'+idx).classList.add('on');
-  const active=document.querySelectorAll('.nb')[({0:0,1:1,2:4,3:3,4:4})[idx]];
+  const active=document.querySelectorAll('.nb')[({0:0,1:1,3:3,4:4})[idx]];
   if(active){active.classList.add('on');active.setAttribute('aria-current','page');}
   closePickers();
   if(idx===0)rDash();
   if(idx===1)rTx();
-  if(idx===2)rTen();
   if(idx===3){trendReadoutPeriod=null;rRep();showReportView('month');}
   if(idx===4)rSett();
 }
@@ -2316,17 +2199,6 @@ document.addEventListener('click',e=>{if(!e.target.closest('.month-picker-wrap')
 // ============================================================
 // DASHBOARD
 // ============================================================
-function unpaidRentSummary(){
-  const t=today();
-  let total=0,count=0;
-  tenList().forEach(ten=>{
-    const r=rentFor(ten,t.m-1,t.y);
-    if(r<=0) return; // no rent due this month (before start, ended, or terminated)
-    const owed=Math.max(0,r-paidFor(ten.id,t.y,t.m-1));
-    if(owed>0){total+=owed;count++;}
-  });
-  return{total,count};
-}
 function rDash(){
   const t=today();
   document.getElementById('td').textContent=`${t.wd} ${fmtDate(t.d,t.m-1,t.y)}`;
@@ -2352,13 +2224,6 @@ function rDash(){
       else bd.style.display='none';
     }
     if(nwHint) nwHint.style.display=(ST.accounts&&ST.accounts.length)?'none':'block';
-  }
-  const rentAlrtEl=document.getElementById('dash-rent-alrt');
-  if(rentAlrtEl){
-    const rs=unpaidRentSummary();
-    rentAlrtEl.innerHTML=rs.count>0
-      ?`<div class="alrt" style="cursor:pointer" onclick="nav(2)"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M12 8v5M12 16h.01"/></svg><span>${toFa(rs.count)} واحد اجاره این ماه را پرداخت نکرده‌اند — مجموع ${nf(rs.total)} تومان</span></div>`
-      :'';
   }
   const rc=document.getElementById('rtx');
   TX_UNIFIED=true;const last=sortByDate(ST.tx.filter(t=>!t.isOpening&&t.nature!=='revaluation'&&!(t.isTransfer&&t.tp==='income'&&findTransferPair(t)))).slice(0,5);
@@ -2764,7 +2629,7 @@ async function finishSaveTx(a,cat,dsc,day,m,y,accId){
    else if(orig&&orig.amlakSent&&(orig.a!==a||orig.day!==day||orig.m!==m||orig.y!==y))setTimeout(()=>ntf('ℹ️ این واریز به ارتباط املاک متصل است؛ وضعیت ارسال و مبلغ مقصد را بررسی کنید'),1600);}
   await sv();
   cls('txm');ntf('✅ ذخیره شد');
-  rDash();rTx();rTen();if(curScreen===3)rRep(trendAnchor??(SY*12+SM));
+  rDash();rTx();if(curScreen===3)rRep(trendAnchor??(SY*12+SM));
 }
 async function delTx(){
   if(!etx)return;
@@ -2792,7 +2657,7 @@ async function delTx(){
   // If an FX payout leg is removed, roll the deal back to "یورو دریافت شد"
   if(delObj&&delObj.fxId){const d=(ST.fx||[]).find(x=>x.id===delObj.fxId);if(d){d.status='eur';d.txId=null;}}
   cls('txm');ntf('🗑️ حذف شد');
-  rDash();rTx();rTen();
+  rDash();rTx();
   await sv();
 }
 
@@ -3066,542 +2931,9 @@ async function saveCat(){
 }
 
 // ============================================================
-// TENANTS
+// REPORTS & RENTAL READ MODEL (historical records preserved; UI retired to «املاک»)
 // ============================================================
-function rTen(){
-  const t=today();const list=document.getElementById('tl');const alrt=document.getElementById('alrt');
-  if(!contracts().length){
-    list.innerHTML=emptyHtml('building','هنوز واحدی ثبت نشده. دکمه «واحد جدید» را بزنید');
-    alrt.innerHTML='';renderDepositNotice();return;
-  }
-  let up=[];
-  list.innerHTML=tenList().map(ten=>{
-    const st=rentStatus(ten,t.y,t.m-1);
-    const isPaid=st.state==='paid'||st.state==='overpaid';
-    const isPartial=st.state==='partial';
-    const curIdx=t.y*12+(t.m-1);
-    const ce=contractEnd(ten);
-    const ended=ten.status==='terminated'||curIdx>ce.idx;
-    const rentDue=rentFor(ten,t.m-1,t.y)>0;
-    const arr=tenArrears(ten);
-    if(rentDue&&!isPaid&&!isPartial)up.push(ten.n);
-    const sb=ten.status==='terminated'
-      ?`<span class="bdg" style="background:var(--rdl);color:var(--rd)">قرارداد فسخ شده</span>`
-      :ended
-      ?`<span class="bdg" style="background:var(--rdl);color:var(--rd)">پایان قرارداد — تمدید کنید</span>`
-      :isPaid
-      ?`<span class="bdg bg"><svg viewBox="0 0 24 24"><path d="M20 6L9 17l-5-5"/></svg>پرداخت</span>`
-      :isPartial
-        ?`<span class="bdg" style="background:#FFF3CD;color:#856404">ناقص</span>`
-        :rentDue
-          ?`<span class="bdg br2"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 3"/></svg>در انتظار</span>`
-          :`<span class="bdg" style="background:var(--bg);color:var(--t3)">قرارداد جاری</span>`;
-    return `<div class="tcrd">
-      <div style="padding:14px 13px 12px;display:flex;flex-direction:column;gap:9px;flex:1">
-        <div style="display:flex;align-items:center;gap:10px">
-          <div class="tav" style="width:42px;height:42px;border-radius:13px;background:${ten.tp==='تجاری'?'linear-gradient(145deg,#7B68EE,#4A42B0)':'linear-gradient(145deg,#F5A623,#E07B00)'}"><svg viewBox="0 0 24 24" style="width:21px;height:21px;stroke:#fff;stroke-width:1.7;fill:none;stroke-linecap:round;stroke-linejoin:round">${ICONS[ten.tp==='تجاری'?'building':'home']||ICONS.home}</svg></div>
-          <div style="flex:1;min-width:0">
-            <div style="font-size:13.5px;font-weight:800;color:var(--t1);white-space:nowrap;overflow:hidden;text-overflow:ellipsis">${esc(ten.n)}</div>
-            <div style="font-size:12px;color:var(--t2);margin-top:2px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis">${esc(ten.unit)} · ${ten.tp}</div>
-          </div>
-        </div>
-        <div>${sb}</div>
-        <div style="background:var(--bg);border-radius:12px;padding:9px 11px">
-          <div style="display:flex;justify-content:space-between;font-size:12px;margin-bottom:5px"><span style="color:var(--t2);font-weight:600">اجاره ماهانه</span><b style="color:var(--pr)">${nf(ten.rent)} ت</b></div>
-          <div style="display:flex;justify-content:space-between;font-size:12px;margin-bottom:5px"><span style="color:var(--t2);font-weight:600">ودیعه</span><b style="color:var(--t1)">${nf(ten.dep)} ت</b></div>
-          <div style="display:flex;justify-content:space-between;font-size:12px"><span style="color:var(--t2);font-weight:600">سررسید</span><b style="color:var(--t1)">${toFa(ten.due)}ام هر ماه</b></div>
-          ${isPartial?`<div style="display:flex;justify-content:space-between;font-size:12px;margin-top:5px"><span style="color:var(--am);font-weight:700">پرداختی این ماه</span><b style="color:var(--am)">${nf(st.paid)} از ${nf(st.due)} ت</b></div>`:''}
-          ${arr.owed>0?`<div style="display:flex;justify-content:space-between;font-size:12px;margin-top:5px;padding-top:5px;border-top:1px dashed var(--border)"><span style="color:var(--rd);font-weight:700">معوق (${toFa(arr.months)} ماه)</span><b style="color:var(--rd)">${nf(arr.owed)} ت</b></div>`:''}
-        </div>
-        ${depStatusHtml(ten)}
-        <div style="display:flex;flex-direction:column;gap:7px;margin-top:auto">
-          <button onclick="openPay('${ten.id}')" style="width:100%;padding:10px;border-radius:12px;border:none;background:var(--prl);color:var(--pr);font-size:12px;font-weight:700;cursor:pointer;font-family:'Vazirmatn',sans-serif">سابقه پرداخت</button>
-          <div style="display:flex;gap:7px">
-            <button onclick="openTM('${ten.id}')" style="flex:1;padding:9px;border-radius:12px;border:none;background:var(--bg);color:var(--t2);font-size:12.5px;font-weight:600;cursor:pointer;font-family:'Vazirmatn',sans-serif">ویرایش</button>
-            ${(rentDue&&!isPaid)?`<button onclick="openSmsRemind('${ten.id}')" style="flex:1.4;padding:9px;border-radius:12px;border:none;background:var(--ppl);color:var(--pp);font-size:12.5px;font-weight:700;cursor:pointer;font-family:'Vazirmatn',sans-serif">📩 یادآور</button>`:''}
-          </div>
-        </div>
-      </div>
-    </div>`;
-  }).join('');
-  alrt.innerHTML=up.length?`<div class="alrt"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M12 8v5M12 16h.01"/></svg><span>پرداخت نشده این ماه: ${up.map(esc).join('، ')}</span></div>`:'';
-  renderDepositNotice();
-}
-// Pre-v2 deposits were a flag only — no cash, no liability. Migration keeps them
-// that way (nothing is restated) and surfaces a one-tap fix instead.
-function renderDepositNotice(){
-  const box=document.getElementById('depNotice');
-  if(!box) return;
-  const pend=unpostedDeposits();
-  if(!pend.length){box.innerHTML='';return;}
-  box.innerHTML=`<div style="background:var(--aml);border-radius:var(--rads);padding:12px 14px;margin:0 14px 12px;border-right:3px solid var(--am)">
-    <div style="font-size:12.5px;font-weight:800;color:var(--am);margin-bottom:4px">ودیعه‌های بدون ثبت مالی</div>
-    <div style="font-size:12.5px;color:var(--t2);line-height:1.8;margin-bottom:9px">${toFa(pend.length)} ودیعه از نسخهٔ قبلی فقط علامت‌گذاری شده و در نقدینگی و بدهی‌ها منظور نشده است. با ثبت مالی، ودیعه به‌عنوان «نقد + بدهی به مستأجر» وارد محاسبات می‌شود.</div>
-    ${pend.map(c=>{const v=cView(c);return `<div style="display:flex;align-items:center;gap:8px;padding:6px 0">
-      <div style="flex:1;min-width:0;font-size:12.5px;color:var(--t1);font-weight:700">${esc(v.n)} — ${nf(v.dep)} ت</div>
-      <button onclick="openDepDateModal('${c.id}','received')" style="padding:6px 12px;border-radius:10px;border:none;background:var(--am);color:#fff;font-size:12px;font-weight:800;cursor:pointer;font-family:'Vazirmatn',sans-serif">ثبت مالی</button>
-    </div>`;}).join('')}
-  </div>`;
-}
-function depStatusHtml(ten){
-  if(!ten.dep) return '';
-  if(ten.depReceived&&!ten.depPosted&&!ten.depReturned){
-    return `<div style="display:flex;align-items:center;justify-content:space-between;background:var(--aml);border-radius:12px;padding:9px 12px;margin-bottom:10px;font-size:12px">
-      <span style="color:var(--am);font-weight:600">ودیعه بدون ثبت مالی</span>
-      <button onclick="event.stopPropagation();openDepDateModal('${ten.id}','received')" style="background:var(--am);border:none;border-radius:8px;padding:5px 9px;color:#fff;font-size:12px;font-weight:800;cursor:pointer;font-family:'Vazirmatn',sans-serif">ثبت مالی</button>
-    </div>`;
-  }
-  if(ten.depReturned){
-    return `<div style="display:flex;align-items:center;justify-content:space-between;background:var(--bg);border-radius:12px;padding:9px 12px;margin-bottom:10px;font-size:12px">
-      <span style="color:var(--t2)">ودیعه بازگردانده شد ${ten.depReturnedDate?'— '+ten.depReturnedDate:''}</span>
-      <button onclick="event.stopPropagation();undoDepReturn('${ten.id}')" style="background:none;border:none;color:var(--pr);font-size:12.5px;font-weight:700;cursor:pointer;font-family:'Vazirmatn',sans-serif">بازگردانی وضعیت</button>
-    </div>`;
-  }
-  if(ten.depReceived){
-    return `<div style="display:flex;align-items:center;justify-content:space-between;background:var(--ppl);border-radius:12px;padding:9px 12px;margin-bottom:10px;font-size:12px">
-      <span style="color:var(--pp);font-weight:600">ودیعه نزد شماست ${ten.depReceivedDate?'— دریافت: '+ten.depReceivedDate:''}</span>
-      <button onclick="event.stopPropagation();openDepDateModal('${ten.id}','returned')" style="background:var(--inp-bg);border:none;border-radius:8px;padding:5px 9px;color:var(--pp);font-size:12px;font-weight:700;cursor:pointer;font-family:'Vazirmatn',sans-serif">ثبت بازگشت</button>
-    </div>`;
-  }
-  return `<div style="display:flex;align-items:center;justify-content:space-between;background:var(--bg);border-radius:12px;padding:9px 12px;margin-bottom:10px;font-size:12px">
-    <span style="color:var(--t2)">ودیعه هنوز دریافت نشده</span>
-    <button onclick="event.stopPropagation();openDepDateModal('${ten.id}','received')" style="background:var(--prl);border:none;border-radius:8px;padding:5px 9px;color:var(--pr);font-size:12px;font-weight:700;cursor:pointer;font-family:'Vazirmatn',sans-serif">ثبت دریافت</button>
-  </div>`;
-}
-let depDateTid=null, depDateAction=null;
-function openDepDateModal(tid,action){
-  const c=getContract(tid); if(!c) return;
-  depDateTid=tid; depDateAction=action;
-  const v=cView(c);
-  document.getElementById('dd-title').textContent=action==='received'?'ثبت دریافت ودیعه':'ثبت بازگشت ودیعه';
-  document.getElementById('dd-sub').innerHTML=action==='received'
-    ?`ودیعهٔ <b>${nf(v.dep)}</b> تومان از «${esc(v.n)}» به حساب انتخابی واریز و هم‌زمان به‌عنوان <b>بدهی به مستأجر</b> ثبت می‌شود. این مبلغ درآمد محسوب نمی‌شود.`
-    :`ودیعهٔ <b>${nf(v.dep)}</b> تومان به «${esc(v.n)}» بازگردانده می‌شود: کاهش نقدینگی و کاهش بدهی. این مبلغ هزینه محسوب نمی‌شود.`;
-  const sel=document.getElementById('dd-acc');
-  const accs=activeAccounts();
-  sel.innerHTML=accs.length?accs.map(a=>`<option value="${a.id}"${(c.depositAccId===a.id)?' selected':''}>${esc(a.bank)}${a.name?' - '+esc(a.name):''} (${nf(calcAccBalance(a.id))} ت)</option>`).join('')
-    :'<option value="">— حسابی ثبت نشده —</option>';
-  const t=today();
-  const d=action==='received'?(c.depositReceivedDate||todayYMD()):todayYMD();
-  document.getElementById('dd-day').value=d.d;
-  fillMon('dd-mon',d.m);
-  document.getElementById('dd-year').value=d.y;
-  document.getElementById('depdatem').classList.add('on');
-}
-// Deposit posting — the ONE place cash and the tenant liability are created
-// together. Both legs carry nature:'deposit', so they stay out of P&L while
-// still moving the account balance and the liability line of net worth.
-async function confirmDepDate(){
-  if(!depDateTid)return;
-  const d=parseInt(document.getElementById('dd-day').value)||1;
-  const m=parseInt(document.getElementById('dd-mon').value)||0;
-  const y=parseInt(document.getElementById('dd-year').value)||today().y;
-  const maxDay=jMaxDay(m,y);
-  if(d<1||d>maxDay){ntf(`⚠️ ماه ${toFa(pad2(m+1))} حداکثر ${toFa(maxDay)} روز دارد`);hiErr('dd-day');return;}
-  if(!y||y<1380||y>1450){ntf('⚠️ سال معتبر نیست (۱۳۸۰–۱۴۵۰)');hiErr('dd-year');return;}
-  const c=getContract(depDateTid);if(!c){cls('depdatem');return;}
-  const amount=c.deposit||0;
-  if(amount<=0){ntf('⚠️ مبلغ ودیعه برای این قرارداد صفر است');cls('depdatem');return;}
-  const accId=(document.getElementById('dd-acc')||{}).value||'';
-  if(!accId){ntf('⚠️ ابتدا یک حساب بانکی ثبت کنید');return;}
-  if(!c.depositTxIds) c.depositTxIds={received:null,returned:null};
-  const tenName=cTenant(c).name||'';
-  if(depDateAction==='received'){
-    if(c.depositTxIds.received) ST.tx=ST.tx.filter(t=>t.id!==c.depositTxIds.received);
-    const id=uid();
-    ST.tx.push({id,tp:'income',cat:'deposit',a:amount,dsc:`دریافت ودیعه — ${tenName}`,
-      day:d,m,y,accId,nature:'deposit',depositRole:'received',
-      contractId:c.id,tenantId:c.tenantId,propertyId:c.propertyId});
-    c.depositTxIds.received=id;
-    c.depositReceivedDate={y,m,d};
-    c.depositAccId=accId;
-    ntf('✅ ودیعه ثبت شد — نقدینگی + بدهی');
-  } else {
-    if(!c.depositTxIds.received){ntf('⚠️ ابتدا دریافت ودیعه را ثبت کنید');return;}
-    if(calcAccBalance(accId)<amount&&!confirm('موجودی حساب کمتر از مبلغ ودیعه است. ادامه می‌دهید؟')) return;
-    if(c.depositTxIds.returned) ST.tx=ST.tx.filter(t=>t.id!==c.depositTxIds.returned);
-    const id=uid();
-    ST.tx.push({id,tp:'expense',cat:'deposit',a:amount,dsc:`بازگشت ودیعه — ${tenName}`,
-      day:d,m,y,accId,nature:'deposit',depositRole:'returned',
-      contractId:c.id,tenantId:c.tenantId,propertyId:c.propertyId});
-    c.depositTxIds.returned=id;
-    c.depositReturnedDate={y,m,d};
-    ntf('✅ بازگشت ودیعه ثبت شد');
-  }
-  cls('depdatem');
-  await sv();
-  rTen();rDash();rTx();
-}
-async function undoDepReturn(id){
-  const c=getContract(id);if(!c)return;
-  if(c.depositTxIds&&c.depositTxIds.returned){
-    ST.tx=ST.tx.filter(t=>t.id!==c.depositTxIds.returned);
-    c.depositTxIds.returned=null;
-  }
-  c.depositReturnedDate=null;
-  await sv();rTen();rDash();rTx();ntf('↩️ وضعیت بازگردانی شد');
-}
-// ============================================================
-// SMS RENT REMINDER (auto-generated text + simulated sending)
-// ============================================================
-let smsRemindTid=null;
-function genRentSmsText(ten){
-  const t=today();
-  const lines=[
-    `${ten.n} عزیز، با سلام`,
-    `اجاره ${fmtMonthYear(t.m-1,t.y)} واحد «${ten.unit}» به مبلغ ${nf(ten.rent)} تومان سررسید شده است.`,
-    ten.dep?`(ودیعه شما نزد ما: ${nf(ten.dep)} تومان)`:'',
-    `لطفاً در اسرع وقت نسبت به واریز اقدام فرمایید.`,
-    `با تشکر — سرمایه`
-  ];
-  return lines.filter(Boolean).join('\n');
-}
-function openSmsRemind(tid){
-  const ten=tenById(tid);if(!ten)return;
-  smsRemindTid=tid;
-  document.getElementById('smsr-text').value=genRentSmsText(ten);
-  renderSmsLog(tid);
-  document.getElementById('smsremind').classList.add('on');
-}
-function renderSmsLog(tid){
-  const log=(ST.smsLog||[]).filter(l=>l.tenId===tid).slice(0,3);
-  const el=document.getElementById('smsr-log');
-  el.innerHTML=log.length
-    ? 'آخرین ارسال‌های شبیه‌سازی‌شده: '+log.map(l=>l.date).join('، ')
-    : 'هنوز پیامکی برای این مستأجر شبیه‌سازی نشده';
-}
-function copySmsText(){
-  const txt=document.getElementById('smsr-text').value;
-  if(navigator.clipboard&&navigator.clipboard.writeText){
-    navigator.clipboard.writeText(txt).then(()=>ntf('📋 متن کپی شد')).catch(()=>ntf('⚠️ کپی ناموفق بود'));
-  } else {
-    const ta=document.getElementById('smsr-text');ta.select();
-    try{document.execCommand('copy');ntf('📋 متن کپی شد');}catch{ntf('⚠️ کپی ناموفق بود');}
-  }
-}
-async function simulateSendSms(){
-  if(!smsRemindTid)return;
-  const ten=tenById(smsRemindTid);if(!ten)return;
-  const t=today();
-  const dateStr=fmtDate(t.d,t.m-1,t.y);
-  if(!ST.smsLog)ST.smsLog=[];
-  ST.smsLog.unshift({id:uid(),tenId:ten.id,tenName:ten.n,text:document.getElementById('smsr-text').value,date:dateStr});
-  ST.smsLog=ST.smsLog.slice(0,50);
-  await sv();
-  renderSmsLog(smsRemindTid);
-  ntf('✅ پیامک (شبیه‌سازی) برای '+ten.n+' ارسال شد');
-}
 function tog(id){document.getElementById(id)?.classList.toggle('on');}
-function openTM(id){
-  eten=id||null;
-  // Fill month select for start date
-  fillMon('tstart_m', today().m-1);
-  if(id){
-    const t=tenById(id);if(!t)return;
-    document.getElementById('tenmt').textContent='ویرایش واحد';
-    document.getElementById('tnm').value=t.n;document.getElementById('tunit').value=t.unit;
-    document.getElementById('tphone').value=t.phone||'';document.getElementById('taddr').value=t.address||'';
-    document.getElementById('ttyp').value=t.tp;document.getElementById('trent').value=t.rent;
-    document.getElementById('tdep').value=t.dep||'';
-    document.getElementById('tval').value=t.val||'';
-    document.getElementById('tnote').value=t.note||'';
-    document.getElementById('tstart_d').value=t.start_d||1;
-    document.getElementById('tstart_y').value=t.start_y||today().y;
-    fillMon('tstart_m', t.start_m!==undefined?t.start_m:today().m-1);
-    const lp=tenPeriods(t).slice(-1)[0];
-    document.getElementById('tdur').value=lp.dur||12;
-    document.getElementById('renewb').style.display='block';
-    document.getElementById('dtenb').style.display='block';
-  } else {
-    document.getElementById('tenmt').textContent='واحد جدید';
-    ['tnm','tphone','tunit','taddr','trent','tdep','tval','tnote'].forEach(i=>document.getElementById(i).value='');
-    document.getElementById('tstart_d').value=today().d;
-    document.getElementById('tstart_y').value=today().y;
-    document.getElementById('tdur').value=12;
-    document.getElementById('renewb').style.display='none';
-    document.getElementById('dtenb').style.display='none';
-  }
-  document.getElementById('tenm').classList.add('on');
-}
-// ---- Contract renewal: appends a NEW period, preserving old-period rents ----
-function openRenew(){
-  if(!eten) return;
-  const t=tenById(eten);if(!t)return;
-  const ps=tenPeriods(t);const lp=ps[ps.length-1];
-  const nextIdx=lp.sy*12+lp.sm+(lp.dur||12); // anniversary: old start + duration
-  document.getElementById('renew-info').textContent=
-    `دوره فعلی «${t.n}» تا ${fmtMonthYear(contractEnd(t).m,contractEnd(t).y)} (اجاره ${nf(lp.rent)} ت). دوره جدید معمولاً از سالگرد قرارداد شروع می‌شود.`;
-  document.getElementById('rn-d').value=lp.sd;
-  fillMon('rn-m',nextIdx%12);
-  document.getElementById('rn-y').value=Math.floor(nextIdx/12);
-  document.getElementById('rn-rent').value=lp.rent;
-  document.getElementById('rn-dur').value=12;
-  cls('tenm');document.getElementById('renewm').classList.add('on');
-}
-async function saveRenew(){
-  const c=getContract(eten);if(!c)return;
-  const t=cView(c);
-  const sd=parseInt(document.getElementById('rn-d').value)||1;
-  const sm=parseInt(document.getElementById('rn-m').value)||0;
-  const sy=parseInt(document.getElementById('rn-y').value)||today().y;
-  const rent=toLn(document.getElementById('rn-rent').value)||0;
-  const dur=parseInt(document.getElementById('rn-dur').value)||12;
-  if(rent<=0){ntf('⚠️ اجاره دوره جدید الزامی است');hiErr('rn-rent');return;}
-  if(sd<1||sd>31){ntf('⚠️ روز شروع نامعتبر است');hiErr('rn-d');return;}
-  if(dur<1||dur>60){ntf('⚠️ مدت دوره باید بین ۱ تا ۶۰ ماه باشد');hiErr('rn-dur');return;}
-  const ps=tenPeriods(t).slice();
-  const lastEnd=pLastIdx(ps[ps.length-1]);
-  if(sy*12+sm+1<=lastEnd){ntf('⚠️ شروع دوره جدید با دوره قبلی هم‌پوشانی دارد');hiErr('rn-y');return;}
-  ps.push({sd,sm,sy,dur,rent});
-  c.periods=ps;
-  c.status='active';       // a renewal reactivates an expired contract
-  c.terminatedAt=null;
-  await sv();cls('renewm');ntf('✅ قرارداد تمدید شد');
-  rTen();rDash();rRep();
-}
-async function saveTen(){
-  const n=document.getElementById('tnm').value.trim();
-  const phone=document.getElementById('tphone').value.trim();
-  const unit=document.getElementById('tunit').value.trim();
-  const addr=document.getElementById('taddr').value.trim();
-  const tp=document.getElementById('ttyp').value;
-  const rent=toLn(document.getElementById('trent').value);
-  const dep=toLn(document.getElementById('tdep').value);
-  const val=toLn(document.getElementById('tval').value);
-  const note=document.getElementById('tnote').value.trim();
-  const start_d=parseInt(document.getElementById('tstart_d').value)||1;
-  const start_m=parseInt(document.getElementById('tstart_m').value)||0;
-  const start_y=parseInt(document.getElementById('tstart_y').value)||today().y;
-  const dur=parseInt(document.getElementById('tdur').value)||12;
-  // --- Validation ---
-  if(!n){ntf('⚠️ نام مستاجر الزامی است');hiErr('tnm');return;}
-  if(!unit){ntf('⚠️ نام/شماره واحد الزامی است');hiErr('tunit');return;}
-  if(!rent||rent<=0){ntf('⚠️ اجاره ماهانه باید بزرگتر از صفر باشد');hiErr('trent');return;}
-  if(rent>10000000000){ntf('⚠️ مبلغ اجاره غیرمنطقی است');hiErr('trent');return;}
-  if(dep<0){ntf('⚠️ ودیعه نمی‌تواند منفی باشد');hiErr('tdep');return;}
-  if(val<0){ntf('⚠️ ارزش ملک نمی‌تواند منفی باشد');hiErr('tval');return;}
-  if(!start_d||start_d<1||start_d>31){ntf('⚠️ روز شروع باید بین ۱ تا ۳۱ باشد');hiErr('tstart_d');return;}
-  if(!start_y||start_y<1380||start_y>1450){ntf('⚠️ سال شروع معتبر نیست (۱۳۸۰–۱۴۵۰)');hiErr('tstart_y');return;}
-  if(dur<1||dur>60){ntf('⚠️ مدت قرارداد باید بین ۱ تا ۶۰ ماه باشد');hiErr('tdur');return;}
-  const perEntry={sd:start_d,sm:start_m,sy:start_y,dur,rent};
-  const ptype=(tp==='تجاری')?'commercial':'residential';
-
-  if(eten){
-    const c=getContract(eten);
-    if(!c){ntf('⚠️ قرارداد یافت نشد');return;}
-    // Changing the deposit after it has been posted would desync cash and liability.
-    if(c.depositTxIds&&c.depositTxIds.received&&dep!==(c.deposit||0)){
-      ntf('⚠️ ودیعه ثبت‌شدهٔ مالی را نمی‌توان اینجا تغییر داد — ابتدا ثبت آن را حذف کنید');
-      hiErr('tdep');return;
-    }
-    const ps=tenPeriods(c).slice();
-    ps[ps.length-1]=perEntry;            // editing adjusts the CURRENT period
-    c.periods=ps; c.deposit=dep; c.note=note;
-    const p=cProp(c);
-    if(p&&p.id){p.name=unit;p.unit=unit;p.address=addr;p.type=ptype;p.value=val;}
-    const tt=cTenant(c);
-    if(tt&&tt.id){tt.name=n;tt.phone=phone;}
-  } else {
-    const pid='p'+uid(), tid='t'+uid(), cid=uid();
-    ST.properties.push({id:pid,name:unit,address:addr,unit,type:ptype,
-      area:0,value:val,valueDate:todayYMD(),note:'',archived:false});
-    ST.tenants.push({id:tid,name:n,phone,nationalId:'',note:'',archived:false});
-    ST.rentalContracts.push({id:cid,propertyId:pid,tenantId:tid,periods:[perEntry],
-      deposit:dep,depositAccId:'',depositReceivedDate:null,depositReturnedDate:null,
-      depositTxIds:{received:null,returned:null},
-      incomeAccId:'',status:'active',terminatedAt:null,note});
-  }
-  await sv();cls('tenm');ntf('✅ ذخیره شد');rTen();rDash();rRep();
-}
-async function delTen(){
-  if(!eten)return;
-  const c=getContract(eten);if(!c)return;
-  const pays=(ST.rentPayments||[]).filter(p=>p.contractId===eten);
-  const depTx=[c.depositTxIds?.received,c.depositTxIds?.returned].filter(Boolean);
-  const n=pays.length;
-  if(!confirm(`«${cTenant(c).name||''}» به‌همراه ${toFa(n)} پرداخت و تراکنش‌های ودیعهٔ آن حذف شود؟`)) return;
-  const killIds=new Set([...pays.map(p=>p.txId).filter(Boolean),...depTx]);
-  ST.tx=ST.tx.filter(t=>!killIds.has(t.id)&&t.contractId!==eten&&t.tenantId!==eten&&t.tenantId!==c.tenantId);
-  ST.rentPayments=(ST.rentPayments||[]).filter(p=>p.contractId!==eten);
-  pays.forEach(p=>{if(p.legacyKey&&ST.pay) delete ST.pay[p.legacyKey];});
-  ST.rentalContracts=contracts().filter(x=>x.id!==eten);
-  // The property and tenant records go too if nothing else references them.
-  if(!contracts().some(x=>x.propertyId===c.propertyId)) ST.properties=(ST.properties||[]).filter(p=>p.id!==c.propertyId);
-  if(!contracts().some(x=>x.tenantId===c.tenantId))     ST.tenants=(ST.tenants||[]).filter(t=>t.id!==c.tenantId);
-  await sv();cls('tenm');ntf('🗑️ حذف شد');rTen();rDash();rTx();rRep();
-}
-let payCid=null, payYear=null;
-function openPay(cid,y){
-  const c=getContract(cid);if(!c)return;
-  const v=cView(c);
-  payCid=cid;
-  payYear=(y===undefined||y===null)?today().y:parseInt(y);
-  document.getElementById('paymt').textContent='پرداخت‌های '+v.n;
-  const td=today();
-  const curIdx=td.y*12+(td.m-1);
-
-  // Rent is posted INTO this account, so balances and net worth follow collections.
-  const accs=activeAccounts().filter(a=>a.id!==SAVINGS_ACC_ID);
-  const accSel=`<div class="fg" style="margin-bottom:10px"><label>واریز اجاره به حساب</label>
-    <select id="pay-acc" onchange="setTenAcc('${cid}',this.value)">
-      <option value="">— بدون حساب (فقط ثبت درآمد) —</option>
-      ${accs.map(a=>`<option value="${a.id}"${(c.incomeAccId===a.id)?' selected':''}>${esc(a.bank)}${a.name?' - '+esc(a.name):''}</option>`).join('')}
-    </select></div>`;
-
-  // Year stepper — arrears often span more than one year.
-  const yearNav=`<div style="display:flex;align-items:center;justify-content:space-between;background:var(--bg);border-radius:12px;padding:8px 10px;margin-bottom:10px">
-    <button onclick="openPay('${cid}',${payYear-1})" style="width:32px;height:32px;border-radius:10px;border:none;background:var(--card);color:var(--pr);font-size:16px;font-weight:800;cursor:pointer">›</button>
-    <span style="font-size:13px;font-weight:800;color:var(--t1)">سال ${toFa(payYear)}</span>
-    <button onclick="openPay('${cid}',${payYear+1})" style="width:32px;height:32px;border-radius:10px;border:none;background:var(--card);color:var(--pr);font-size:16px;font-weight:800;cursor:pointer">‹</button>
-  </div>`;
-
-  const firstIdx=pFirstIdx(tenPeriods(c)[0]);
-  const endIdx=contractEnd(c).idx;
-  const y0=payYear;
-  let h='';
-  for(let m=0;m<12;m++){
-    const idx=y0*12+m;
-    const isBefore=idx<firstIdx, isAfter=idx>endIdx;
-    if(isBefore||isAfter){
-      h+=`<div class="pr" style="opacity:.38;padding:11px 0">
-        <div>
-          <div style="font-size:14px;font-weight:700;color:var(--t3)">${fmtMonthYear(m,y0)}</div>
-          <div style="font-size:12px;color:var(--t3);margin-top:2px">${isBefore?'قبل از شروع اجاره':'خارج از قرارداد — تمدید نشده'}</div>
-        </div>
-        <span style="font-size:12px;color:var(--t3)">—</span>
-      </div>`;
-      continue;
-    }
-    const mRent=rentFor(v,m,y0);
-    const st=rentStatus(v,y0,m);
-    const pays=paymentsFor(cid,y0,m).sort((a,b)=>dateToInt(a.payDate.y,a.payDate.m,a.payDate.d)-dateToInt(b.payDate.y,b.payDate.m,b.payDate.d));
-    const isFuture=idx>curIdx;
-    const remaining=Math.max(0,mRent-st.paid);
-
-    let statusHtml='';
-    if(st.state==='paid'||st.state==='overpaid'){
-      statusHtml=`<span class="bdg bg"><svg viewBox="0 0 24 24" style="width:12px;height:12px;stroke:currentColor;stroke-width:2.5;fill:none"><path d="M20 6L9 17l-5-5"/></svg>${st.state==='overpaid'?'اضافه‌پرداخت':'پرداخت کامل'}</span>`;
-    } else if(st.state==='partial'){
-      statusHtml=`<span class="bdg" style="background:#FFF3CD;color:#856404">ناقص</span>
-        <div style="font-size:12px;color:var(--am);margin-top:3px">${nf(st.paid)} از ${nf(mRent)} ت · مانده ${nf(remaining)}</div>`;
-    } else if(isFuture){
-      statusHtml=`<span style="font-size:12px;color:var(--t3)">آینده</span>`;
-    } else if(td.d<dueDayFor(v,m,y0)&&idx===curIdx){
-      statusHtml=`<span class="bdg br2">در انتظار</span>`;
-    } else {
-      statusHtml=`<span class="bdg" style="background:var(--rdl);color:var(--rd)">معوق</span>`;
-    }
-
-    // Every individual payment is listed — a month can hold several.
-    const payLines=pays.length?`<div style="width:100%;background:var(--bg);border-radius:10px;padding:8px 10px">
-      ${pays.map(p=>`<div style="display:flex;align-items:center;justify-content:space-between;gap:8px;padding:3px 0">
-        <span style="font-size:12.5px;color:var(--t1);font-weight:600">${nf(p.amount)} ت</span>
-        <span style="font-size:12px;color:var(--t3);flex:1;text-align:center">دریافت ${fmtDate(p.payDate.d,p.payDate.m,p.payDate.y)}</span>
-        <button onclick="delPayment('${p.id}','${cid}')" style="background:none;border:none;color:var(--rd);font-size:12px;font-weight:700;cursor:pointer;font-family:'Vazirmatn',sans-serif">حذف</button>
-      </div>`).join('')}
-    </div>`:'';
-
-    h+=`<div class="pr" style="flex-direction:column;align-items:flex-start;gap:8px;padding:12px 0">
-      <div style="display:flex;align-items:center;justify-content:space-between;width:100%">
-        <div>
-          <div style="font-size:14px;font-weight:700">${fmtMonthYear(m,y0)}</div>
-          <div style="font-size:12px;color:var(--t3);margin-top:2px">سررسید ${toFa(dueDayFor(v,m,y0))} ${MFA[m]} · اجاره ${nf(mRent)} تومان</div>
-        </div>
-        <div style="text-align:left">${statusHtml}</div>
-      </div>
-      ${payLines}
-      <button onclick="showPayForm('${cid}','${y0}','${m}')"
-        style="width:100%;padding:8px;border-radius:10px;border:1.5px solid var(--pr);background:var(--prl);color:var(--pr);font-size:12px;font-weight:700;cursor:pointer;font-family:'Vazirmatn',sans-serif">
-        ${pays.length?'＋ افزودن پرداخت دیگر':'ثبت پرداخت'}
-      </button>
-      <div id="payform_${cid}_${y0}_${m}" style="display:none;background:var(--bg);border-radius:12px;padding:12px;width:100%">
-        <div style="font-size:12px;color:var(--t3);margin-bottom:8px;line-height:1.7">مبلغ دریافتی و <b>تاریخ واقعی واریز</b> را وارد کنید. تراکنش بانکی با تاریخ واریز و گزارش اجاره با دورهٔ ${fmtMonthYear(m,y0)} ثبت می‌شود.</div>
-        <div class="fg" style="margin-bottom:8px"><label style="font-size:12.5px">مبلغ (تومان)</label>
-          <input type="text" inputmode="numeric" id="pamt_${cid}_${y0}_${m}" value="${nf(remaining>0?remaining:mRent)}"
-            oninput="this.value=this.value?nf(toLn(this.value)):''"></div>
-        <label style="font-size:12.5px;color:var(--t2);font-weight:600;display:block;margin-bottom:4px">تاریخ واریز</label>
-        <div style="display:grid;grid-template-columns:1fr 1.5fr 1.2fr;gap:8px;margin-bottom:10px">
-          <input type="number" id="pd_${cid}_${y0}_${m}" min="1" max="31" inputmode="numeric" value="${td.d}" style="padding:9px 10px;border:1.5px solid var(--border);border-radius:10px;font-size:16px;font-family:'Vazirmatn',sans-serif;background:var(--inp-bg);color:var(--t1)">
-          <select id="pm_${cid}_${y0}_${m}" style="padding:9px 10px;border:1.5px solid var(--border);border-radius:10px;font-size:16px;font-family:'Vazirmatn',sans-serif;background:var(--inp-bg);color:var(--t1)">${MFA.map((mm,i)=>`<option value="${i}"${i===td.m-1?' selected':''}>${toFa(pad2(i+1))}</option>`).join('')}</select>
-          <input type="number" id="py_${cid}_${y0}_${m}" inputmode="numeric" value="${td.y}" style="padding:9px 10px;border:1.5px solid var(--border);border-radius:10px;font-size:16px;font-family:'Vazirmatn',sans-serif;background:var(--inp-bg);color:var(--t1)">
-        </div>
-        <div style="display:flex;gap:6px">
-          <button onclick="savePay('${cid}','${y0}','${m}')"
-            style="flex:1;padding:9px;border-radius:10px;border:none;background:var(--gr);color:#fff;font-size:12.5px;font-weight:700;cursor:pointer;font-family:'Vazirmatn',sans-serif">ثبت</button>
-          <button onclick="document.getElementById('payform_${cid}_${y0}_${m}').style.display='none'"
-            style="padding:9px 12px;border-radius:10px;border:1.5px solid var(--border);background:var(--inp-bg);color:var(--t2);font-size:12px;cursor:pointer;font-family:'Vazirmatn',sans-serif">لغو</button>
-        </div>
-      </div>
-    </div>`;
-  }
-
-  document.getElementById('payc').innerHTML=accSel+yearNav+h;
-  document.getElementById('paym').classList.add('on');
-}
-
-function showPayForm(cid,y,m){
-  document.querySelectorAll('[id^="payform_"]').forEach(el=>el.style.display='none');
-  const el=document.getElementById(`payform_${cid}_${y}_${m}`);
-  if(el){el.style.display='block';el.scrollIntoView({block:'nearest',behavior:'smooth'});}
-}
-
-async function setTenAcc(cid,accId){
-  const c=getContract(cid);if(!c)return;
-  c.incomeAccId=accId||'';
-  await sv();
-}
-
-// Append a rent payment. Two dates are recorded on purpose:
-//   payDate    → the real cash date, used by the bank account & cash-flow charts
-//   rentPeriod → the month the rent is FOR, used by rent performance reports
-async function savePay(cid,y,m){
-  const c=getContract(cid);if(!c)return;
-  const amount=toLn((document.getElementById(`pamt_${cid}_${y}_${m}`)||{}).value);
-  if(!amount||amount<=0){ntf('⚠️ مبلغ باید بزرگتر از صفر باشد');hiErr(`pamt_${cid}_${y}_${m}`);return;}
-  if(amount>10000000000){ntf('⚠️ مبلغ غیرمنطقی است');hiErr(`pamt_${cid}_${y}_${m}`);return;}
-  const pd=parseInt((document.getElementById(`pd_${cid}_${y}_${m}`)||{}).value)||1;
-  const pm=parseInt((document.getElementById(`pm_${cid}_${y}_${m}`)||{}).value)||0;
-  const py=parseInt((document.getElementById(`py_${cid}_${y}_${m}`)||{}).value)||today().y;
-  if(py<1380||py>1450){ntf('⚠️ سال واریز معتبر نیست');hiErr(`py_${cid}_${y}_${m}`);return;}
-  const maxD=jMaxDay(pm,py);
-  if(pd<1||pd>maxD){ntf(`⚠️ ماه ${toFa(pad2(pm+1))} حداکثر ${toFa(maxD)} روز دارد`);hiErr(`pd_${cid}_${y}_${m}`);return;}
-
-  const accId=((document.getElementById('pay-acc')||{}).value)||c.incomeAccId||'';
-  c.incomeAccId=accId;
-  const prop=cProp(c), ten=cTenant(c);
-  const cat=prop.type==='commercial'?'s3':'s2';
-  const txId=uid();
-  ST.tx.push({id:txId,tp:'income',cat,a:amount,
-    dsc:`اجاره ${ten.name||''} — دورهٔ ${fmtMonthYear(parseInt(m),parseInt(y))}`.trim(),
-    day:pd,m:pm,y:py,                       // CASH date
-    accId,nature:'operating',isRent:true,
-    contractId:cid,tenantId:c.tenantId,propertyId:c.propertyId,
-    rentPeriod:{y:parseInt(y),m:parseInt(m)} // ACCRUAL period
-  });
-  if(!Array.isArray(ST.rentPayments)) ST.rentPayments=[];
-  ST.rentPayments.push({id:uid(),contractId:cid,propertyId:c.propertyId,tenantId:c.tenantId,
-    rentPeriod:{y:parseInt(y),m:parseInt(m)},payDate:{y:py,m:pm,d:pd},
-    amount,accId,txId,note:''});
-  await sv();
-  ntf('✅ پرداخت ثبت شد');
-  openPay(cid,payYear);rTen();rDash();rTx();
-}
-
-async function delPayment(pid,cid){
-  const p=(ST.rentPayments||[]).find(x=>x.id===pid);if(!p)return;
-  if(!confirm('این پرداخت حذف شود؟ تراکنش درآمدی مرتبط نیز حذف می‌شود.')) return;
-  if(p.txId) ST.tx=ST.tx.filter(t=>t.id!==p.txId);
-  if(p.legacyKey&&ST.pay) delete ST.pay[p.legacyKey];
-  ST.rentPayments=ST.rentPayments.filter(x=>x.id!==pid);
-  await sv();ntf('🗑️ پرداخت حذف شد');
-  openPay(cid,payYear);rTen();rDash();rTx();
-}
-
-
-
-// ============================================================
-// REPORTS
-// ============================================================
 // ============================================================
 // CONTRACT PERIODS ENGINE
 // A tenant has one or more contract periods [{sd,sm,sy,dur,rent}].
@@ -3712,49 +3044,6 @@ function tenArrears(ten){
     }
   }
   return{owed,months};
-}
-function rPropTable(){
-  const card=document.getElementById('propCard');
-  const box=document.getElementById('propTbl');
-  if(true){card.style.display='none';return;} // v24.15: rent is managed in «املاک»
-  card.style.display='block';
-  const y=SY;
-  box.innerHTML=tenList().map(ten=>{
-    const collected=annualCollected(ten.id,y);
-    const{months,amount:expected}=expectedRent(ten,y);
-    const started=months>0;
-    const growth=expected>0?Math.round((collected/expected)*100):(collected>0?100:0);
-    // Gross annual yield uses the CONTRACT rent of EACH month of that year —
-    // after a renewal, past years must keep their own period's rent.
-    let contractualYear=0;
-    for(let mm=0;mm<12;mm++) contractualYear+=rentFor(ten,mm,y);
-    const grossYield=ten.val>0?((contractualYear/ten.val)*100).toFixed(1):null;
-    // Effective yield adjusts for the deposit (interest-free capital that reduces the
-    // owner's own money tied up in the property) — meaningful in Iran's رهن‌واجاره market.
-    const effYield=(ten.val>0&&ten.dep>0&&ten.val>ten.dep)?((contractualYear/(ten.val-ten.dep))*100).toFixed(1):null;
-    const gColor=growth>=90?'var(--gr)':growth>=50?'var(--am)':'var(--rd)';
-    const rightBadge=started?`<span class="rv" style="color:${gColor};font-size:13px">${toFa(growth)}٪ وصولی</span>`
-                             :`<span class="rv" style="color:var(--t3);font-size:12px">اجاره شروع نشده</span>`;
-    const collectedLine=started?`دریافتی ${toFa(y)}: ${nf(collected)} از ${nf(expected)} ت (${toFa(months)} ماه)`
-                               :`اجاره در سال ${toFa(y)} هنوز آغاز نشده`;
-    // Realized yield: actual cash collected this year ÷ property value —
-    // the honest counterpart to the contractual gross yield.
-    const realYield=(ten.val>0&&started)?((collected/ten.val)*100).toFixed(1):null;
-    let yieldLine;
-    if(grossYield===null){ yieldLine='بازدهی: ارزش ملک ثبت نشده'; }
-    else if(effYield!==null){ yieldLine=`ناخالص ${toFa(grossYield)}٪ · مؤثر ${toFa(effYield)}٪${realYield!==null?' · تحقق‌یافته '+toFa(realYield)+'٪':''}`; }
-    else { yieldLine=`بازدهی ناخالص ${toFa(grossYield)}٪${realYield!==null?' · تحقق‌یافته '+toFa(realYield)+'٪':''}`; }
-    return `<div class="rrow" style="align-items:flex-start;flex-direction:column;gap:6px;padding:12px 0">
-      <div style="display:flex;justify-content:space-between;width:100%;align-items:center">
-        <span class="rlb" style="font-weight:700;color:var(--t1)">${esc(ten.n)} <span style="font-weight:500;color:var(--t3)">· ${esc(ten.unit)}</span></span>
-        ${rightBadge}
-      </div>
-      <div style="display:flex;justify-content:space-between;width:100%;font-size:12px;color:var(--t2);gap:8px;flex-wrap:wrap">
-        <span>${collectedLine}</span>
-        <span style="text-align:left">${yieldLine}</span>
-      </div>
-    </div>`;
-  }).join('');
 }
 function showReportView(view){
  const picker=document.getElementById('report-view');
@@ -3890,7 +3179,7 @@ function openCatMgr(tp){
 async function delCat(tp,id){
   // System-linked categories: rent payments auto-post to s2/s3 and loan
   // installments to e8 — deleting them would orphan future auto-records.
-  const SYS={s2:'اجاره آپارتمان (متصل به بخش اجاره‌ها)',s3:'اجاره تجاری (متصل به بخش اجاره‌ها)',e8:'قسط و وام (متصل به بخش وام‌ها)'};
+  const SYS={s2:'اجاره آپارتمان (متصل به ارتباط املاک)',s3:'اجاره تجاری (متصل به ارتباط املاک)',e8:'قسط و وام (متصل به بخش وام‌ها)'};
   if(SYS[id]){ntf('🔒 دسته «'+SYS[id]+'» توسط سیستم استفاده می‌شود و قابل حذف نیست');return;}
   if(categoryInUse(tp,id)){ntf('این دسته در سوابق، بودجه یا قواعد استفاده شده است؛ نام آن را ویرایش کنید');return;}
   if(ST.cats[tp].length<=1){ntf('⚠️ حداقل یک دسته لازم است');return;}
@@ -3943,7 +3232,7 @@ function testNotif(){
     ntf('⚠️ اول اعلان‌ها را فعال کنید');return;
   }
   new Notification('سرمایه — آزمایشی',{
-    body:'این یک اعلان آزمایشی است. سیستم یادآور اجاره فعال است ✅',
+    body:'این یک اعلان آزمایشی است. سیستم یادآور برنامه فعال است ✅',
     icon:'icon-192.png'
   });
   ntf('🔔 اعلان ارسال شد');
@@ -3990,18 +3279,18 @@ function openNotifPanel(){
   chkNotifBadge();
   document.getElementById('notifpanel').classList.add('on');
 }
-// deep-links from notifications
-async function gotoTenant(tid,nid){
+// deep-links from notifications (legacy rent/renew items route to the Amlak bridge)
+async function gotoTenant(_tid,nid){
   await markNotifRead(nid);
   cls('notifpanel');
-  nav(2,document.querySelectorAll('.nb')[2]);
-  if(tid&&getContract(tid)) setTimeout(()=>openPay(tid),150);
+  nav(4);
+  openBridgeStatus('amlak');
 }
-async function gotoRenew(tid,nid){
+async function gotoRenew(_tid,nid){
   await markNotifRead(nid);
   cls('notifpanel');
-  nav(2,document.querySelectorAll('.nb')[2]);
-  if(tid&&getContract(tid)) setTimeout(()=>{openTM(tid);},150);
+  nav(4);
+  openBridgeStatus('amlak');
 }
 async function gotoLoan(nid){
   await markNotifRead(nid);
@@ -7553,7 +6842,7 @@ function openBridgeStatus(target=null){
       ${queue.map(x=>uxRow('در صف ارسال',money(x.a||0))).join('')}
       ${history.map(x=>uxRow('ارسال به صندوق · '+new Date(x.at).toLocaleString('fa-IR'),money(x.a))).join('')}
       ${!history.length?'<p class="ux-note">هنوز ارسال تأییدشده‌ای در این نسخه ثبت نشده است.</p>':''}
-      <button class="btn btns" onclick="retryBridge('${target}')">تلاش برای ارسال صف ${name}</button></div>`;
+      <button class="btn btns" onclick="retryBridge('${target}')">تلاش برای ارسال صف ${name}</button>${target==='amlak'&&(ST.amlakDep||depositLiability()>0)?`<button type="button" class="btn btns" onclick="cls('bridgem');openDepCompare()">مقایسهٔ ودیعه‌ها با «املاک»</button>`:''}${target==='amlak'&&(ST.rentalContracts||[]).length?`<button type="button" class="btn btns" onclick="exportRentForAmlak()">📤 خروجی قراردادهای قدیمی برای انتقال به «املاک»</button>`:''}</div>`;
   }).join('');document.getElementById('bridgem').classList.add('on');checkBridgeAccess(bridgeView);
 }
 async function retryBridge(target){if(target==='amlak')await flushAmlakOutbox();else await flushSarafiOutbox();openBridgeStatus(bridgeView);}

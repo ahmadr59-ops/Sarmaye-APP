@@ -1,4 +1,4 @@
-const CACHE = 'sarmaye-v24-54';
+const CACHE = 'sarmaye-v24-55';
 const FILES = [
   './',
   './index.html',
@@ -78,7 +78,7 @@ self.addEventListener('push', e => {
   const data = e.data ? e.data.json() : {};
   e.waitUntil(
     self.registration.showNotification(data.title || 'سرمایه', {
-      body: data.body || 'یادآور اجاره',
+      body: data.body || 'یادآور سررسید',
       icon: './icon-192.png',
       badge: './icon-32.png',
       dir: 'rtl',
