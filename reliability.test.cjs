@@ -1367,3 +1367,62 @@ test('event #tags support 1-tap chips, normalize Persian/Arabic text, filter cro
  assert.equal(f.run('txTagFilter'),'سفر_شمال');
  assert.equal(d.querySelectorAll('button button').length,0);
 });
+
+test('Home onboarding, persistent balance visibility, scoped month reset, specific month tx jump, report tabs and modal Escape back-stack work seamlessly',async t=>{
+ const factory=new IDBFactory(),storage=new Map(),f=setup(t,factory,storage);await f.run('init()');const d=f.w.document;
+ // 1) First-time onboarding card appears on empty state and dismisses cleanly
+ assert.equal(d.getElementById('home-onboarding').hidden,false);
+ await f.run('dismissOnboarding()');
+ assert.equal(d.getElementById('home-onboarding').hidden,true);
+ // 2) Balance visibility preference persists across reopen, while PIN lock still hides it
+ assert.equal(f.run('NW_SHOW'),false);
+ f.run('toggleNwShow()');assert.equal(f.run('NW_SHOW'),true);
+ const g=setup(t,factory,storage);await g.run('init()');
+ assert.equal(g.run('NW_SHOW'),true);
+ // Scoped month reset button appears when viewing a non-current month
+ g.run('changeMonth(-1)');assert.equal(g.w.document.getElementById('home-cur-month').hidden,false);
+ g.run('goCurrentMonth()');assert.equal(g.w.document.getElementById('home-cur-month').hidden,true);
+ // 3) Transactions collapsible filter drawer + 1-tap jump to historical month + RTL transfer arrow
+ g.run(`ST.accounts=[{id:'a1',bank:'بانک ملت',initBalance:0},{id:'a2',bank:'بانک سامان',initBalance:0}];
+  ST.tx=[
+   {id:'oldAzar',tp:'expense',cat:'e2',a:420000,dsc:'خرید قدیمی آذر',day:12,m:8,y:1404,accId:'a1'},
+   {id:'trOut',tp:'expense',cat:'transfer',a:500000,dsc:'انتقال به بانک سامان',day:5,m:0,y:1405,accId:'a1',isTransfer:true,transferId:'trp1'},
+   {id:'trIn',tp:'income',cat:'transfer',a:500000,dsc:'دریافت از بانک ملت',day:5,m:0,y:1405,accId:'a2',isTransfer:true,transferId:'trp1'}
+  ];nav(1)`);
+ const gd=g.w.document;
+ assert.equal(gd.getElementById('tx-adv-filters').hidden,true);
+ assert.match(gd.getElementById('txl').textContent,/بانک ملت ← بانک سامان/);
+ assert.doesNotMatch(gd.getElementById('txl').textContent,/➜/);
+ g.run(`setTxPeriodPick('1404_8')`);
+ assert.equal(gd.querySelectorAll('#txl .txi').length,1);
+ assert.match(gd.getElementById('tx-filter-summary').textContent,/آذر ۱۴۰۴/);
+ g.run('toggleTxAdvFilters()');assert.equal(gd.getElementById('tx-adv-filters').hidden,false);
+ g.run(`setTxAccFilter('a1')`);assert.match(gd.getElementById('tx-more-filters-btn').textContent,/فیلترها \(۱\)/);
+ g.run('clearTxFilters()');assert.equal(g.run('txPeriodFilter'),'');
+ // 4) Reports horizontal tab bar syncs with report views
+ g.run(`nav(3);showReportView('budget')`);
+ assert.equal(gd.querySelector('#report-tabs [data-report-tab="budget"]').getAttribute('aria-selected'),'true');
+ assert.equal(gd.getElementById('report-view').value,'budget');
+ // 5) Edit form (#txm) populates synchronously, evaluates inline math & marks .input-error on bad input
+ g.run(`edTx('oldAzar')`);
+ assert.equal(gd.getElementById('tcat').value,'e2');assert.equal(gd.getElementById('tacc').value,'a1');
+ gd.getElementById('tamt').value='300';g.run(`txmScaleLast(1000);txmAppendOp('+')`);
+ gd.getElementById('tamt').value+='150';g.run(`txmScaleLast(1000);txmCommitExpr()`);
+ assert.equal(gd.getElementById('tamt').value,'۴۵۰٬۰۰۰');
+ gd.getElementById('tamt').value='100+bad';await g.run('saveTx()');
+ assert.equal(gd.getElementById('tamt').classList.contains('input-error'),true);
+ g.run(`cls('txm')`);
+ // 6) Masked password modal & Escape modal return-stack (acclist -> accm -> Escape -> acclist)
+ g.w.__useSecretModal=true;
+ const secretP=g.run(`askSecretModal('رمز آزمایشی','توضیح',false)`);
+ assert.equal(gd.getElementById('passpromptm').classList.contains('on'),true);
+ assert.equal(gd.getElementById('passprompt-inp').type,'password');
+ gd.getElementById('passprompt-inp').value='sec-99';g.run('resolveSecretModal(true)');
+ assert.equal(await secretP,'sec-99');
+ g.run(`openAccList();openAccForm(null)`);
+ assert.equal(gd.getElementById('accm').classList.contains('on'),true);
+ assert.equal(gd.getElementById('acclist').classList.contains('on'),false);
+ gd.dispatchEvent(new g.w.KeyboardEvent('keydown',{key:'Escape'}));
+ assert.equal(gd.getElementById('accm').classList.contains('on'),false);
+ assert.equal(gd.getElementById('acclist').classList.contains('on'),true);
+});
