@@ -275,18 +275,25 @@ input:not([type=checkbox]):not([type=radio]):not([type=file]),select,textarea{fo
 .srcbox pre{white-space:pre-wrap;font-family:'Vazirmatn',sans-serif;font-size:12.5px;background:var(--card);border-radius:10px;padding:8px 10px;margin:8px 0 0;direction:rtl;color:var(--t1)}
 .srcbox .dim2{font-size:12px;color:var(--t3)}.srcbox .simh{margin-top:8px;color:var(--am);font-weight:700}
 .srcbox .simr{display:flex;justify-content:space-between;align-items:center;gap:8px;padding:6px 0;border-top:1px solid var(--border)}.srcbox .simr small{color:var(--t3)}
-.stt-sec-lbl{font-size:12px;font-weight:800;color:var(--t3);text-transform:uppercase;letter-spacing:.8px;margin-bottom:8px;padding-right:4px}
+.stt-sec-lbl{font-size:12px;font-weight:800;color:var(--t3);margin:0 2px 8px;padding-right:4px}
 .stt-list{background:var(--card);border:1px solid var(--border);border-radius:var(--rad);box-shadow:var(--sh);overflow:hidden}
-.stt-row{display:flex;align-items:center;gap:14px;padding:15px 16px;border-bottom:0.5px solid var(--border);cursor:pointer}
+.stt-row{display:flex;align-items:center;gap:12px;width:100%;padding:13px 15px;min-height:54px;background:none;border:0;border-bottom:1px solid var(--border);text-align:right;font:inherit;color:var(--t1);cursor:pointer}
+.stt-row.static-row{cursor:default}
 .stt-row:last-child{border-bottom:none}
-.stt-ic{width:40px;height:40px;border-radius:12px;display:flex;align-items:center;justify-content:center;flex-shrink:0;box-shadow:0 2px 8px rgba(0,0,0,0.1)}
-.stt-ic svg{width:20px;height:20px;stroke:#fff;stroke-width:1.8;fill:none;stroke-linecap:round;stroke-linejoin:round}
-.stt-info{flex:1}
-.stt-info strong{font-size:14px;font-weight:700;color:var(--t1);display:block}
-.stt-info span{font-size:12px;color:var(--t3);margin-top:2px;display:block;font-weight:500}
-.stt-arrow{color:var(--t3)}
+.stt-ic{width:38px;height:38px;border-radius:11px;display:flex;align-items:center;justify-content:center;flex-shrink:0;box-shadow:0 2px 8px rgba(0,0,0,0.08)}
+.stt-ic svg{width:19px;height:19px;stroke:#fff;stroke-width:1.8;fill:none;stroke-linecap:round;stroke-linejoin:round}
+.stt-info{flex:1;min-width:0}
+.stt-info strong{font-size:13.5px;font-weight:700;color:var(--t1);display:block}
+.stt-info span{font-size:12px;color:var(--t3);margin-top:2px;display:block;font-weight:500;line-height:1.6}
+.stt-arrow{color:var(--t3);font-size:18px;font-weight:700;line-height:1;flex-shrink:0}
 .stt-arrow svg{width:16px;height:16px;stroke:var(--t3);stroke-width:2;fill:none}
 .stt-badge{background:var(--grad);color:#fff;font-size:12px;font-weight:700;padding:3px 10px;border-radius:10px}
+.more-bridge-split{display:grid;grid-template-columns:1fr 1fr;border-bottom:1px solid var(--border)}
+.more-bridge-btn{display:flex;align-items:center;gap:10px;padding:12px 14px;min-height:56px;background:none;border:0;font:inherit;text-align:right;color:var(--t1);cursor:pointer;min-width:0}
+.more-bridge-btn+.more-bridge-btn{border-right:1px solid var(--border)}
+.home-week-card{margin:10px 14px 0;padding:0 15px}
+.home-week-card>summary{display:flex;align-items:center;justify-content:space-between;gap:8px;padding:12px 0;min-height:46px;cursor:pointer;font-size:13px;font-weight:800;color:var(--t1);list-style:none}
+.home-week-card>summary::-webkit-details-marker{display:none}
 
 /* Category chips */
 .cat-chip{display:inline-flex;align-items:center;gap:6px;background:var(--bg);border-radius:10px;padding:7px 10px;margin:4px;font-size:12.5px;font-weight:600;border:1.5px solid var(--border)}
@@ -324,9 +331,10 @@ input:not([type=checkbox]):not([type=radio]):not([type=file]),select,textarea{fo
 @media (prefers-reduced-motion:reduce){*,*::before,*::after{animation-duration:.01ms!important;animation-iteration-count:1!important;transition-duration:.01ms!important;scroll-behavior:auto!important}}
 
 
-.more-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px;padding:16px 14px}
-.more-tile{display:flex;flex-direction:column;align-items:flex-start;gap:8px;min-height:132px;padding:16px;border:1px solid var(--border);border-radius:18px;background:var(--card);color:var(--t1);font:inherit;text-align:right;cursor:pointer}
-.more-tile b{font-size:14px}.more-tile small{font-size:12px;line-height:1.8;color:var(--t2)}.tile-icon{font-size:25px;color:var(--pr);background:var(--prl);border-radius:12px;padding:4px 12px}
+.more-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px;padding:0}
+.more-tile{display:flex;flex-direction:column;align-items:flex-start;justify-content:space-between;gap:6px;min-height:98px;padding:13px 14px;border:1px solid var(--border);border-radius:18px;background:var(--card);box-shadow:var(--sh);color:var(--t1);font:inherit;text-align:right;cursor:pointer}
+.more-tile-top{display:flex;align-items:center;justify-content:space-between;width:100%;gap:8px}
+.more-tile b{font-size:13.5px;font-weight:800}.more-tile small{font-size:11.5px;line-height:1.65;color:var(--t2);font-variant-numeric:tabular-nums}.tile-icon{width:38px;height:38px;display:inline-flex;align-items:center;justify-content:center;color:var(--pr);background:var(--prl);border-radius:11px;padding:0;flex-shrink:0}
 .report-subtitle{font-size:12.5px;text-align:center;opacity:.85;margin:8px 0}.report-hero{border-radius:18px;padding:18px;background:var(--grad);color:white;margin-bottom:16px}.report-hero h2{font-size:20px;margin:6px 0 16px}.report-hero p{font-size:12px;line-height:1.8;opacity:.9}.report-hero-grid{display:grid;grid-template-columns:1fr 1fr;gap:10px}.report-hero-grid button{min-width:0;border:1px solid #ffffff40;border-radius:12px;background:#ffffff15;color:white;padding:12px 8px;font:inherit;text-align:right}.report-hero-grid small,.report-hero-grid b{display:block;overflow-wrap:anywhere}.report-hero-grid small{font-size:12px;margin-bottom:8px}.report-hero-grid b{font-size:16px}
 .review-error{padding:12px;border-radius:12px;background:var(--rdl);color:var(--rd);font-size:13px;line-height:1.9;white-space:normal;overflow-wrap:anywhere}#smsq-transfer-match select{width:100%;font:inherit;font-size:16px;padding:12px;background:var(--inp-bg);color:var(--t1);border:1px solid var(--border);border-radius:12px}.ntf{white-space:normal;max-width:calc(100vw - 32px);width:max-content;overflow-wrap:anywhere}
 
@@ -396,41 +404,39 @@ html[data-theme="dark"] #bch .part-durable,html[data-theme="dark"] #trend-legend
 <div class="scr on" id="s0">
   <div class="hdr">
     <div class="hdr-top">
-      <button type="button" class="hdr-ic" style="position:relative" onclick="openNotifPanel()" aria-label="اعلان‌ها">
+      <button type="button" class="hdr-ic" style="position:relative" onclick="openNotifPanel()" aria-label="کارها و اعلان‌ها">
         <svg viewBox="0 0 24 24"><path d="M18 8A6 6 0 006 8c0 7-3 9-3 9h18s-3-2-3-9"/><path d="M13.73 21a2 2 0 01-3.46 0"/></svg>
         <span class="ntf-badge" id="nb0" style="display:none"></span>
       </button>
       <div style="display:flex;align-items:center;gap:9px;min-width:0">
         <img src="icon-192.png" alt="" style="width:36px;height:36px;border-radius:11px;border:1.5px solid rgba(255,255,255,.4);box-shadow:0 3px 10px rgba(0,0,0,.25);flex-shrink:0">
         <div style="min-width:0">
-          <h1 style="font-family:'Lalezar','Vazirmatn',sans-serif;font-size:23px;font-weight:400;letter-spacing:.5px;line-height:1.05;background:linear-gradient(180deg,#FFE9A8 0%,#F0C75E 45%,#C9962E 100%);-webkit-background-clip:text;background-clip:text;-webkit-text-fill-color:transparent;text-shadow:0 1px 2px rgba(0,0,0,.15);padding-bottom:1px">سرمایه</h1>
-          <div style="font-size:11.5px;font-weight:600;opacity:.92;margin-top:1px">مدیریت مالی شخصی</div>
+          <h1 id="home-app-title" style="font-family:'Lalezar','Vazirmatn',sans-serif;font-size:23px;font-weight:400;letter-spacing:.5px;line-height:1.05;background:linear-gradient(180deg,#FFE9A8 0%,#F0C75E 45%,#C9962E 100%);-webkit-background-clip:text;background-clip:text;-webkit-text-fill-color:transparent;text-shadow:0 1px 2px rgba(0,0,0,.15);padding-bottom:1px">سرمایه</h1>
+          <div id="td" style="font-size:11.5px;font-weight:600;opacity:.92;margin-top:1px"></div>
         </div>
       </div>
       <button type="button" class="hdr-ic" aria-label="راهنما" onclick="showHelp(0)">؟</button>
     </div>
   </div>
 
-  <!-- Dashboard: unified professional layout -->
-
-  <!-- Net worth hero + date -->
+  <!-- Hero card: Cash & Bank + 1-tap Accounts access + Net Worth after liabilities -->
   <div style="padding:12px 14px 0">
-    <div style="background:var(--grad);border-radius:var(--rad);box-shadow:var(--shc);padding:17px 18px 15px;color:#fff;position:relative;overflow:hidden">
-      <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:9px;gap:8px">
-        <span style="font-size:12.5px;font-weight:700;opacity:.94;display:flex;align-items:center;gap:6px">
+    <div style="background:var(--grad);border-radius:var(--rad);box-shadow:var(--shc);padding:16px 16px 13px;color:#fff;position:relative;overflow:hidden">
+      <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:8px;gap:8px">
+        <span style="font-size:12.5px;font-weight:700;opacity:.95;display:flex;align-items:center;gap:6px">
           <svg viewBox="0 0 24 24" style="width:15px;height:15px;stroke:#fff;stroke-width:2;fill:none;stroke-linecap:round"><path d="M21 12V7H5a2 2 0 010-4h14v4"/><path d="M3 5v14a2 2 0 002 2h16v-5"/><path d="M18 12a2 2 0 000 4h4v-4z"/></svg>
           موجودی نقد و بانک اکنون
         </span>
-        <span id="td" style="font-size:12px;font-weight:600;opacity:.88"></span>
+        <button type="button" onclick="openAccList()" style="background:rgba(255,255,255,.18);border:1px solid rgba(255,255,255,.28);color:#fff;border-radius:999px;padding:5px 12px;min-height:36px;font-size:12px;font-weight:700;font-family:'Vazirmatn',sans-serif;cursor:pointer;flex-shrink:0">حساب‌ها ‹</button>
       </div>
       <div style="display:flex;align-items:center;gap:6px">
-        <span id="netWorth" style="font-size:30px;font-weight:800;line-height:1">••••••</span>
+        <span id="netWorth" style="font-size:29px;font-weight:800;line-height:1">••••••</span>
         <span style="font-size:13px;font-weight:600;opacity:.88">تومان</span>
         <button type="button" id="nwEye" onclick="toggleNwShow()" aria-label="نمایش یا پنهان کردن دارایی" style="margin-right:auto;background:rgba(255,255,255,.18);border:none;border-radius:12px;width:44px;height:44px;min-width:44px;min-height:44px;cursor:pointer;display:flex;align-items:center;justify-content:center"></button>
       </div>
-      <details class="ux-more" id="home-asset-details"><summary>دارایی ثبت‌شده پس از بدهی: <span id="home-assets-total">••••••</span></summary><p class="ux-note" style="color:inherit">فقط حساب‌ها و بدهی‌های ثبت‌شده در سرمایه؛ شامل همه املاک یا مطالبات خارج از اپ نیست.</p><button class="ux-link" style="color:inherit" onclick="openAccList()">مشاهده حساب‌ها ←</button><div id="netWorthBreak" style="font-size:12px;opacity:.9;margin-top:8px;display:none"></div>
+      <details class="ux-more" id="home-asset-details"><summary style="padding:10px 0 2px;font-size:12.5px">دارایی ثبت‌شده پس از بدهی: <span id="home-assets-total">••••••</span></summary><p class="ux-note" style="color:inherit;margin:4px 0">فقط حساب‌ها و بدهی‌های ثبت‌شده در سرمایه؛ شامل همه املاک یا مطالبات خارج از اپ نیست.</p><div id="netWorthBreak" style="font-size:12px;opacity:.92;margin-top:6px;display:none"></div>
       </details>
-      <div id="netWorthHint" style="font-size:12.5px;opacity:.95;margin-top:9px;display:none;cursor:pointer" onclick="openAccList()">
+      <div id="netWorthHint" style="font-size:12.5px;opacity:.95;margin-top:8px;display:none;cursor:pointer" onclick="openAccList()">
         برای محاسبهٔ دارایی، ابتدا حساب‌هایتان را ثبت کنید ←
       </div>
     </div>
@@ -439,8 +445,11 @@ html[data-theme="dark"] #bch .part-durable,html[data-theme="dark"] #trend-legend
   <!-- First-time guided setup (shown only when empty) -->
   <div id="home-onboarding" hidden></div>
 
+  <!-- Dynamic Action Inbox: prominent when items wait, ultra-compact when caught up -->
+  <div id="dashTodo"></div>
+
   <!-- Scoped Monthly Performance header + month selector -->
-  <div style="padding:14px 14px 0;display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap">
+  <div style="padding:12px 14px 0;display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap">
     <span style="font-size:14px;font-weight:800;color:var(--t1)">عملکرد ماه</span>
     <div style="display:flex;align-items:center;gap:6px">
       <button type="button" id="home-cur-month" class="qchip" hidden onclick="goCurrentMonth()" style="padding:7px 11px;font-size:12px">بازگشت به ماه جاری</button>
@@ -455,39 +464,46 @@ html[data-theme="dark"] #bch .part-durable,html[data-theme="dark"] #trend-legend
     </div>
   </div>
 
-  <!-- Income / Expense cards — bigger, more breathing room -->
-  <div style="display:grid;grid-template-columns:1fr 1fr;gap:10px;padding:10px 14px 0">
-    <button type="button" onclick="openReportRows('income')" class="ux-link" style="display:block;background:var(--inc-bg);border-radius:18px;padding:18px 16px">
-      <div style="display:flex;align-items:center;gap:7px;margin-bottom:10px">
-        <span style="width:30px;height:30px;border-radius:9px;background:var(--inc-ic);display:flex;align-items:center;justify-content:center;flex-shrink:0">
-          <svg viewBox="0 0 24 24" style="width:15px;height:15px;stroke:var(--inc-t);stroke-width:2.5;fill:none;stroke-linecap:round"><path d="M12 19V5M5 12l7-7 7 7"/></svg>
+  <!-- Income / Expense cards -->
+  <div style="display:grid;grid-template-columns:1fr 1fr;gap:10px;padding:9px 14px 0">
+    <button type="button" onclick="openReportRows('income')" class="ux-link" style="display:block;background:var(--inc-bg);border:1px solid rgba(20,108,56,0.16);border-radius:18px;padding:15px 14px">
+      <div style="display:flex;align-items:center;gap:7px;margin-bottom:8px">
+        <span style="width:28px;height:28px;border-radius:9px;background:var(--inc-ic);display:flex;align-items:center;justify-content:center;flex-shrink:0">
+          <svg viewBox="0 0 24 24" style="width:14px;height:14px;stroke:var(--inc-t);stroke-width:2.5;fill:none;stroke-linecap:round"><path d="M12 19V5M5 12l7-7 7 7"/></svg>
         </span>
         <span style="font-size:12.5px;font-weight:700;color:var(--inc-t)">درآمد ماه</span>
       </div>
-      <div id="di" style="font-size:22px;font-weight:800;color:var(--inc-t);line-height:1">۰</div>
-      <div style="font-size:12px;color:var(--inc-t2);margin-top:5px;font-weight:600">تومان ←</div>
+      <div id="di" style="font-size:20px;font-weight:800;color:var(--inc-t);line-height:1">۰</div>
+      <div style="font-size:12px;color:var(--inc-t2);margin-top:5px;font-weight:600">تومان ‹</div>
     </button>
-    <button type="button" onclick="openReportRows('expense')" class="ux-link" style="display:block;background:var(--exp-bg);border-radius:18px;padding:18px 16px">
-      <div style="display:flex;align-items:center;gap:7px;margin-bottom:10px">
-        <span style="width:30px;height:30px;border-radius:9px;background:var(--exp-ic);display:flex;align-items:center;justify-content:center;flex-shrink:0">
-          <svg viewBox="0 0 24 24" style="width:15px;height:15px;stroke:var(--exp-t);stroke-width:2.5;fill:none;stroke-linecap:round"><path d="M12 5v14M5 12l7 7 7-7"/></svg>
+    <button type="button" onclick="openReportRows('expense')" class="ux-link" style="display:block;background:var(--exp-bg);border:1px solid rgba(180,35,24,0.16);border-radius:18px;padding:15px 14px">
+      <div style="display:flex;align-items:center;gap:7px;margin-bottom:8px">
+        <span style="width:28px;height:28px;border-radius:9px;background:var(--exp-ic);display:flex;align-items:center;justify-content:center;flex-shrink:0">
+          <svg viewBox="0 0 24 24" style="width:14px;height:14px;stroke:var(--exp-t);stroke-width:2.5;fill:none;stroke-linecap:round"><path d="M12 5v14M5 12l7 7 7-7"/></svg>
         </span>
         <span style="font-size:12.5px;font-weight:700;color:var(--exp-t)">هزینه ماه</span>
       </div>
-      <div id="de" style="font-size:22px;font-weight:800;color:var(--exp-t);line-height:1">۰</div>
-      <div style="font-size:12px;color:var(--exp-t2);margin-top:5px;font-weight:600">تومان ←</div>
+      <div id="de" style="font-size:20px;font-weight:800;color:var(--exp-t);line-height:1">۰</div>
+      <div style="font-size:12px;color:var(--exp-t2);margin-top:5px;font-weight:600">تومان ‹</div>
     </button>
   </div>
 
-  <p id="home-month-net" class="ux-note" style="margin:8px 16px"></p>
-  <!-- v24: weekly review hub -->
-  <div id="dashTodo"></div>
-  <details class="ux-more" style="margin:0 14px"><summary>خلاصه هفته</summary><div id="dashWeek"></div></details>
+  <!-- Framed Monthly Net + Live Budget Pulse -->
+  <div class="card" id="home-month-summary" style="margin:10px 14px 0;padding:11px 14px">
+    <div id="home-month-net" style="font-size:12.5px;line-height:1.8;color:var(--t2)"></div>
+    <div id="home-budget-pulse" hidden></div>
+  </div>
 
-<!-- Last 5 transactions -->
-  <div style="padding:14px 14px 4px;display:flex;align-items:center;justify-content:space-between;margin-top:4px">
+  <!-- Aligned Weekly Summary Card with live preview -->
+  <details class="card ux-more home-week-card" id="home-week-details">
+    <summary><span>📅 خلاصه ۷ روز اخیر</span><span id="home-week-preview" style="font-size:12px;font-weight:700;color:var(--t2);font-variant-numeric:tabular-nums"></span></summary>
+    <div id="dashWeek"></div>
+  </details>
+
+  <!-- Last 5 transactions -->
+  <div style="padding:12px 14px 4px;display:flex;align-items:center;justify-content:space-between;margin-top:2px">
     <span style="font-size:14px;font-weight:800;color:var(--t1)">آخرین تراکنش‌ها</span>
-    <button onclick="nav(1,document.querySelectorAll('.nb')[1])" style="background:none;border:none;font-size:12.5px;font-weight:700;color:var(--pr);cursor:pointer;font-family:'Vazirmatn',sans-serif">مشاهده همه ←</button>
+    <button type="button" onclick="nav(1,document.querySelectorAll('.nb')[1])" style="background:none;border:none;min-height:40px;padding:4px 6px;font-size:12.5px;font-weight:700;color:var(--pr);cursor:pointer;font-family:'Vazirmatn',sans-serif">مشاهده همه ‹</button>
   </div>
   <div class="card" style="margin:0 14px;padding:4px 14px"><div id="rtx"></div></div>
 </div>
@@ -579,11 +595,116 @@ html[data-theme="dark"] #bch .part-durable,html[data-theme="dark"] #trend-legend
   <div class="card"><button class="btn btns" onclick="exportCSV()">خروجی CSV از همهٔ تراکنش‌ها</button></div></div>
 </div>
 
-<!-- SCREEN 4: Settings -->
+<!-- SCREEN 4: More & Settings Hub -->
 <div class="scr" id="s4">
   <div class="hdr"><div class="hdr-top"><div style="width:44px;flex-shrink:0"></div><h1>بیشتر</h1><button type="button" class="hdr-ic" aria-label="راهنما" onclick="showHelp(4)">؟</button></div></div>
-  <div class="more-grid"><button class="more-tile" onclick="openAccList()"><span class="tile-icon" aria-hidden="true"><svg viewBox="0 0 24 24" width="25" height="25" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="5" width="18" height="14" rx="2"/><path d="M3 10h18"/></svg></span><b>حساب‌ها و دارایی‌ها</b><small>موجودی و گردش حساب</small></button><button class="more-tile" onclick="openTransfer()"><span class="tile-icon" aria-hidden="true"><svg viewBox="0 0 24 24" width="25" height="25" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M3 7h17m-4-4 4 4-4 4M21 17H4m4-4-4 4 4 4"/></svg></span><b>انتقال بین حساب‌ها</b><small>جابه‌جایی پول خودتان</small></button><button class="more-tile" onclick="openBudgetMgr()"><span class="tile-icon" aria-hidden="true"><svg viewBox="0 0 24 24" width="25" height="25" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="9"/><path d="M12 3v9h9"/></svg></span><b>بودجه</b><small>برنامه هزینه ماهانه</small></button><button class="more-tile" onclick="openLoanList()"><span class="tile-icon" aria-hidden="true"><svg viewBox="0 0 24 24" width="25" height="25" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><rect x="4" y="5" width="16" height="16" rx="2"/><path d="M8 3v4m8-4v4M4 11h16m-12 4h3m2 0h3"/></svg></span><b>وام و اقساط</b><small>سررسید و ثبت پرداخت</small></button><button class="more-tile" onclick="openBridgeStatus('amlak')"><span class="tile-icon" aria-hidden="true"><svg viewBox="0 0 24 24" width="25" height="25" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="m3 10 9-7 9 7v11h-7v-7h-4v7H3z"/></svg></span><b>املاک</b><small>وضعیت ارتباط و ارسال</small></button><button class="more-tile" onclick="openBridgeStatus('sarafi')"><span class="tile-icon" aria-hidden="true"><svg viewBox="0 0 24 24" width="25" height="25" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M4 7h16m-4-4 4 4-4 4M20 17H4m4-4-4 4 4 4"/></svg></span><b>صرافی</b><small>وضعیت ارتباط و ارسال</small></button><button class="more-tile" onclick="openProtection()"><span class="tile-icon" aria-hidden="true"><svg viewBox="0 0 24 24" width="25" height="25" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M4 16v5h16v-5M12 17V3m-5 5 5-5 5 5"/></svg></span><b>پشتیبان و بازیابی</b><small>ساخت نسخه یا بازگرداندن اطلاعات</small></button><button class="more-tile" onclick="openSetSheet()"><span class="tile-icon" aria-hidden="true"><svg viewBox="0 0 24 24" width="25" height="25" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="4"/><path d="M12 2v4m0 12v4M2 12h4m12 0h4M5 5l3 3m8 8 3 3M5 19l3-3M16 8l3-3"/></svg></span><b>تنظیمات</b><small>ظاهر، قفل و دسته‌بندی‌ها</small></button></div>
-  <details class="ux-more" style="margin:18px 14px"><summary>درباره برنامه</summary><p class="ux-note"><span id="app-name-display">سرمایه</span><br>مدیریت مالی شخصی<br>سازنده: Ahmad Rezazadeh</p></details>
+
+  <!-- Group 1: Financial Management (2x2 compact tiles with live status) -->
+  <div class="stt-sec">
+    <div class="stt-sec-lbl">مدیریت مالی</div>
+    <div class="more-grid">
+      <button type="button" class="more-tile" onclick="openAccList()">
+        <span class="more-tile-top"><span class="tile-icon" aria-hidden="true"><svg viewBox="0 0 24 24" width="21" height="21" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="5" width="18" height="14" rx="2"/><path d="M3 10h18"/></svg></span><span class="stt-arrow" aria-hidden="true">‹</span></span>
+        <span><b>حساب‌ها و دارایی‌ها</b><br><small id="acc-count-display">موجودی و گردش حساب</small></span>
+      </button>
+      <button type="button" class="more-tile" onclick="openBudgetMgr()">
+        <span class="more-tile-top"><span class="tile-icon" aria-hidden="true"><svg viewBox="0 0 24 24" width="21" height="21" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="9"/><path d="M12 3v9h9"/></svg></span><span class="stt-arrow" aria-hidden="true">‹</span></span>
+        <span><b>بودجهٔ ماهانه</b><br><small id="budget-count">برنامه هزینه ماهانه</small></span>
+      </button>
+      <button type="button" class="more-tile" onclick="openLoanList()">
+        <span class="more-tile-top"><span class="tile-icon" aria-hidden="true"><svg viewBox="0 0 24 24" width="21" height="21" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="4" y="5" width="16" height="16" rx="2"/><path d="M8 3v4m8-4v4M4 11h16m-12 4h3m2 0h3"/></svg></span><span class="stt-arrow" aria-hidden="true">‹</span></span>
+        <span><b>وام و اقساط</b><br><small id="loan-count">سررسید و ثبت پرداخت</small></span>
+      </button>
+      <button type="button" class="more-tile" onclick="openRecurring()">
+        <span class="more-tile-top"><span class="tile-icon" aria-hidden="true"><svg viewBox="0 0 24 24" width="21" height="21" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M17 2l4 4-4 4"/><path d="M3 11V9a3 3 0 013-3h15"/><path d="M7 22l-4-4 4-4"/><path d="M21 13v2a3 3 0 01-3 3H3"/></svg></span><span class="stt-arrow" aria-hidden="true">‹</span></span>
+        <span><b>تراکنش‌های تکراری</b><br><small id="rec-count">قبوض، اجاره و اشتراک‌ها</small></span>
+      </button>
+    </div>
+  </div>
+
+  <!-- Group 2: Data, Backup & Bridges -->
+  <div class="stt-sec">
+    <div class="stt-sec-lbl">داده‌ها، پشتیبان و ارتباطات</div>
+    <div class="stt-list">
+      <button type="button" class="stt-row" onclick="openProtection()">
+        <span class="stt-ic" style="background:linear-gradient(145deg,#2ECC71,#146C38)" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M4 16v5h16v-5M12 17V3m-5 5 5-5 5 5"/></svg></span>
+        <span class="stt-info"><strong>پشتیبان و بازیابی</strong><span id="more-backup-status">ساخت نسخه یا بازگرداندن اطلاعات</span></span>
+        <span class="stt-arrow" aria-hidden="true">‹</span>
+      </button>
+      <div class="more-bridge-split">
+        <button type="button" class="more-bridge-btn" onclick="openBridgeStatus('amlak')">
+          <span class="stt-ic" style="width:34px;height:34px;background:linear-gradient(145deg,#F5A623,#C86D00)" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="m3 10 9-7 9 7v11h-7v-7h-4v7H3z"/></svg></span>
+          <span class="stt-info"><strong>املاک</strong><span id="more-amlak-status">وضعیت ارتباط</span></span>
+          <span class="stt-arrow" aria-hidden="true">‹</span>
+        </button>
+        <button type="button" class="more-bridge-btn" onclick="openBridgeStatus('sarafi')">
+          <span class="stt-ic" style="width:34px;height:34px;background:linear-gradient(145deg,#4A90D9,#1456A8)" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M4 7h16m-4-4 4 4-4 4M20 17H4m4-4-4 4 4 4"/></svg></span>
+          <span class="stt-info"><strong>صرافی</strong><span id="more-sarafi-status">وضعیت ارتباط</span></span>
+          <span class="stt-arrow" aria-hidden="true">‹</span>
+        </button>
+      </div>
+      <details id="settings-advanced" class="ux-more" style="padding:0 15px">
+        <summary style="display:flex;align-items:center;justify-content:space-between"><span>ورود پیامک، فایل و ابزارهای پیشرفته</span><span class="stt-arrow" aria-hidden="true" style="font-size:14px">▾</span></summary>
+        <div style="padding-bottom:12px;display:grid;gap:8px">
+          <p class="sg-txt" style="margin:0">خروجی CSV در سربرگ «گزارش ← سالانه و خروجی» قرار دارد.</p>
+          <button type="button" class="btn btns" style="margin:0" onclick="cls('setm');openSms()">📋 ورود دستی متن پیامک بانکی</button>
+          <label class="btn btns" style="margin:0;position:relative;display:flex;align-items:center;justify-content:center">📥 دریافت پیامک‌ها از فایل متنی (.txt)<input type="file" accept=".txt,text/plain" onchange="smsImportFile(this)" style="position:absolute;inset:0;opacity:0;cursor:pointer"></label>
+          <button type="button" class="btn btns" style="margin:0" onclick="openSmsRules('expense')">⚡ قواعد پیشنهاد هوشمند دسته پیامک</button>
+          <label class="btn btns" style="margin:0;position:relative;display:flex;align-items:center;justify-content:center">📄 ورود صورتحساب بانکی (.json)<input type="file" accept=".json,application/json" onchange="stmtOpen(this)" style="position:absolute;inset:0;opacity:0;cursor:pointer"></label>
+          <button type="button" class="btn btns" id="set-fx" style="margin:0;display:none" onclick="cls('setm');openFxList()">💶 حواله‌های ارزی قبلی (<span id="fx-count"></span>)</button>
+        </div>
+      </details>
+    </div>
+  </div>
+
+  <!-- Group 3: Personalization & Security (inline, zero intermediate modal) -->
+  <div class="stt-sec" id="s4-personalize">
+    <div class="stt-sec-lbl">شخصی‌سازی و امنیت</div>
+    <div class="stt-list">
+      <div class="stt-row static-row" style="flex-wrap:wrap;gap:10px">
+        <span class="stt-ic" style="background:linear-gradient(145deg,#7B68EE,#4A42B0)" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M21 12.79A9 9 0 1111.21 3 7 7 0 0021 12.79z"/></svg></span>
+        <span class="stt-info"><strong>حالت نمایش</strong><span id="theme-lbl">خودکار</span></span>
+        <div class="ttog" id="set-theme" style="margin:0;flex:1 1 200px">
+          <button type="button" class="tb" style="padding:8px 6px;min-height:40px;font-size:12.5px" data-k="auto" onclick="setTheme('auto').then(markTheme)">خودکار</button>
+          <button type="button" class="tb" style="padding:8px 6px;min-height:40px;font-size:12.5px" data-k="light" onclick="setTheme('light').then(markTheme)">روشن</button>
+          <button type="button" class="tb" style="padding:8px 6px;min-height:40px;font-size:12.5px" data-k="dark" onclick="setTheme('dark').then(markTheme)">تیره</button>
+        </div>
+      </div>
+      <button type="button" class="stt-row" onclick="openSecuritySettings()">
+        <span class="stt-ic" style="background:linear-gradient(145deg,#0D4DB5,#0B3D80)" aria-hidden="true"><svg viewBox="0 0 24 24"><rect x="3" y="11" width="18" height="10" rx="2"/><path d="M7 11V7a5 5 0 0110 0v4"/></svg></span>
+        <span class="stt-info"><strong>قفل امنیتی برنامه</strong><span id="lock-status-lbl"></span></span>
+        <span class="stt-arrow" aria-hidden="true">‹</span>
+      </button>
+      <div class="stt-row static-row" style="flex-wrap:wrap;gap:10px">
+        <span class="stt-ic" style="background:linear-gradient(145deg,#F06292,#AD1457)" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M4 6h16M4 12h16M4 18h10"/></svg></span>
+        <span class="stt-info"><strong>دسته‌بندی‌ها</strong><span>ویرایش نام، آیکون و رنگ دسته‌ها</span></span>
+        <div style="display:grid;grid-template-columns:1fr 1fr;gap:8px;width:100%">
+          <button type="button" class="btn btns" style="margin:0;padding:10px 8px;font-size:13px" onclick="openCatMgr('income')">درآمدها (<span id="cat-inc-count"></span>)</button>
+          <button type="button" class="btn btns" style="margin:0;padding:10px 8px;font-size:13px" onclick="openCatMgr('expense')">هزینه‌ها (<span id="cat-exp-count"></span>)</button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Footer: About & Danger Zone Reset -->
+  <div class="stt-sec">
+    <div class="stt-list" style="padding:0 15px">
+      <details class="ux-more" id="more-about" style="border-bottom:1px solid var(--border)">
+        <summary>درباره برنامه</summary>
+        <div style="padding-bottom:12px">
+          <p class="ux-note" style="margin-top:0"><b id="app-name-display">سرمایه</b><br>مدیریت مالی شخصی<br>سازنده: Ahmad Rezazadeh</p>
+          <button type="button" class="qchip" onclick="editAppName()">ویرایش نام نمایشی برنامه</button>
+        </div>
+      </details>
+      <details id="settings-reset" class="ux-more">
+        <summary style="color:var(--rd)">بازنشانی اطلاعات</summary>
+        <div style="padding-bottom:12px">
+          <p class="sg-txt" style="margin:0 0 10px">پاک‌کردن اطلاعات این دستگاه؛ پیش از ادامه حتماً از «پشتیبان و بازیابی» نسخه پشتیبان بگیرید.</p>
+          <button type="button" class="btn btnd" style="margin:0" onclick="confirmClearData()">پاک کردن همهٔ داده‌ها</button>
+        </div>
+      </details>
+    </div>
+  </div>
   <div style="height:20px"></div>
 </div>
 
@@ -609,43 +730,8 @@ html[data-theme="dark"] #bch .part-durable,html[data-theme="dark"] #trend-legend
 </div>
 
 <!-- MODAL: Transaction -->
-<!-- v24.1: single settings sheet (Amlak-style) -->
-<div class="ov" id="setm">
-<div class="mdl">
-  <div class="mh"></div>
-  <h2>تنظیمات</h2>
-  <div class="sg-lbl">حالت نمایش</div>
-  <div class="ttog" id="set-theme" style="grid-template-columns:repeat(3,1fr)">
-    <button class="tb" data-k="auto" onclick="setTheme('auto').then(markTheme)">خودکار</button><button class="tb" data-k="light" onclick="setTheme('light').then(markTheme)">روشن</button><button class="tb" data-k="dark" onclick="setTheme('dark').then(markTheme)">تیره</button>
-  </div><span id="theme-lbl" style="display:none"></span>
-  <div class="sg-div"></div>
-  <div class="sg-lbl">قفل برنامه</div>
-  <div class="sg-txt" id="lock-status-lbl"></div>
-  <button class="btn btns" onclick="openSecuritySettings()">تنظیم کد عبور</button>
-  <div class="sg-div"></div>
-  <div class="sg-lbl">دسته‌بندی‌ها</div>
-  <div style="display:grid;grid-template-columns:1fr 1fr;gap:8px">
-    <button class="btn btns" style="margin:0" onclick="openCatMgr('income')">درآمدها <span id="cat-inc-count" style="font-size:12px;opacity:.75"></span></button>
-    <button class="btn btns" style="margin:0" onclick="openCatMgr('expense')">هزینه‌ها <span id="cat-exp-count" style="font-size:12px;opacity:.75"></span></button>
-  </div>
-  <div class="sg-div"></div>
-  <div class="sg-lbl">تراکنش‌های تکراری</div>
-  <div class="sg-txt" id="rec-count"></div>
-  <button class="btn btns" onclick="cls('setm');openRecurring()">مدیریت تراکنش‌های تکراری</button>
-  <div class="sg-div"></div>
-  <details id="settings-advanced" class="ux-more"><summary>ورود داده و ابزارهای پیشرفته</summary>
-    <p class="sg-txt">خروجی CSV در «گزارش» و پشتیبان و بازیابی در «بیشتر ← پشتیبان و بازیابی» قرار دارند.</p>
-    <button class="btn btns" onclick="cls('setm');openSms()">ورود دستی متن پیامک</button>
-    <label class="btn btns" style="position:relative;display:flex;align-items:center;justify-content:center">ورود صورتحساب بانکی<input type="file" accept=".json,application/json" onchange="stmtOpen(this)" style="position:absolute;inset:0;opacity:0;cursor:pointer"></label>
-    <button class="btn btns" id="set-fx" style="display:none" onclick="cls('setm');openFxList()">حواله‌های ارزی قبلی</button>
-  </details>
-  <details id="settings-reset" class="ux-more"><summary>بازنشانی اطلاعات</summary>
-    <p class="sg-txt">پاک‌کردن اطلاعات این دستگاه؛ پیش از ادامه از «پشتیبان و بازیابی» پشتیبان بگیرید.</p>
-    <button class="btn" style="background:transparent;color:var(--rd);border:1px solid var(--rdl)" onclick="confirmClearData()">پاک کردن همهٔ داده‌ها</button>
-  </details>
-  <button class="btn btns" onclick="cls('setm')">بستن</button>
-</div>
-</div>
+<!-- Legacy settings modal stub (settings now live inline in #s4) -->
+<div class="ov" id="setm" hidden></div>
 <!-- v24.8: balance check -->
 <div class="ov" id="balm"><div class="mdl"><div class="mh"></div><h2>مقایسهٔ موجودی با بانک</h2>
   <p class="ux-note">بانک مانده را در لحظهٔ پیامک اعلام می‌کند. اگر همان روز چند گردش داشته‌اید، ترتیب آن‌ها از روی تاریخ معلوم نیست. ابتدا گردش روز را بررسی کنید.</p>
@@ -2004,7 +2090,7 @@ const BANK_STYLE={
 };
 // Fixed id for the auto-created savings account (savings modeled as a transfer, not an expense)
 const SAVINGS_ACC_ID='sav_main';
-const APP_VERSION='v24.58';
+const APP_VERSION='v24.59';
 const SCHEMA_VERSION=2;
 const BANK_LOGO={
   'بانک ملی':'bank-meli.png',
@@ -2172,7 +2258,7 @@ function updateThemeLabel(){
 // MONTH SELECTOR (pill in header corner)
 // ============================================================
 function updateMonthLabel(){
-  const lbl=fmtMonthYear(SM,SY);
+  const lbl=reportMonthLabel(SM,SY);
   document.querySelectorAll('[id^="mn"]').forEach(el=>el.textContent=lbl);
 }
 function changeMonth(dir){
@@ -2252,6 +2338,7 @@ document.addEventListener('click',e=>{if(!e.target.closest('.month-picker-wrap')
 // ============================================================
 function rDash(){
   const t=today();
+  const titleEl=document.getElementById('home-app-title');if(titleEl)titleEl.textContent=ST.appName||'سرمایه';
   document.getElementById('td').textContent=`${t.wd} ${fmtDate(t.d,t.m-1,t.y)}`;
   updateMonthLabel();
   const curBtn=document.getElementById('home-cur-month');
@@ -3350,20 +3437,39 @@ function rSavingsAndTrend(){
 // ============================================================
 // SETTINGS
 // ============================================================
+function updateMoreSystemStatuses(){
+  const bkEl=document.getElementById('more-backup-status');
+  if(bkEl){
+    const gh=ghOn()?(+localStorage.getItem(GH_LAST)||0):0,last=Math.max(gh,getLastBackupTs());
+    const days=last?Math.floor((Date.now()-last)/864e5):null;
+    const stale=ghOn()?(!gh||Date.now()-gh>=3*864e5):(!last||Date.now()-last>=7*864e5);
+    bkEl.textContent=days===null?'⚠️ هنوز پشتیبان خارج از دستگاه ندارید':days===0?'✅ آخرین پشتیبان: امروز':(stale?'⚠️ ':'')+`آخرین پشتیبان: ${toFa(days)} روز پیش`;
+    bkEl.style.color=stale?'var(--am)':days===0?'var(--gr)':'var(--t3)';
+  }
+  for(const target of ['amlak','sarafi']){
+    const el=document.getElementById('more-'+target+'-status');if(!el)continue;
+    const q=(ST[target+'Outbox']||[]).length,err=!!ST.bridgeErrors?.[target];
+    el.textContent=err?'⚠️ نیازمند بررسی':q?`${toFa(q)} مورد در صف`:ghOn()?'متصل و آماده':'تنظیم‌نشده';
+    el.style.color=err?'var(--rd)':q?'var(--am)':ghOn()?'var(--gr)':'var(--t3)';
+  }
+  const fxBtn=document.getElementById('set-fx');if(fxBtn)fxBtn.style.display=(ST.fx||[]).length?'':'none';
+}
 function rSett(){
   const n=ST.appName||'سرمایه';
   fillAccSelects();
   updateAccCountDisplay();
   const andEl=document.getElementById('app-name-display');if(andEl)andEl.textContent=n+' — '+APP_VERSION;
-  document.getElementById('cat-inc-count').textContent=`${ST.cats.income.length} دسته`;
-  document.getElementById('cat-exp-count').textContent=`${ST.cats.expense.length} دسته`;
+  document.getElementById('cat-inc-count').textContent=`${toFa(ST.cats.income.length)} دسته`;
+  document.getElementById('cat-exp-count').textContent=`${toFa(ST.cats.expense.length)} دسته`;
   updateNotifStatus();
   updateRecCount();
   updateBudgetCount();
   updateLoanCount();
   updateFxCount();
   updateThemeLabel();
+  markTheme();
   updateLockStatusLabel();
+  updateMoreSystemStatuses();
   refreshV1Row();
   if(fbReady) renderCloudPanel();
 }
@@ -3378,8 +3484,7 @@ async function saveAppName(){
   ST.appName=n;
   document.title=n;
   const andEl2=document.getElementById('app-name-display');if(andEl2)andEl2.textContent=n+' — '+APP_VERSION;
-  // Update all h1 elements that show app name
-  document.querySelectorAll('.hdr h1').forEach(el=>{if(el.textContent==='سرمایه'||el.textContent===n){}});
+  const homeTitle=document.getElementById('home-app-title');if(homeTitle)homeTitle.textContent=n;
   await sv();cls('appnm');ntf('✅ نام برنامه ذخیره شد');
 }
 
@@ -3463,40 +3568,51 @@ function testNotif(){
 
 
 function chkNotifBadge(){
-  const unread=(ST.notifLog||[]).filter(n=>!n.read&&(n.type!=='loan'||loanNoticeActive(n))).length;
+  const unreadNotifs=(ST.notifLog||[]).filter(n=>!n.read&&(n.type!=='loan'||loanNoticeActive(n)));
+  const nonLoanNotifs=unreadNotifs.filter(n=>n.type!=='loan').length;
+  const todoCount=buildHomeTodoRows().length;
+  const total=nonLoanNotifs+todoCount;
   const badge=document.getElementById('nb0');
   if(badge){
-    badge.style.display=unread>0?'flex':'none';
-    badge.textContent=unread>9?'۹+':toFa(unread);
+    badge.style.display=total>0?'flex':'none';
+    badge.textContent=total>9?'۹+':toFa(total);
   }
 }
 function openNotifPanel(){
   const list=document.getElementById('notif-panel-list');
   const logs=ST.notifLog||[];
-  if(!logs.length){
-    list.innerHTML=emptyHtml('more','اعلانی ندارید');
+  const todoRows=buildHomeTodoRows(today(),true);
+  if(!logs.length&&!todoRows.length){
+    list.innerHTML=emptyHtml('more','کار یا اعلانی منتظر بررسی نیست');
   } else {
-    const CFG={
-      rent:  {bg:'var(--aml)',c:'var(--am)',ttl:n=>'یادآور اجاره: '+esc(n.tenName),act:n=>`gotoTenant('${n.tenId}','${n.id}')`,icon:'<path d="M18 8A6 6 0 006 8c0 7-3 9-3 9h18s-3-2-3-9"/><path d="M13.73 21a2 2 0 01-3.46 0"/>'},
-      deposit:{bg:'var(--ppl)',c:'var(--pp)',ttl:n=>'یادآور ودیعه: '+esc(n.tenName)+(n.depAmount?' — '+nf(n.depAmount)+' ت':''),act:n=>`gotoTenant('${n.tenId}','${n.id}')`,icon:'<rect x="3" y="7" width="18" height="13" rx="2"/><path d="M8 7V5a2 2 0 012-2h4a2 2 0 012 2v2"/>'},
-      loan:  {bg:'var(--rdl)',c:'var(--rd)',ttl:n=>esc(loanNoticeState(n))+': '+esc(n.tenName),act:n=>`gotoLoan('${n.id}')`,icon:'<rect x="2" y="7" width="20" height="14" rx="2"/><path d="M16 7V5a2 2 0 00-2-2h-4a2 2 0 00-2 2v2M12 12v4M2 13h20"/>'},
-      renew: {bg:'var(--grl)',c:'var(--gr)',ttl:n=>'تمدید قرارداد: '+esc(n.tenName),act:n=>`gotoRenew('${n.tenId}','${n.id}')`,icon:'<path d="M21 12a9 9 0 11-2.6-6.3M21 4v5h-5"/>'}
-    };
-    const hdr=`<div style="display:flex;gap:8px;margin-bottom:10px">
-      <button onclick="markAllNotifRead()" style="flex:1;padding:8px;border-radius:11px;border:none;background:var(--prl);color:var(--pr);font-size:12.5px;font-weight:700;cursor:pointer;font-family:'Vazirmatn',sans-serif">✓ خواندن همه</button>
-      <button onclick="clearNotifLog()" style="flex:1;padding:8px;border-radius:11px;border:none;background:var(--rdl);color:var(--rd);font-size:12.5px;font-weight:700;cursor:pointer;font-family:'Vazirmatn',sans-serif">🗑 پاک کردن همه</button>
-    </div>`;
-    list.innerHTML=hdr+logs.map(n=>{
-      const cfg=CFG[n.type]||CFG.rent;
-      return `<div class="txi" style="${n.read||n.type==='loan'&&!loanNoticeActive(n)?'opacity:.55':''};cursor:pointer" onclick="${cfg.act(n)}">
-        <div class="txic" style="background:${cfg.bg}"><svg viewBox="0 0 24 24" style="stroke:${cfg.c};width:21px;height:21px;stroke-width:1.8;fill:none;stroke-linecap:round;stroke-linejoin:round">${cfg.icon}</svg></div>
-        <div class="txin">
-          <div class="txt">${cfg.ttl(n)}</div>
-          <div class="txd">${esc(n.date)} — برای مشاهده لمس کنید</div>
-        </div>
-        ${!n.read&&(n.type!=='loan'||loanNoticeActive(n))?`<button onclick="event.stopPropagation();markNotifRead('${n.id}')" style="background:var(--prl);border:none;border-radius:8px;padding:5px 8px;font-size:12px;color:var(--pr);cursor:pointer;font-family:'Vazirmatn',sans-serif;flex-shrink:0">خواندم</button>`:''}
+    let html='';
+    if(todoRows.length){
+      html+=`<div style="margin-bottom:${logs.length?'14px':'4px'}"><div style="font-size:12.5px;font-weight:800;color:var(--t2);margin-bottom:6px">📋 کارهای منتظر اقدام (${toFa(todoRows.length)})</div>${todoRows.join('')}</div>`;
+    }
+    if(logs.length){
+      const CFG={
+        rent:  {bg:'var(--aml)',c:'var(--am)',ttl:n=>'یادآور اجاره: '+esc(n.tenName),act:n=>`gotoTenant('${n.tenId}','${n.id}')`,icon:'<path d="M18 8A6 6 0 006 8c0 7-3 9-3 9h18s-3-2-3-9"/><path d="M13.73 21a2 2 0 01-3.46 0"/>'},
+        deposit:{bg:'var(--ppl)',c:'var(--pp)',ttl:n=>'یادآور ودیعه: '+esc(n.tenName)+(n.depAmount?' — '+nf(n.depAmount)+' ت':''),act:n=>`gotoTenant('${n.tenId}','${n.id}')`,icon:'<rect x="3" y="7" width="18" height="13" rx="2"/><path d="M8 7V5a2 2 0 012-2h4a2 2 0 012 2v2"/>'},
+        loan:  {bg:'var(--rdl)',c:'var(--rd)',ttl:n=>esc(loanNoticeState(n))+': '+esc(n.tenName),act:n=>`gotoLoan('${n.id}')`,icon:'<rect x="2" y="7" width="20" height="14" rx="2"/><path d="M16 7V5a2 2 0 00-2-2h-4a2 2 0 00-2 2v2M12 12v4M2 13h20"/>'},
+        renew: {bg:'var(--grl)',c:'var(--gr)',ttl:n=>'تمدید قرارداد: '+esc(n.tenName),act:n=>`gotoRenew('${n.tenId}','${n.id}')`,icon:'<path d="M21 12a9 9 0 11-2.6-6.3M21 4v5h-5"/>'}
+      };
+      const hdr=`${todoRows.length?'<div style="font-size:12.5px;font-weight:800;color:var(--t2);margin-bottom:8px">🔔 سابقه یادآورها</div>':''}<div style="display:flex;gap:8px;margin-bottom:10px">
+        <button onclick="markAllNotifRead()" style="flex:1;padding:8px;border-radius:11px;border:none;background:var(--prl);color:var(--pr);font-size:12.5px;font-weight:700;cursor:pointer;font-family:'Vazirmatn',sans-serif">✓ خواندن همه</button>
+        <button onclick="clearNotifLog()" style="flex:1;padding:8px;border-radius:11px;border:none;background:var(--rdl);color:var(--rd);font-size:12.5px;font-weight:700;cursor:pointer;font-family:'Vazirmatn',sans-serif">🗑 پاک کردن همه</button>
       </div>`;
-    }).join('');
+      html+=hdr+logs.map(n=>{
+        const cfg=CFG[n.type]||CFG.rent;
+        return `<div class="txi" style="${n.read||n.type==='loan'&&!loanNoticeActive(n)?'opacity:.55':''};cursor:pointer" onclick="${cfg.act(n)}">
+          <div class="txic" style="background:${cfg.bg}"><svg viewBox="0 0 24 24" style="stroke:${cfg.c};width:21px;height:21px;stroke-width:1.8;fill:none;stroke-linecap:round;stroke-linejoin:round">${cfg.icon}</svg></div>
+          <div class="txin">
+            <div class="txt">${cfg.ttl(n)}</div>
+            <div class="txd">${esc(n.date)} — برای مشاهده لمس کنید</div>
+          </div>
+          ${!n.read&&(n.type!=='loan'||loanNoticeActive(n))?`<button onclick="event.stopPropagation();markNotifRead('${n.id}')" style="background:var(--prl);border:none;border-radius:8px;padding:5px 8px;font-size:12px;color:var(--pr);cursor:pointer;font-family:'Vazirmatn',sans-serif;flex-shrink:0">خواندم</button>`:''}
+        </div>`;
+      }).join('');
+    }
+    list.innerHTML=html;
   }
   chkNotifBadge();
   document.getElementById('notifpanel').classList.add('on');
@@ -4019,21 +4135,21 @@ function rWeek(){
     if(!isPnL(x))return;const o=jalOrdinal(x.y||t.y,x.m||0,x.day||1);if(to-o<0||to-o>6)return;
     if(x.tp==='income')inc+=x.a;else{exp+=x.a;byCat[x.cat]=(byCat[x.cat]||0)+x.a;}
   });
+  const prev=document.getElementById('home-week-preview');
+  if(prev)prev.textContent=exp?`هزینه: ${nf(exp)} ت ▾`:inc?`درآمد: +${nf(inc)} ت ▾`:'بدون ثبت ▾';
   const top=Object.entries(byCat).sort((a,b)=>b[1]-a[1]).slice(0,3);
-  const mm=0; // v24.8: replaced by the per-account check in «کارهای من»
   const bar=v=>exp?Math.max(4,Math.round(v/exp*100)):0;
-  el.innerHTML=`<div style="padding:12px 14px 0"><div style="background:var(--card);border-radius:var(--rads);box-shadow:var(--sh);padding:14px 16px">
-    <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:10px">
-      <span style="font-size:13.5px;font-weight:800;color:var(--t1)">📅 ۷ روز گذشته</span>
-      <button onclick="nav(3,document.querySelectorAll('.nb')[3])" style="background:none;border:none;font-size:12px;font-weight:700;color:var(--pr);cursor:pointer;font-family:'Vazirmatn',sans-serif">گزارش کامل ←</button></div>
+  el.innerHTML=`<div style="padding:2px 0 14px;border-top:1px solid var(--border)">
+    <div style="display:flex;justify-content:space-between;align-items:center;margin:8px 0 10px">
+      <span style="font-size:12.5px;font-weight:700;color:var(--t2)">عملکرد ۷ روز گذشته</span>
+      <button type="button" onclick="nav(3,document.querySelectorAll('.nb')[3])" style="background:none;border:none;font-size:12px;font-weight:700;color:var(--pr);cursor:pointer;font-family:'Vazirmatn',sans-serif">گزارش کامل ‹</button></div>
     ${inc||exp?`<div style="display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-bottom:${top.length?'12px':'0'}">
-      <div style="background:var(--inc-bg);border-radius:12px;padding:9px 11px"><div style="font-size:12px;color:var(--inc-t);font-weight:700">درآمد</div><div style="font-size:16px;font-weight:800;color:var(--inc-t)">${nf(inc)}</div></div>
-      <div style="background:var(--exp-bg);border-radius:12px;padding:9px 11px"><div style="font-size:12px;color:var(--exp-t);font-weight:700">هزینه</div><div style="font-size:16px;font-weight:800;color:var(--exp-t)">${nf(exp)}</div></div></div>
-    ${top.map(([id,v])=>`<div style="margin-top:7px"><div style="display:flex;justify-content:space-between;font-size:12px;color:var(--t2);margin-bottom:3px"><span>${esc(getCat('expense',id).n)}</span><b style="color:var(--t1)">${nf(v)}</b></div>
-      <div style="height:6px;border-radius:4px;background:var(--prl);overflow:hidden"><div style="height:100%;width:${bar(v)}%;background:var(--pr);border-radius:4px"></div></div></div>`).join('')}`
+      <div style="background:var(--inc-bg);border-radius:12px;padding:9px 11px"><div style="font-size:12px;color:var(--inc-t);font-weight:700">درآمد</div><div style="font-size:15.5px;font-weight:800;color:var(--inc-t);font-variant-numeric:tabular-nums">${nf(inc)} ت</div></div>
+      <div style="background:var(--exp-bg);border-radius:12px;padding:9px 11px"><div style="font-size:12px;color:var(--exp-t);font-weight:700">هزینه</div><div style="font-size:15.5px;font-weight:800;color:var(--exp-t);font-variant-numeric:tabular-nums">${nf(exp)} ت</div></div></div>
+    ${top.map(([id,v])=>`<div style="margin-top:7px"><div style="display:flex;justify-content:space-between;font-size:12px;color:var(--t2);margin-bottom:3px"><span>${esc(getCat('expense',id).n)}</span><b style="color:var(--t1);font-variant-numeric:tabular-nums">${nf(v)} ت</b></div>
+      <div style="height:6px;border-radius:4px;background:var(--viz-track);overflow:hidden"><div style="height:100%;width:${bar(v)}%;background:var(--pr);border-radius:4px"></div></div></div>`).join('')}`
     :`<div style="font-size:12.5px;color:var(--t3)">در ۷ روز گذشته تراکنشی ثبت نشده است.</div>`}
-    ${mm?`<div style="margin-top:11px;background:var(--aml);color:var(--am);border-radius:10px;padding:8px 11px;font-size:12px;font-weight:700">⚠️ ${toFa(mm)} پیامک این هفته با ماندهٔ اپ مغایرت داشت؛ احتمالاً تراکنشی جا افتاده است.</div>`:''}
-  </div></div>`;
+  </div>`;
 }
 // ---------- Quick add ----------
 let qaType='expense',qaCat='',qaDep='in',qaRecId=null;
@@ -4608,11 +4724,11 @@ function rInvest(){
       <div style="background:var(--prl);border-radius:12px;padding:9px 11px"><div style="font-size:12px;color:var(--pr);font-weight:700">تغییر ارزش ثبت‌شده (کل سابقه)</div><div style="font-size:15px;font-weight:800;color:var(--pr)">${reval>=0?'+':'−'}${nf(Math.abs(reval))} ت</div><div style="font-size:12px;color:var(--t3)">جزو درآمد ماهانه نیست</div></div>
     </div>`;
 }
-function rTodo(){
-  const el=document.getElementById('dashTodo');if(!el)return;
-  const t=today();const rows=[];const R=(ic,txt,act,btn,c)=>rows.push(`<div style="display:flex;align-items:center;gap:10px;padding:9px 0;border-bottom:1px solid var(--border)">
+function buildHomeTodoRows(t=today(),fromNotif=false){
+  const rows=[],pre=fromNotif?"cls('notifpanel');":'';
+  const R=(ic,txt,act,btn,c)=>rows.push(`<div style="display:flex;align-items:center;gap:10px;padding:9px 0;border-bottom:1px solid var(--border)">
     <span style="font-size:18px">${ic}</span><div style="flex:1;min-width:0;font-size:13px;font-weight:700;color:${c||'var(--t1)'}">${txt}</div>
-    <button class="btn btns" style="margin:0;width:auto;padding:7px 12px;font-size:12.5px" onclick="${act}">${btn}</button></div>`);
+    <button type="button" class="btn btns" style="margin:0;width:auto;padding:7px 12px;font-size:12.5px" onclick="${pre}${act}">${btn}</button></div>`);
   const smsN=(ST.smsQueue||[]).length;if(smsN)R('📩',`${toFa(smsN)} پیامک بانکی منتظر بررسی`,'smsqIdx=0;openSmsQueue()','بررسی');
   const pending=(ST.amlakOutbox||[]).length+(ST.sarafiOutbox||[]).length;if(pending)R('↗',`${toFa(pending)} مورد در صف املاک و صرافی`,'openBridgeStatus()','بررسی');
   const aud=ST.smsAuditDone?0:smsAuditList().length;
@@ -4621,26 +4737,38 @@ function rTodo(){
   manualInv().forEach(a=>{const ag=valAge(a.id);if(ag===null||ag>7)R('📈',`ارزش «${esc(a.bank)}» ${ag===null?'تاریخ ندارد':toFa(ag)+' روز است به‌روز نشده'}`,`openVal('${a.id}')`,'به‌روزرسانی','var(--am)');});
   {const dm=depMismatch();if(dm)R('🏠',`ودیعهٔ مستأجران: املاک ${nf(dm.amlak)} ولی سرمایه ${nf(dm.sarmaye)} تومان`,'openDepCompare()','مقایسه','var(--am)');}
   loanHomeTasks(R);
+  const recStart=rows.length;
   recurringHomeTasks(rows,t);
+  if(fromNotif){for(let i=recStart;i<rows.length;i++)rows[i]=rows[i].replace(/onclick="/g,`onclick="cls('notifpanel');`);}
   const gh=ghOn()?(+localStorage.getItem(GH_LAST)||0):0;const last=Math.max(gh,getLastBackupTs());const days=last?Math.floor((Date.now()-last)/864e5):null;
   if(ghOn()?(!gh||Date.now()-gh>=3*864e5):(!last||Date.now()-last>=7*864e5))
     R('🛡️',days===null?'هنوز پشتیبانی گرفته نشده':`آخرین پشتیبان ${toFa(days)} روز پیش`,'openProtection()','پشتیبان');
-  el.innerHTML=`<div style="padding:12px 14px 0"><div style="background:var(--card);border-radius:var(--rads);box-shadow:var(--sh);padding:13px 16px">
-    <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:4px"><span style="font-size:14px;font-weight:800;color:var(--t1)">📋 کارهای من</span>
-      <button class="hlp" style="position:static;width:28px;height:28px;font-size:14px" onclick="showHelp(0)">؟</button></div>
-    ${rows.length?rows.slice(0,3).join('')+(rows.length>3?'<details class="ux-more"><summary>نمایش '+toFa(rows.length-3)+' کار دیگر</summary>'+rows.slice(3).join('')+'</details>':''):'<div style="font-size:13px;color:var(--t3);padding:6px 0 10px">✅ کاری باقی نمانده است.</div>'}
-    <div style="display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-top:10px">
-      <button class="btn btns" style="margin:0;font-size:12.5px" onclick="smsPasteQuick()">📋 چسباندن پیامک</button>
-      <label class="btn btns" style="margin:0;position:relative;display:flex;align-items:center;justify-content:center;font-size:12.5px">📥 دریافت از فایل<input type="file" accept=".txt,text/plain" onchange="smsImportFile(this)" style="position:absolute;inset:0;opacity:0;cursor:pointer"></label>
+  return rows;
+}
+function rTodo(){
+  const el=document.getElementById('dashTodo');if(!el)return;
+  const rows=buildHomeTodoRows(today(),false);
+  if(!rows.length){
+    el.innerHTML=`<div style="padding:10px 14px 0"><div style="display:flex;align-items:center;justify-content:space-between;gap:8px;background:var(--card);border:1px solid var(--border);border-radius:var(--rads);box-shadow:var(--sh);padding:9px 13px">
+      <span style="font-size:12.5px;font-weight:700;color:var(--t2)">✅ کاری باقی نمانده است</span>
+      <button type="button" class="qchip" style="min-height:36px;padding:5px 11px;font-size:12px;color:var(--pr);background:var(--prl);border-color:rgba(20,86,168,0.18)" onclick="smsPasteQuick()">📋 چسباندن پیامک</button>
+    </div></div>`;
+    return;
+  }
+  el.innerHTML=`<div style="padding:10px 14px 0"><div style="background:var(--card);border:1px solid var(--border);border-radius:var(--rads);box-shadow:var(--sh);padding:12px 15px">
+    <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;margin-bottom:4px">
+      <span style="font-size:13.5px;font-weight:800;color:var(--t1);display:inline-flex;align-items:center;gap:7px">📋 کارهای من <span class="stt-badge" style="padding:2px 8px;font-size:11.5px">${toFa(rows.length)}</span></span>
+      <button type="button" class="qchip" style="min-height:36px;padding:5px 10px;font-size:12px;color:var(--pr);background:var(--prl);border-color:rgba(20,86,168,0.18)" onclick="smsPasteQuick()">📋 چسباندن پیامک</button>
     </div>
+    ${rows.slice(0,3).join('')+(rows.length>3?'<details class="ux-more"><summary>نمایش '+toFa(rows.length-3)+' کار دیگر</summary>'+rows.slice(3).join('')+'</details>':'')}
   </div></div>`;
 }
 const HELP=[
-  ['خانه','«کارهای من» هر چیزی را که منتظر شماست نشان می‌دهد: پیامک‌های بانک، قسط‌های سررسید، پشتیبان. خلاصه هفته با بازکردن همان بخش دیده می‌شود. برای ثبت دستی، دکمهٔ ➕ پایین صفحه.'],
+  ['خانه','کارت بالای صفحه موجودی نقد و بانک و دسترسی مستقیم به «حساب‌ها» را نشان می‌دهد. «کارهای من» پیامک‌های بانکی، اقساط، تراکنش‌های تکراری و یادآور پشتیبان را نمایش می‌دهد. برای ثبت دستی از دکمهٔ ➕ پایین صفحه استفاده کنید.'],
   ['تراکنش‌ها','همهٔ ثبت‌ها به تفکیک روز. با لمس ردیف، جزئیات و دکمه ویرایش یا ثبت مشابه را می‌بینید. دو ماه آخر نمایش داده می‌شود؛ برای قبل‌تر «نمایش ماه‌های قبل». بعد از ثبت یا حذف، تا ۶ ثانیه «↶ بازگردانی» دارید.'],
   null,
   ['گزارش','درآمد و هزینهٔ واقعی شما؛ انتقال بین حساب‌ها، پول پیش و اصل وام جزو آن نیستند. از چهار تب بالای صفحه (خلاصهٔ ماه، بودجه و اقساط، ثروت و سرمایه، سالانه و خروجی) بین نماها جابه‌جا شوید. با لمس هر مبلغ یا دسته، ریزتراکنش‌های همان بخش باز می‌شود.'],
-  ['بیشتر','کاشی‌ها ابزارهای کم‌کاربردترند. «پشتیبان و بازیابی»: پشتیبان و بازیابی. «تنظیمات»: ظاهر، قفل و دسته‌بندی‌ها؛ ورود صورتحساب و حواله‌های قدیمی در بخش پیشرفته آن قرار دارند.']];
+  ['بیشتر','در بخش «مدیریت مالی» به حساب‌ها، بودجه، وام‌ها و تراکنش‌های تکراری دسترسی دارید. «داده‌ها، پشتیبان و ارتباطات» شامل پشتیبان‌گیری، ارتباط املاک و صرافی و ابزارهای ورود فایل/پیامک است و «شخصی‌سازی و امنیت» ظاهر، قفل و دسته‌بندی‌ها را یکجا در اختیار شما می‌گذارد.']];
 function showHelp(i){const h=HELP[i];if(!h)return;document.getElementById('hlp-t').textContent=h[0];document.getElementById('hlp-b').textContent=h[1];document.getElementById('hlpm').classList.add('on');}
 // ============================================================
 // v24.8 — BANK-BALANCE CHECK, done right: compare the bank's balance with the app's
@@ -4846,7 +4974,7 @@ async function smsInboxPull(verbose){
 }
 document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='visible'&&typeof ghOn==='function'&&ghOn())smsInboxPull(false);});
 function markTheme(){const k=ST.theme||'auto';document.querySelectorAll('#set-theme .tb').forEach(b=>{const on=b.dataset.k===k;b.style.background=on?'var(--grad)':'';b.style.color=on?'#fff':'';});}
-function openSetSheet(){rSett();markTheme();{const b=document.getElementById('set-fx');if(b)b.style.display=(ST.fx||[]).length?'':'none';}document.getElementById('setm').classList.add('on');}
+function openSetSheet(){rSett();if(curScreen!==4)nav(4,document.querySelectorAll('.nb')[4]);document.getElementById('s4-personalize')?.scrollIntoView?.({block:'start'});}
 // Export rental data for the standalone «املاک» app. Read-only: nothing in
 // this app changes. The receiving app shows a reconciliation report.
 function buildRentExport(){
@@ -5424,7 +5552,14 @@ function openBudgetMgr(){openFriendlyBudget();}
 async function saveBudgets(){await saveFriendlyBudget();}
 function updateBudgetCount(){
   const el=document.getElementById('budget-count');
-  if(el){const n=Object.keys(budgetsAt()).length;el.textContent=n?`${toFa(n)} دسته دارای سقف`:'بدون سقف تعریف‌شده';}
+  if(el){
+    const bMap=budgetsAt(),ids=Object.keys(bMap).filter(k=>bMap[k]>0);
+    if(!ids.length){el.textContent='بدون سقف تعریف‌شده';return;}
+    const cap=ids.reduce((s,k)=>s+bMap[k],0);
+    const sp=reportPeriodRows(SM,SY).filter(t=>isPnL(t)&&t.tp==='expense'&&bMap[t.cat]>0).reduce((s,t)=>s+t.a,0);
+    const pct=cap>0?Math.round((sp/cap)*100):0;
+    el.textContent=`${toFa(ids.length)} دسته · ${toFa(pct)}٪ مصرف`;
+  }
 }
 function budgetPace(spent,cap,m=SM,y=SY){
   if(!(cap>0))return null;
@@ -5628,8 +5763,8 @@ async function confirmPayInstallment(){
 function updateLoanCount(){
   const el=document.getElementById('loan-count');
   if(el){
-    const act=activeLoans(),simple=act.filter(isSimpleLoan);
-    el.textContent=act.length?`${toFa(act.length)} وام فعال`+(simple.length?' · '+toFa(simple.length)+' وام با پیگیری ساده؛ مانده اصل نامعلوم':' — بدهی '+nf(debtsTotal())+' ت'):'بدون وام فعال';
+    const act=activeLoans(),dueN=act.reduce((n,l)=>n+(Array.isArray(l.schedule)?loanDueItems(l).filter(s=>s.isDue&&s.left>0).length:0),0);
+    el.textContent=act.length?`${toFa(act.length)} وام فعال`+(dueN?` · ${toFa(dueN)} قسط سررسید`:''):'بدون وام فعال';
   }
 }
 function updateFxCount(){
@@ -6111,8 +6246,8 @@ async function unarchiveAcc(id){
 function updateAccCountDisplay(){
   const el=document.getElementById('acc-count-display');
   if(el){
-    const tot=(ST.accounts||[]).length, arc=tot-activeAccounts().length;
-    el.textContent=`${tot} حساب ثبت شده${arc?` (${toFa(arc)} آرشیو)`:''}`;
+    const tot=(ST.accounts||[]).length,act=activeAccounts().length,arc=tot-act;
+    el.textContent=tot?`${toFa(act)} حساب فعال${arc?` · ${toFa(arc)} آرشیو`:''}`:'هنوز حسابی ثبت نشده';
   }
 }
 
@@ -7225,7 +7360,34 @@ function renderReportTags(){
   (older.length?`<details class="report-guide"><summary>رویدادهای ماه‌های دیگر (${toFa(older.length)})</summary>${older.map(row).join('')}</details>`:'');
 }
 function rHomeSummary(rows=reportPeriodRows(SM,SY),net=totals(rows).b){
-  const el=document.getElementById('home-month-net'),unsplit=rows.filter(t=>natureOf(t)==='loanUnsplit').reduce((n,t)=>n+t.a,0);if(el)el.textContent='ماه انتخاب‌شده '+fmtMonthYear(SM,SY)+(reportCutoff(SM,SY)?' تا امروز':'')+(net<0?' · کسری درآمد نسبت به هزینه: ':' · مازاد درآمد بر هزینه: ')+money(Math.abs(net))+(unsplit?' · اقساط بدون تفکیک: '+money(unsplit)+'؛ در هزینه بالا نیست':'');
+  const el=document.getElementById('home-month-net'),unsplit=rows.filter(t=>natureOf(t)==='loanUnsplit').reduce((n,t)=>n+t.a,0),cut=reportCutoff(SM,SY);
+  if(el){
+    const col=net<0?'var(--rd)':'var(--gr)',lbl=net<0?'کسری درآمد نسبت به هزینه':'مازاد درآمد بر هزینه';
+    el.innerHTML=`<div style="display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap"><span style="font-weight:700;color:var(--t1)">${lbl} <small style="font-weight:500;color:var(--t3)">(${reportMonthLabel(SM,SY)}${cut?' · تا امروز':''})</small></span><b style="color:${col};font-size:14px;font-variant-numeric:tabular-nums">${net>=0?'+':'−'}${money(Math.abs(net))}</b></div>${unsplit?`<div style="font-size:12px;color:var(--am);margin-top:4px">اقساط بدون تفکیک: ${money(unsplit)}؛ در هزینه بالا نیست</div>`:''}`;
+  }
+  const bp=document.getElementById('home-budget-pulse');
+  if(bp){
+    const bMap=budgetsAt(SM,SY),bIds=Object.keys(bMap).filter(k=>bMap[k]>0);
+    if(!bIds.length){bp.hidden=true;bp.innerHTML='';}
+    else{
+      let totCap=0,totSpent=0,overN=0;
+      bIds.forEach(id=>{const cap=bMap[id],sp=rows.filter(t=>isPnL(t)&&t.tp==='expense'&&t.cat===id).reduce((s,t)=>s+t.a,0);totCap+=cap;totSpent+=sp;if(sp>cap)overN++;});
+      const pct=totCap>0?Math.min(100,Math.round((totSpent/totCap)*100)):0,rawPct=totCap>0?Math.round((totSpent/totCap)*100):0;
+      const pace=budgetPace(totSpent,totCap,SM,SY);
+      const col=rawPct>=100||overN?'var(--rd)':rawPct>=80||pace?.state==='fast'?'var(--am)':'var(--gr)';
+      bp.hidden=false;
+      bp.innerHTML=`<button type="button" class="ux-link" style="display:block;padding-top:9px;margin-top:9px;border-top:1px solid var(--border);min-height:44px" onclick="nav(3);showReportView('budget')">
+        <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;font-size:12px;margin-bottom:5px">
+          <span style="font-weight:700;color:var(--t2)">نبض بودجه ماه${overN?` · <span style="color:var(--rd)">${toFa(overN)} دسته بیش از سقف</span>`:''}</span>
+          <b style="color:${col};font-variant-numeric:tabular-nums">${nf(totSpent)} از ${nf(totCap)} ت (${toFa(rawPct)}٪) ‹</b>
+        </div>
+        <div style="position:relative;height:6px;border-radius:5px;background:var(--viz-track)">
+          <div style="height:100%;width:${pct}%;border-radius:5px;background:${col}"></div>
+          ${pace?.isCurrent?`<span style="position:absolute;top:-2px;bottom:-2px;inset-inline-start:${Math.min(100,Math.max(0,pace.timePct))}%;width:2px;border-radius:2px;background:var(--t1);box-shadow:0 0 0 1px var(--card)"></span>`:''}
+        </div>
+      </button>`;
+    }
+  }
   const n=document.getElementById('home-assets-total');if(n)n.textContent=NW_SHOW?(hasUnknownLoanDebt()?'نامشخص؛ مانده اصل وام ساده ثبت نشده':money(netWorth())):'••••••';
 }
 function accountCheckText(id){

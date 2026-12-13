@@ -790,7 +790,7 @@ test('ambiguous transfers are never auto-linked and changing the amount invalida
  f.run("document.getElementById('smsq-transfer-existing').value='in1';document.getElementById('smsq-amt').value='101'");await f.run('smsqSave()');assert.equal(f.run('ST.tx.length'),4);assert.equal(f.run('ST.smsQueue.length'),1);assert.match(f.w.document.getElementById('smsq-error').textContent,/مطابق نیست/);
 });
 test('More uses consistent cards, separate service panels and no duplicate SMS-import action',async t=>{
- const f=setup(t);await f.run('init()');assert.equal(f.w.document.querySelectorAll('#s4 .more-tile').length,8);assert.equal(f.w.document.querySelectorAll('#s4 [onclick="openSms()" ]').length,0);
+ const f=setup(t);await f.run('init()');assert.equal(f.w.document.querySelectorAll('#s4 .more-tile').length,4);assert.equal(f.w.document.querySelectorAll('#s4 [onclick="openSms()" ]').length,0);
  f.run("openBridgeStatus('amlak')");assert.equal(f.w.document.querySelectorAll('#bridge-body h3').length,1);assert.equal(f.w.document.querySelector('#bridge-body h3').textContent,'املاک');f.run("openBridgeStatus('sarafi')");assert.equal(f.w.document.querySelector('#bridge-body h3').textContent,'صرافی');f.run('openProtection();rReportOverview()');assert.match(f.w.document.getElementById('protection-body').textContent,/ساخت پشتیبان/);assert.ok(f.w.document.querySelector('#report-period'));
 });
 
@@ -1488,4 +1488,47 @@ test('Reports v24.58: RTL asset sparkline coordinates, immediate KPI overview, i
  assert.equal(d.getElementById('rtab-wealth').getAttribute('tabindex'),'-1');
  tablist.dispatchEvent(new f.w.KeyboardEvent('keydown',{key:'Home',bubbles:true}));
  assert.equal(f.run('activeReportView'),'month');
+});
+
+test('Home and More v24.59: priority To-Do inbox, unified bell, Monthly Budget Pulse, week preview and 3-group More hub with live statuses',async t=>{
+ const f=setup(t);await f.run('init()');const d=f.w.document;
+ f.run(`today=()=>({y:1405,m:7,d:10,wd:'جمعه'});SY=1405;SM=6;
+  ST.accounts=[{id:'a1',bank:'بانک ملت',initBalance:12000000},{id:'a2',bank:'بانک سامان',initBalance:3000000,archived:true}];
+  ST.budgetMonths={'1405_6':{e2:4000000}};
+  ST.recurring=[{id:'r1',tp:'expense',cat:'e2',amt:600000,dsc:'اشتراک ابری',day:5,accId:'a1',active:true}];
+  ST.tx=[{id:'tx1',tp:'expense',cat:'e2',a:3000000,dsc:'خرید هفتگی',day:9,m:6,y:1405,accId:'a1'}];
+  ST.amlakOutbox=[{id:'ob1',a:5000000}];
+  rDash();`);
+ // 1) Home header date, no duplicate ? help button, and #dashTodo placed before #home-month-summary
+ assert.match(d.querySelector('#s0 .hdr #td').textContent,/جمعه/);
+ assert.equal(d.querySelectorAll('#s0 [onclick="showHelp(0)"]').length,1);
+ assert.equal(Boolean(d.getElementById('dashTodo').compareDocumentPosition(d.getElementById('home-month-summary'))&4),true);
+ // 2) Unified bell badge & panel reflect live waiting tasks (recurring + outbox + backup)
+ assert.equal(d.getElementById('nb0').style.display,'flex');
+ f.run('openNotifPanel()');
+ assert.match(d.getElementById('notif-panel-list').textContent,/اشتراک ابری/);
+ assert.match(d.getElementById('notif-panel-list').textContent,/صف املاک و صرافی/);
+ f.run(`cls('notifpanel')`);
+ // 3) Home Monthly Budget Pulse & Weekly Summary preview
+ assert.equal(d.getElementById('home-budget-pulse').hidden,false);
+ assert.match(d.getElementById('home-budget-pulse').textContent,/۷۵٪/);
+ assert.match(d.getElementById('home-week-preview').textContent,/۳٬۰۰۰٬۰۰۰ ت/);
+ // When all tasks are cleared, #dashTodo collapses to single-line clean bar
+ f.run(`ST.recurring=[];ST.amlakOutbox=[];setLastBackupTs();rDash()`);
+ assert.match(d.getElementById('dashTodo').textContent,/کاری باقی نمانده است/);
+ assert.equal(d.getElementById('nb0').style.display,'none');
+ // 4) More (#s4) 3-group layout with live counts, backup health, bridge status and inline settings
+ f.run(`ST.amlakOutbox=[{id:'ob2',a:1000000}];ST.recurring=[{id:'r2',tp:'expense',cat:'e2',amt:500000,day:25,active:true}];nav(4)`);
+ assert.equal(d.querySelectorAll('#s4 .more-tile').length,4);
+ assert.match(d.getElementById('acc-count-display').textContent,/۱ حساب فعال · ۱ آرشیو/);
+ assert.match(d.getElementById('budget-count').textContent,/۱ دسته · ۷۵٪ مصرف/);
+ assert.match(d.getElementById('rec-count').textContent,/۱ مورد فعال/);
+ assert.match(d.getElementById('more-backup-status').textContent,/امروز/);
+ assert.match(d.getElementById('more-amlak-status').textContent,/۱ مورد در صف/);
+ // Customizing app name from More updates Home header title too
+ f.run('editAppName()');
+ d.getElementById('appnm-inp').value='سرمایه من';
+ await f.run('saveAppName()');
+ assert.equal(d.getElementById('home-app-title').textContent,'سرمایه من');
+ assert.equal(d.querySelectorAll('button button').length,0);
 });
