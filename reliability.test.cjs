@@ -924,7 +924,7 @@ test('category saves show progress, block double submission and expose failure w
 test('report month navigation, category bars and both six-month trends follow selected historical period without changing data',async t=>{
  const f=setup(t);await f.run('init()');f.run(dailyBase+`SY=1404;SM=0;ST.tx=[{id:'report1',tp:'expense',cat:'e2',a:80,accId:'a',day:1,m:0,y:1404},{id:'report2',tp:'expense',cat:'e7',a:20,accId:'a',day:2,m:0,y:1404}];rRep()`);
  const before=f.run('JSON.stringify(ST)');assert.equal(f.w.document.querySelector('#report-period option:checked').textContent,'فروردین ۱۴۰۴');assert.match(f.w.document.getElementById('report-trend-period').textContent,/آبان ۱۴۰۳ تا فروردین ۱۴۰۴/);
- assert.match(f.w.document.getElementById('report-categories').textContent,/۸۰٪/);assert.equal(f.w.document.querySelector('[data-report-view=month]').firstElementChild.id,'report-trend');assert.equal(f.w.document.querySelectorAll('#report-cashflow h3').length,1);
+ assert.match(f.w.document.getElementById('report-categories').textContent,/۸۰٪/);assert.equal(f.w.document.querySelector('[data-report-view=month]').firstElementChild.id,'report-overview');assert.equal(f.w.document.querySelectorAll('#report-cashflow h3').length,1);
  assert.ok(f.w.document.querySelector('#assetTrend button[onclick="openAssetRows(0,1404)"]'));
  f.run('shiftReportMonth(-1)');assert.equal(f.run('SM'),11);assert.equal(f.run('SY'),1403);f.run('shiftReportMonth(1)');assert.equal(f.run('JSON.stringify(ST)'),before);
  f.run("selectReportPeriod('1404_1.5')");assert.equal(f.run('SM'),0);
@@ -1005,7 +1005,7 @@ test('monthly investment trend counts only confirmed portfolio-boundary flows an
  }
  f.run("showReportView('investTrend');showReportView('month');selectTrendMonth(trendAnchor)");
  assert.match(f.w.document.querySelector('#bch button[aria-pressed=true]').getAttribute('aria-label'),/سرمایه‌گذاری ۸۰۰ تومان/);
- assert.equal(f.w.document.querySelector('#invest-overlay'),null);assert.equal(f.w.document.querySelector('#report-loan-note').closest('[data-report-view]').dataset.reportView,'cash');assert.equal(f.w.document.querySelectorAll('.invest-bar').length,6);assert.match(f.w.document.querySelector('#trend-readout').textContent,/سرمایه‌گذاری۸۰۰ تومان/);
+ assert.equal(f.w.document.querySelector('#invest-overlay'),null);assert.equal(f.w.document.querySelector('#report-loan-note').closest('[data-report-view]').dataset.reportView,'budget');assert.equal(f.w.document.querySelectorAll('.invest-bar').length,6);assert.match(f.w.document.querySelector('#trend-readout').textContent,/سرمایه‌گذاری۸۰۰ تومان/);
  assert.deepEqual(copy(f.run('totals(reportPeriodRows(0,1405))')),{i:0,e:0,b:0});f.run("switchTrend('invest')");
  assert.match(f.w.document.querySelector('#trend-detail').textContent,/طرف مقابل/);assert.equal(f.run('JSON.stringify(ST)===saved'),true);
 });
@@ -1013,7 +1013,7 @@ test('selecting a month keeps the six month window across Nowruz and aligns tota
  const f=setup(t);await f.run('init()');f.run(`today=()=>({y:1405,m:1,d:12});SY=1405;SM=0;ST.tx=Array.from({length:7},(_,i)=>({id:'c'+i,tp:'expense',a:i+1,y:1405,m:0,day:1,cat:'e'+i}));
  ST.tx.push({id:'later',tp:'expense',a:900,day:13,m:0,y:1405,cat:'e0'},{id:'old',tp:'income',a:45,day:20,m:11,y:1404,cat:'s1'});rRep()`);
  const d=f.w.document,anchor=f.run('trendAnchor');assert.equal(d.querySelectorAll('#bch button').length,6);assert.match(d.querySelector('#bch [aria-pressed=true]').textContent,/تا امروز/);
- assert.match(d.querySelector('#report-categories summary').textContent,/۱۰ تومان/);f.run('selectTrendMonth(trendAnchor)');assert.match(d.querySelector('#trend-readout').textContent,/۲۸ تومان/);assert.match(d.querySelector('#trend-comparison').textContent,/۲۸ تومان/);
+ assert.match(d.querySelector('#report-categories summary').textContent,/۳ تومان/);f.run('selectTrendMonth(trendAnchor)');assert.match(d.querySelector('#trend-readout').textContent,/۲۸ تومان/);assert.match(d.querySelector('#trend-comparison').textContent,/۲۸ تومان/);
  f.run("openReportRows('expense')");assert.equal(f.run('ledgerEntries(ledgerQuery).length'),7);
  assert.ok(d.querySelector('#report-trend').nextElementSibling===d.querySelector('#report-categories'));
  f.run('selectTrendMonth(trendAnchor-1)');assert.equal(f.run('SY'),1404);assert.equal(f.run('SM'),11);assert.equal(f.run('trendAnchor'),anchor);
@@ -1028,7 +1028,7 @@ test('matched-day averages across Nowruz: selected month and future expenses exc
  add('foodNow',1405,0,15,80);add('busNow',1405,0,12,10,'bus');add('future',1405,0,16,300);add('next',1405,1,1,400);
  const before=JSON.stringify(ST);rRep();setTrendAverage('expense');`);
  assert.match(f.w.document.querySelector('#avg-key').textContent,/۷۵ تومان · تا روز ۱۵/);assert.match(f.w.document.querySelector('#trend-comparison').textContent,/۲۰٪ بیشتر/);
- assert.equal(f.w.document.querySelectorAll('.avg-rule').length,0);
+ assert.equal(f.w.document.querySelectorAll('.avg-rule').length,6);
  assert.equal(f.w.document.querySelector('#category-insight').dataset.cat,'food');
  f.run("openReportRows('expense',SM,SY,'food')");assert.match(f.w.document.querySelector('#ledger-bench').textContent,/۶۰ تومان/);
  assert.deepEqual(copy(f.run("ledgerEntries(ledgerQuery).map(x=>x.id)")),['foodNow']);
@@ -1057,19 +1057,22 @@ test('installment coverage uses due dates and linked payment dates as of report 
  assert.equal(f.run('installmentCoverage(3,1405)'),null);
 });
 
-test('report navigation shows one scope, retains month, labels full-history export and never edits the ledger',async t=>{
+test('report navigation shows one scope, retains month and active sub-tab, normalizes legacy aliases, labels full-history export and never edits the ledger',async t=>{
  const f=setup(t);await f.run('init()');f.run(dailyBase+"SY=1405;SM=3;ST.budgets={};ST.budgetMonths={};ST.accounts=[];nav(3);");
  const d=f.w.document,p=d.querySelector('#report-view'),snap=f.run('JSON.stringify(ST)'),visible=()=>[...d.querySelectorAll('[data-report-view]')].filter(x=>!x.hidden).map(x=>x.dataset.reportView);
  assert.deepEqual(visible(),['month']);assert.equal(d.querySelector('#avg-controls').open,false);
- for(const v of ['cash','budget','savings','assets','year','month']){
+ for(const v of ['budget','wealth','year','month']){
   p.value=v;f.run("showReportView(document.getElementById('report-view').value)");assert.deepEqual(visible(),[v]);
-  assert.equal(d.querySelector('#report-date').hidden,v==='assets');
+  assert.equal(d.querySelector('#report-date').hidden,false);
   assert.equal(d.querySelector('[data-period-kind=year]').hidden,v!=='year');assert.equal(d.querySelector('#report-period').value,'1405_3');
+ }
+ for(const [legacy,expected] of [['cash','budget'],['savings','wealth'],['assets','wealth'],['investTrend','wealth']]){
+  f.run(`showReportView('${legacy}')`);assert.deepEqual(visible(),[expected]);
  }
  assert.equal(d.querySelector('#report-budget-empty').hidden,false);assert.equal(d.querySelector('#report-assets-empty').hidden,false);
  f.run("showReportView('year');selectReportPeriod('1404_3')");assert.deepEqual(visible(),['year']);assert.match(d.querySelector('#ys').textContent,/۱۴۰۴/);
  assert.match(d.querySelector('[data-report-view=year] button[onclick="exportCSV()"]').textContent,/همه/);
- f.run('nav(0);nav(3)');assert.deepEqual(visible(),['month']);assert.equal(d.querySelector('#report-period').value,'1404_3');assert.equal(f.run('JSON.stringify(ST)'),snap);
+ f.run('nav(0);nav(3)');assert.deepEqual(visible(),['year']);assert.equal(d.querySelector('#report-period').value,'1404_3');assert.equal(f.run('JSON.stringify(ST)'),snap);
 });
 
 test('home, chart and expense ledger share the same cutoff; category history separates unknown periods and the selected budget',async t=>{
@@ -1080,7 +1083,8 @@ test('home, chart and expense ledger share the same cutoff; category history sep
  const snapshot=JSON.stringify(ST);rDash();nav(3)`);
  const d=f.w.document,txt=id=>d.querySelector(id).textContent;
  assert.equal(txt('#di'),'۳۰۰');assert.equal(txt('#de'),'۱۳۰');assert.match(txt('#home-month-net'),/۱۷۰ تومان/);assert.doesNotMatch(txt('#home-month-net'),/اقساط/);
- assert.equal(d.querySelectorAll('#trend-readout button').length,0);f.run('selectTrendMonth(trendAnchor)');assert.match(txt('#trend-readout'),/۱۳۰ تومان/);assert.match(txt('#trend-readout'),/۳۰۰ تومان/);
+ assert.match(txt('#report-overview'),/پس‌انداز واقعی: ۵۷٪/);assert.match(txt('#report-overview'),/\+۱۷۰ ت/);
+ assert.ok(d.querySelectorAll('#trend-readout button').length>=3);assert.match(txt('#trend-readout'),/۱۳۰ تومان/);assert.match(txt('#trend-readout'),/۳۰۰ تومان/);
  assert.equal(d.querySelector('#category-insight').closest('details'),null);assert.match(txt('#category-insight'),/۸۰ تومان/);assert.match(txt('#category-insight'),/همین بازه/);
  f.run("openReportRows('expense',SM,SY,'food')");const bars=[...d.querySelectorAll('.category-history-row')].map(e=>e.textContent);
  assert.equal(bars.length,6);assert.match(bars[0],/بدون ثبت هزینه/);assert.match(bars[1],/۰ تومان/);assert.match(bars[4],/۱۴۰ تومان/);assert.match(bars[5],/تا امروز.*۱۳۰ تومان/);
@@ -1425,4 +1429,63 @@ test('Home onboarding, persistent balance visibility, scoped month reset, specif
  gd.dispatchEvent(new g.w.KeyboardEvent('keydown',{key:'Escape'}));
  assert.equal(gd.getElementById('accm').classList.contains('on'),false);
  assert.equal(gd.getElementById('acclist').classList.contains('on'),true);
+});
+
+test('Reports v24.58: RTL asset sparkline coordinates, immediate KPI overview, income/expense category switch, ARIA tablist keys and future-month guard',async t=>{
+ const f=setup(t);await f.run('init()');const d=f.w.document;
+ f.run(`today=()=>({y:1405,m:4,d:15,wd:'دوشنبه'});SY=1405;SM=3;
+  ST.accounts=[{id:'b1',bank:'بانک ملت',kind:'bank',initBalance:10000000},{id:'inv1',bank:'صندوق طلا',kind:'invest',initBalance:5000000}];
+  ST.tx=[
+   {id:'i0',tp:'income',cat:'s1',a:20000000,day:2,m:0,y:1405,accId:'b1'},
+   {id:'i1',tp:'income',cat:'s1',a:25000000,day:2,m:1,y:1405,accId:'b1'},
+   {id:'i2',tp:'income',cat:'s1',a:30000000,day:2,m:2,y:1405,accId:'b1'},
+   {id:'i3',tp:'income',cat:'s1',a:40000000,day:3,m:3,y:1405,accId:'b1'},
+   {id:'i3b',tp:'income',cat:'s2',a:10000000,day:5,m:3,y:1405,accId:'b1'},
+   {id:'e0',tp:'expense',cat:'e2',a:10000000,day:4,m:0,y:1405,accId:'b1'},
+   {id:'e1',tp:'expense',cat:'e2',a:12000000,day:4,m:1,y:1405,accId:'b1'},
+   {id:'e2',tp:'expense',cat:'e2',a:14000000,day:4,m:2,y:1405,accId:'b1'},
+   {id:'e3',tp:'expense',cat:'e2',a:15000000,day:6,m:3,y:1405,accId:'b1'},
+   {id:'trOut',tp:'expense',cat:'transfer',a:8000000,day:7,m:3,y:1405,accId:'b1',isTransfer:true,transferId:'invTr1'},
+   {id:'trIn',tp:'income',cat:'transfer',a:8000000,day:7,m:3,y:1405,accId:'inv1',isTransfer:true,transferId:'invTr1'}
+  ];nav(3)`);
+ // 1) Immediate KPI hero card without tapping any bar + future-month navigation guard
+ assert.match(d.getElementById('report-overview').textContent,/۵۰٬۰۰۰٬۰۰۰/);
+ assert.match(d.getElementById('report-overview').textContent,/۱۵٬۰۰۰٬۰۰۰/);
+ assert.match(d.getElementById('report-overview').textContent,/پس‌انداز واقعی: ۷۰٪/);
+ assert.equal(d.getElementById('report-cur-month').hidden,true);
+ const nextBtn=d.querySelector('.report-period-control button[aria-label="ماه بعد"]');
+ assert.equal(nextBtn.disabled,true);
+ f.run('shiftReportMonth(1)');assert.equal(f.run('SM'),3);
+ f.run('shiftReportMonth(-1)');assert.equal(f.run('SM'),2);assert.equal(d.getElementById('report-cur-month').hidden,false);
+ f.run('goReportCurrentMonth()');assert.equal(f.run('SM'),3);assert.equal(d.getElementById('report-cur-month').hidden,true);
+ // 2) Category switch between Expenses & Incomes + colored category icon badges + income category history drilldown
+ assert.ok(d.querySelectorAll('#report-categories .report-cat-ic svg').length>=1);
+ f.run(`setReportCatType('income')`);
+ assert.match(d.getElementById('report-categories').textContent,/منابع درآمد/);
+ assert.match(d.getElementById('report-categories').textContent,/۸۰٪ از درآمدها/);
+ f.run(`openReportRows('income',SM,SY,'s1')`);
+ assert.equal(d.getElementById('category-history').hidden,false);
+ assert.match(d.getElementById('category-history').textContent,/۴۰٬۰۰۰٬۰۰۰ تومان/);
+ f.run(`cls('ledgerm');setReportCatType('expense')`);
+ // 3) RTL #assetTrend SVG coordinates (oldest on right cx=275 -> newest on left cx=25) & Wealth tab consolidation
+ f.run(`showReportView('wealth')`);
+ const svg=d.querySelector('#assetTrend svg');
+ assert.equal(svg.getAttribute('role'),'img');
+ assert.equal(svg.getAttribute('preserveAspectRatio'),null);
+ const cxs=[...svg.querySelectorAll('circle')].map(c=>Number(c.getAttribute('cx')));
+ assert.equal(cxs[0],275);
+ assert.equal(cxs[cxs.length-1],25);
+ assert.ok(cxs[0]>cxs[cxs.length-1]);
+ assert.equal(d.getElementById('wealth-invest-trend').hidden,false);
+ assert.match(d.getElementById('wealth-invest-trend').textContent,/۸٬۰۰۰٬۰۰۰ تومان/);
+ assert.match(d.getElementById('savRate').textContent,/۷۰٪/);
+ assert.match(d.getElementById('savRate').textContent,/۱۶٪/);
+ // 4) WAI-ARIA tablist keyboard navigation (RTL ArrowLeft moves forward, Home returns to first tab)
+ const tablist=d.getElementById('report-tabs');
+ tablist.dispatchEvent(new f.w.KeyboardEvent('keydown',{key:'ArrowLeft',bubbles:true}));
+ assert.equal(f.run('activeReportView'),'year');
+ assert.equal(d.getElementById('rtab-year').getAttribute('tabindex'),'0');
+ assert.equal(d.getElementById('rtab-wealth').getAttribute('tabindex'),'-1');
+ tablist.dispatchEvent(new f.w.KeyboardEvent('keydown',{key:'Home',bubbles:true}));
+ assert.equal(f.run('activeReportView'),'month');
 });
