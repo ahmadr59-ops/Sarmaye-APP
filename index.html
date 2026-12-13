@@ -2090,7 +2090,7 @@ const BANK_STYLE={
 };
 // Fixed id for the auto-created savings account (savings modeled as a transfer, not an expense)
 const SAVINGS_ACC_ID='sav_main';
-const APP_VERSION='v24.59';
+const APP_VERSION='v24.60';
 const SCHEMA_VERSION=2;
 const BANK_LOGO={
   'بانک ملی':'bank-meli.png',
@@ -4733,7 +4733,15 @@ function buildHomeTodoRows(t=today(),fromNotif=false){
   const pending=(ST.amlakOutbox||[]).length+(ST.sarafiOutbox||[]).length;if(pending)R('↗',`${toFa(pending)} مورد در صف املاک و صرافی`,'openBridgeStatus()','بررسی');
   const aud=ST.smsAuditDone?0:smsAuditList().length;
   if(aud)R('⚠️',`${toFa(aud)} پیامک ثبت‌شده احتمالاً در حساب اشتباه است`,'openSmsAudit()','بررسی','var(--rd)');
-  const bi=balIssues().length;if(bi)R('⚖️',`ماندهٔ ${toFa(bi)} حساب نیاز به بررسی دارد`,'openBalIssues()','بررسی','var(--am)');
+  const hi=homeBalIssues();
+  if(hi.length===1){
+    const x=hi[0],amt=nf(Math.round(Math.abs(x.diff)));
+    R('⚖️',`${esc(getAccName(x.id))}: بانک ${amt} ت ${x.diff<0?'کمتر':'بیشتر'} از اپ`,'openBalIssues()','تطبیق','var(--am)');
+  }else if(hi.length>1){
+    const names=hi.slice(0,2).map(x=>esc(getAccName(x.id))).join('، ')+(hi.length>2?` و ${toFa(hi.length-2)} حساب دیگر`:'');
+    const totDiff=nf(Math.round(hi.reduce((s,x)=>s+Math.abs(x.diff),0)));
+    R('⚖️',`مغایرت مانده در ${names} (جمع: ${totDiff} ت)`,'openBalIssues()','تطبیق','var(--am)');
+  }
   manualInv().forEach(a=>{const ag=valAge(a.id);if(ag===null||ag>7)R('📈',`ارزش «${esc(a.bank)}» ${ag===null?'تاریخ ندارد':toFa(ag)+' روز است به‌روز نشده'}`,`openVal('${a.id}')`,'به‌روزرسانی','var(--am)');});
   {const dm=depMismatch();if(dm)R('🏠',`ودیعهٔ مستأجران: املاک ${nf(dm.amlak)} ولی سرمایه ${nf(dm.sarmaye)} تومان`,'openDepCompare()','مقایسه','var(--am)');}
   loanHomeTasks(R);
@@ -4787,21 +4795,72 @@ function balMatches(id,d,bal,delta){return ['matched','sameEnding'].includes(ban
 function openBankDay(id){
  const b=ST.bankBal?.[id];if(!b)return;cls('balm');ledgerQuery={mode:'bankDay',id,...b.d};ledgerLimit=80;renderLedger();
 }
+const BAL_HOME_MIN_DIFF=50000;
+function hasLaterBalanceCorrection(id,d){
+  if(!d)return false;
+  const ord=jalOrdinal(d.y,d.m,d.d);
+  return (ST.tx||[]).some(t=>t.accId===id&&t.balanceCorrection&&jalOrdinal(t.y,t.m,t.day)>=ord);
+}
 function balIssues(){
   const accs=activeAccounts();
-  return Object.entries(ST.bankBal||{}).filter(([id,b])=>b&&!b.ok&&accs.some(a=>a.id===id)&&!balMatches(id,b.d,b.bal,b.delta))
-    .map(([id,b])=>({id,b,app:accBalAsOf(id,b.d,true),diff:Math.round((b.bal-accBalAsOf(id,b.d,true))*10)/10}));
+  return Object.entries(ST.bankBal||{}).filter(([id,b])=>b&&!b.ok&&accs.some(a=>a.id===id)&&!hasLaterBalanceCorrection(id,b.d)&&!balMatches(id,b.d,b.bal,b.delta))
+    .map(([id,b])=>{const app=accBalAsOf(id,b.d,true);return{id,b,app,diff:Math.round((b.bal-app)*10)/10};});
+}
+function homeBalIssues(){
+  if((ST.smsQueue||[]).length)return[];
+  return balIssues().filter(x=>Math.abs(x.diff)>=BAL_HOME_MIN_DIFF);
 }
 function openBalIssues(){
   const L=balIssues();const box=document.getElementById('balm-body');
-  box.innerHTML=L.length?L.map(x=>`<div style="background:var(--bg);border-radius:12px;padding:11px 12px;margin-bottom:9px">
+  const bulk=L.length>1?`<div style="display:flex;justify-content:flex-end;margin-bottom:8px"><button type="button" class="qchip" onclick="balOkAll()">✓ نادیده‌گرفتن همه (${toFa(L.length)})</button></div>`:'';
+  box.innerHTML=L.length?bulk+L.map(x=>{
+    const amt=Math.round(Math.abs(x.diff)),missingKind=x.diff<0?'هزینه':'درآمد';
+    return `<div style="background:var(--bg);border:1px solid var(--border);border-radius:14px;padding:12px 13px;margin-bottom:10px">
       <div style="font-size:14px;font-weight:800;color:var(--t1)">${esc(getAccName(x.id))}</div>
-      <div style="font-size:13px;color:var(--t2);line-height:1.9;margin-top:4px">موجودی طبق بانک (${fmtDate(x.b.d.d,x.b.d.m,x.b.d.y)}${x.b.time?' '+toFa(x.b.time):''}): <b>${nf(x.b.bal)}</b><br>موجودی در اپ تا همان روز: <b>${nf(x.app)}</b><br>${bankCheck(x.id,x.b.d,x.b.bal,x.b.delta)==='uncertain'?'ترتیب نامشخص؛ تفاوت با پایان روز':'تفاوت با بانک'}: <b style="color:var(--am)">${x.diff>0?'+':'−'}${nf(Math.abs(x.diff))}</b> تومان</div>
-      <div style="display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-top:9px">
-        <button class="btn btnp" style="margin:0;font-size:12.5px" onclick="openBankDay('${x.id}')">بررسی گردش همان روز</button>
-        <button class="btn btns" style="margin:0;font-size:12.5px" onclick="balOk('${x.id}')">درست است، نادیده</button></div></div>`).join('')
+      <div style="font-size:13px;color:var(--t2);line-height:1.9;margin-top:4px">موجودی طبق بانک (${fmtDate(x.b.d.d,x.b.d.m,x.b.d.y)}${x.b.time?' '+toFa(x.b.time):''}): <b style="font-variant-numeric:tabular-nums">${nf(x.b.bal)}</b><br>موجودی در اپ تا همان روز: <b style="font-variant-numeric:tabular-nums">${nf(x.app)}</b><br>${bankCheck(x.id,x.b.d,x.b.bal,x.b.delta)==='uncertain'?'ترتیب نامشخص؛ تفاوت با پایان روز':'تفاوت با بانک'}: <b style="color:var(--am);font-variant-numeric:tabular-nums">${x.diff>0?'+':'−'}${nf(amt)}</b> تومان</div>
+      <div style="display:grid;gap:7px;margin-top:10px">
+        ${amt>0?`<button type="button" class="btn btnp" style="margin:0;font-size:12.5px" onclick="balRecordMissing('${x.id}')">➕ ثبت ${missingKind} جامانده (${nf(amt)} ت)</button>`:''}
+        ${amt>0?`<button type="button" class="btn btns" style="margin:0;font-size:12.5px" onclick="balSyncToBank('${x.id}')">⚖️ هم‌تراز کردن موجودی با بانک (بدون اثر در هزینه/درآمد)</button>`:''}
+        <div style="display:grid;grid-template-columns:1fr 1fr;gap:8px">
+          <button type="button" class="btn btns" style="margin:0;font-size:12px" onclick="openBankDay('${x.id}')">بررسی گردش همان روز</button>
+          <button type="button" class="btn btns" style="margin:0;font-size:12px" onclick="balOk('${x.id}')">نادیده گرفتن</button>
+        </div>
+      </div></div>`;
+  }).join('')
     :'<p style="text-align:center;color:var(--t2);padding:16px 0">مورد دیگری برای بررسی وجود ندارد.</p>';
   document.getElementById('balm').classList.add('on');
+}
+function balRecordMissing(id){
+  const x=balIssues().find(i=>i.id===id);if(!x)return;
+  const amt=Math.round(Math.abs(x.diff));if(!(amt>0))return;
+  const tp=x.diff<0?'expense':'income';
+  cls('balm');openQuick();qaTp(tp);
+  const accEl=document.getElementById('qa-acc');
+  if(accEl&&activeAccounts().some(a=>a.id===id))accEl.value=id;
+  document.getElementById('qa-amt').value=nf(amt);
+  document.getElementById('qa-dsc').value=tp==='expense'?'هزینه‌های خرد بدون پیامک':'واریزی ثبت‌نشده';
+  const yEl=document.getElementById('qa-yr'),mEl=document.getElementById('qa-mon'),dEl=document.getElementById('qa-day');
+  if(yEl&&x.b?.d){
+    if(![...yEl.options].some(o=>Number(o.value)===x.b.d.y))yEl.insertAdjacentHTML('afterbegin',`<option value="${x.b.d.y}">${toFa(x.b.d.y)}</option>`);
+    yEl.value=String(x.b.d.y);
+    if(mEl)mEl.value=String(x.b.d.m);
+    qaDays();
+    if(dEl)dEl.value=String(x.b.d.d);
+  }
+  const more=document.getElementById('qa-more');if(more)more.open=true;
+  qaWords();
+  ntf('مبلغ اختلاف و حساب آماده شد؛ دسته‌بندی را انتخاب و ثبت کنید');
+}
+async function balSyncToBank(id){
+  const x=balIssues().find(i=>i.id===id);if(!x)return;
+  const amt=Math.round(Math.abs(x.diff));if(!(amt>0))return;
+  const before=JSON.stringify(ST),d=x.b.d;
+  ST.tx.push({id:uid(),tp:x.diff>0?'income':'expense',cat:'revaluation',nature:'revaluation',balanceCorrection:true,a:amt,accId:id,day:d.d,m:d.m,y:d.y,dsc:'هم‌ترازی موجودی با پیامک بانک'});
+  if(ST.bankBal&&ST.bankBal[id])ST.bankBal[id].ok=true;
+  await sv();
+  if(balIssues().length)openBalIssues();else cls('balm');
+  rDash();if(typeof rTx==='function')rTx();
+  __undoSnap=before;showUndo('✅ موجودی حساب با پیامک بانک هم‌تراز شد');
 }
 async function balFixOpening(id){
   const x=balIssues().find(i=>i.id===id);if(!x)return;const a=ST.accounts.find(z=>z.id===id);
@@ -4811,7 +4870,19 @@ async function balFixOpening(id){
   const signed=(o.tp==='income'?o.a:-o.a)+x.diff;o.tp=signed>=0?'income':'expense';o.a=Math.abs(signed);
   await sv();openBalIssues();rDash();ntf('✅ موجودی اولیه اصلاح شد');
 }
-async function balOk(id){if(ST.bankBal&&ST.bankBal[id])ST.bankBal[id].ok=true;await sv();openBalIssues();rDash();}
+async function balOk(id){
+  if(ST.bankBal&&ST.bankBal[id])ST.bankBal[id].ok=true;
+  await sv();
+  if(balIssues().length)openBalIssues();else cls('balm');
+  rDash();
+}
+async function balOkAll(){
+  const L=balIssues();if(!L.length)return;
+  const before=JSON.stringify(ST);
+  L.forEach(x=>{if(ST.bankBal&&ST.bankBal[x.id])ST.bankBal[x.id].ok=true;});
+  await sv();cls('balm');rDash();
+  __undoSnap=before;showUndo(`✅ مغایرت ${toFa(L.length)} حساب نادیده گرفته شد`);
+}
 // ============================================================
 // v24.12 — BRIDGE TO «صرافی»
 //  • payments tagged «صرافی» in the SMS inbox → sarafi-inbox.json (Sarafi attaches them to a deal)
@@ -6006,10 +6077,11 @@ function openAccList(){
           </div>
         </button>
         ${details?`<details class="ux-more" style="border-top:0.5px solid var(--border);padding:10px 14px;display:flex;flex-direction:column;gap:6px"><summary>مشخصات حساب</summary>${details}</details>`:''}
-        <div style="border-top:0.5px solid var(--border);padding:8px 14px;display:flex;justify-content:flex-end;gap:7px">
+        <div style="border-top:0.5px solid var(--border);padding:8px 14px;display:flex;justify-content:flex-end;gap:7px;flex-wrap:wrap">
           ${(a.archived
             ?`<button onclick="unarchiveAcc('${a.id}')" style="background:var(--grl);border:none;border-radius:9px;padding:7px 14px;font-size:12px;color:var(--gr);cursor:pointer;font-family:'Vazirmatn',sans-serif;font-weight:700">فعال‌سازی</button>`
             :`<button class="account-action" onclick="archiveAcc('${a.id}')">آرشیو</button>`)}
+          ${(!a.archived&&balIssues().some(x=>x.id===a.id))?`<button type="button" class="account-action" style="color:var(--am);border-color:rgba(143,71,0,0.28);background:var(--aml)" onclick="cls('acclist');openBalIssues()">تطبیق با بانک</button>`:''}
           <button class="account-action" data-id="${esc(a.id)}" onclick="openBalanceCorrection(this.dataset.id)">اصلاح موجودی</button><button onclick="openAccForm('${a.id}')" style="background:var(--prl);border:none;border-radius:9px;padding:7px 14px;font-size:12px;color:var(--pr);cursor:pointer;font-family:'Vazirmatn',sans-serif;font-weight:700">ویرایش</button>
         </div>
       </div>`;
@@ -7393,6 +7465,7 @@ function rHomeSummary(rows=reportPeriodRows(SM,SY),net=totals(rows).b){
 function accountCheckText(id){
   const b=(ST.bankBal||{})[id];if(!b)return 'هنوز با پیامک بانک مقایسه نشده';
   const check=bankCheck(id,b.d,b.bal,b.delta),matched=check==='matched';
+  if(!matched&&check!=='sameEnding'&&hasLaterBalanceCorrection(id,b.d))return 'اصلاح دستی موجودی پس از آخرین پیامک · '+fmtDate(b.d.d,b.d.m,b.d.y);
   return (matched?'مطابق آخرین پیامک بانک':check==='sameEnding'?'ماندهٔ پایان روز با پیامک برابر است':b.ok?'اختلاف تأییدشده توسط شما':check==='uncertain'?'ترتیب گردش‌های روز نامشخص':'نیاز به بررسی اختلاف')+' · '+fmtDate(b.d.d,b.d.m,b.d.y);
 }
 function investmentFlows(id){
@@ -8126,6 +8199,7 @@ async function saveBalanceCorrection(){
   const diff=target-c.balance;if(!diff){cls('balancecorrectionm');return;}
   if(!confirm('موجودی ثبت‌شده: '+money(c.balance)+'\nموجودی صحیح: '+money(target)+'\nتعدیل: '+money(diff)+'\nاصلاح ثبت شود؟'))return;
   const d=today();ST.tx.push({id:uid(),tp:diff>0?'income':'expense',cat:'revaluation',nature:'revaluation',balanceCorrection:true,a:Math.abs(diff),accId:c.id,day:d.d,m:d.m-1,y:d.y,dsc:'اصلاح دستی موجودی حساب'});
+  if(ST.bankBal&&ST.bankBal[c.id]&&jalOrdinal(ST.bankBal[c.id].d.y,ST.bankBal[c.id].d.m,ST.bankBal[c.id].d.d)<=jalOrdinal(d.y,d.m-1,d.d))ST.bankBal[c.id].ok=true;
   await sv();balanceCorrection=null;cls('balancecorrectionm');openAccList();rDash();rTx();ntf('اصلاح موجودی در گردش حساب ثبت شد');
  }catch(e){error.textContent=e.message||'ذخیره انجام نشد';error.hidden=false;}
  finally{balanceCorrectionBusy=false;button.disabled=false;}

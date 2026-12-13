@@ -1532,3 +1532,59 @@ test('Home and More v24.59: priority To-Do inbox, unified bell, Monthly Budget P
  assert.equal(d.getElementById('home-app-title').textContent,'سرمایه من');
  assert.equal(d.querySelectorAll('button button').length,0);
 });
+
+test('Bank balance reconciliation v24.60: suppresses minor/queued/corrected noise on Home and resolves gaps via 1-tap Quick Add, non-PnL sync or bulk dismiss',async t=>{
+ const f=setup(t);await f.run('init()');const d=f.w.document;
+ f.run(`today=()=>({y:1405,m:7,d:10,wd:'جمعه'});SY=1405;SM=6;setLastBackupTs();
+  ST.accounts=[{id:'a1',bank:'بانک ملت',initBalance:1000000},{id:'a2',bank:'بانک سامان',initBalance:2000000}];
+  ST.tx=[{id:'tx0',tp:'expense',cat:'e2',a:100000,day:5,m:6,y:1405,accId:'a1'}];
+  ST.bankBal={
+   a1:{d:{y:1405,m:6,d:5},bal:888000,delta:-100000},
+   a2:{d:{y:1405,m:6,d:5},bal:1550000,delta:-450000}
+  };
+  ST.smsQueue=[{id:'q1',hash:'hq1',raw:'test',p:{a:50000,tp:'expense',keys:[],d:{y:1405,m:6,d:6}}}];
+  rDash();`);
+ // 1) While smsQueue has pending items, Home suppresses bank balance alerts
+ assert.equal(f.run('homeBalIssues().length'),0);
+ assert.doesNotMatch(d.getElementById('dashTodo').textContent,/مغایرت|بانک ملت|بانک سامان/);
+ // Once SMS queue is cleared: minor 12,000 diff on a1 stays suppressed on Home, while 450,000 diff on a2 surfaces with specific name + amount
+ f.run(`ST.smsQueue=[];rDash()`);
+ assert.equal(f.run('homeBalIssues().length'),1);
+ assert.equal(f.run('balIssues().length'),2);
+ assert.match(d.getElementById('dashTodo').textContent,/بانک سامان: بانک ۴۵۰٬۰۰۰ ت کمتر از اپ/);
+ assert.doesNotMatch(d.getElementById('dashTodo').textContent,/بانک ملت/);
+ // 2) Accounts sheet still exposes "تطبیق با بانک" even for the minor 12,000 discrepancy on a1
+ f.run(`openAccList()`);
+ assert.equal(d.querySelectorAll('#acclist button[onclick*="openBalIssues"]').length,2);
+ // 3) 1-tap "ثبت هزینه جامانده" pre-fills Quick Add with a2, 450,000 Toman and date 1405/7/5; saving eliminates a2 discrepancy
+ f.run(`cls('acclist');balRecordMissing('a2')`);
+ assert.equal(d.getElementById('qam').classList.contains('on'),true);
+ assert.equal(d.getElementById('qa-acc').value,'a2');
+ assert.equal(d.getElementById('qa-amt').value,'۴۵۰٬۰۰۰');
+ assert.equal(Number(d.getElementById('qa-day').value),5);
+ f.run(`qaCatPick('e2')`);await f.run('qaSave()');
+ assert.equal(f.run('balIssues().length'),1);
+ assert.equal(f.run("calcAccBalance('a2')"),1550000);
+ // 4) 1-tap "هم‌تراز کردن موجودی با بانک" aligns a1 to 888,000 without affecting PnL expenses, and supports Undo
+ const expBefore=f.run('totals(ST.tx).e');
+ await f.run(`balSyncToBank('a1')`);
+ assert.equal(f.run("calcAccBalance('a1')"),888000);
+ assert.equal(f.run('totals(ST.tx).e'),expBefore);
+ assert.equal(f.run('balIssues().length'),0);
+ await f.run('doUndo()');
+ assert.equal(f.run('balIssues().length'),1);
+ assert.equal(f.run("calcAccBalance('a1')"),900000);
+ // 5) Manual balance correction supersedes older bankBal snapshots; balOkAll dismisses multiple issues in 1 tap
+ f.run(`openBalanceCorrection('a1');document.getElementById('balancecorrection-amount').value='888000'`);await f.run('saveBalanceCorrection()');
+ assert.equal(f.run('balIssues().length'),0);
+ assert.match(f.run("accountCheckText('a1')"),/اصلاح دستی موجودی پس از آخرین پیامک/);
+ f.run(`ST.bankBal={
+   a1:{d:{y:1405,m:6,d:12},bal:788000,delta:-100000},
+   a2:{d:{y:1405,m:6,d:12},bal:1450000,delta:-100000}
+  };openBalIssues()`);
+ assert.match(d.getElementById('balm-body').textContent,/نادیده‌گرفتن همه/);
+ await f.run('balOkAll()');
+ assert.equal(f.run('balIssues().length'),0);
+ assert.equal(d.getElementById('balm').classList.contains('on'),false);
+ assert.equal(d.querySelectorAll('button button').length,0);
+});
