@@ -411,11 +411,11 @@ html[data-theme="dark"] #bch .part-durable,html[data-theme="dark"] #trend-legend
       <div style="display:flex;align-items:center;gap:9px;min-width:0">
         <img src="icon-192.png" alt="" style="width:36px;height:36px;border-radius:11px;border:1.5px solid rgba(255,255,255,.4);box-shadow:0 3px 10px rgba(0,0,0,.25);flex-shrink:0">
         <div style="min-width:0">
-          <h1 id="home-app-title" style="font-family:'Lalezar','Vazirmatn',sans-serif;font-size:23px;font-weight:400;letter-spacing:.5px;line-height:1.05;background:linear-gradient(180deg,#FFE9A8 0%,#F0C75E 45%,#C9962E 100%);-webkit-background-clip:text;background-clip:text;-webkit-text-fill-color:transparent;text-shadow:0 1px 2px rgba(0,0,0,.15);padding-bottom:1px">سرمایه</h1>
+          <h1 id="home-app-title" style="font:800 27px/1.28 Vazirmatn,sans-serif;color:#fff;overflow-wrap:anywhere">سرمایه</h1>
           <div id="td" style="font-size:11.5px;font-weight:600;opacity:.92;margin-top:1px"></div>
         </div>
       </div>
-      <button type="button" class="hdr-ic" aria-label="راهنما" onclick="showHelp(0)">؟</button>
+      <button type="button" class="hdr-ic" id="nwEye" onclick="toggleNwShow()" aria-label="نمایش مبالغ خانه"></button>
     </div>
   </div>
 
@@ -432,7 +432,7 @@ html[data-theme="dark"] #bch .part-durable,html[data-theme="dark"] #trend-legend
       <div style="display:flex;align-items:center;gap:6px">
         <span id="netWorth" style="font-size:29px;font-weight:800;line-height:1">••••••</span>
         <span style="font-size:13px;font-weight:600;opacity:.88">تومان</span>
-        <button type="button" id="nwEye" onclick="toggleNwShow()" aria-label="نمایش یا پنهان کردن دارایی" style="margin-right:auto;background:rgba(255,255,255,.18);border:none;border-radius:12px;width:44px;height:44px;min-width:44px;min-height:44px;cursor:pointer;display:flex;align-items:center;justify-content:center"></button>
+
       </div>
       <details class="ux-more" id="home-asset-details"><summary style="padding:10px 0 2px;font-size:12.5px">دارایی ثبت‌شده پس از بدهی: <span id="home-assets-total">••••••</span></summary><p class="ux-note" style="color:inherit;margin:4px 0">فقط حساب‌ها و بدهی‌های ثبت‌شده در سرمایه؛ شامل همه املاک یا مطالبات خارج از اپ نیست.</p><div id="netWorthBreak" style="font-size:12px;opacity:.92;margin-top:6px;display:none"></div>
       </details>
@@ -451,6 +451,7 @@ html[data-theme="dark"] #bch .part-durable,html[data-theme="dark"] #trend-legend
   <!-- Scoped Monthly Performance header + month selector -->
   <div style="padding:12px 14px 0;display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap">
     <span style="font-size:14px;font-weight:800;color:var(--t1)">عملکرد ماه</span>
+    <button class="qchip" type="button" onclick="smsPasteQuick()" style="min-height:38px;font-size:12px">چسباندن پیامک</button>
     <div style="display:flex;align-items:center;gap:6px">
       <button type="button" id="home-cur-month" class="qchip" hidden onclick="goCurrentMonth()" style="padding:7px 11px;font-size:12px">بازگشت به ماه جاری</button>
       <div class="month-picker-wrap">
@@ -693,6 +694,7 @@ html[data-theme="dark"] #bch .part-durable,html[data-theme="dark"] #trend-legend
         <summary>درباره برنامه</summary>
         <div style="padding-bottom:12px">
           <p class="ux-note" style="margin-top:0"><b id="app-name-display">سرمایه</b><br>مدیریت مالی شخصی<br>سازنده: Ahmad Rezazadeh</p>
+    <button class="btn btns" type="button" onclick="showHelp(0)">راهنمای خانه</button>
           <button type="button" class="qchip" onclick="editAppName()">ویرایش نام نمایشی برنامه</button>
         </div>
       </details>
@@ -2055,6 +2057,7 @@ function ensureV2Shape(s){
 // import) could produce DUPLICATE ids. Now: time + per-session counter + 40 bits of crypto randomness.
 let __uidN=0;
 let NW_SHOW=false;
+function homeAmount(n){return NW_SHOW?nf(n):'••••••';}
 function toggleNwShow(){
   if(__appLocked)return;
   NW_SHOW=!NW_SHOW;
@@ -2090,7 +2093,7 @@ const BANK_STYLE={
 };
 // Fixed id for the auto-created savings account (savings modeled as a transfer, not an expense)
 const SAVINGS_ACC_ID='sav_main';
-const APP_VERSION='v24.60';
+const APP_VERSION='v24.61';
 const SCHEMA_VERSION=2;
 const BANK_LOGO={
   'بانک ملی':'bank-meli.png',
@@ -2351,13 +2354,13 @@ function rDash(){
   }
   rWeek();rTodo();
   const txs=reportPeriodRows(SM,SY);const{i,e,b}=totals(txs);
-  document.getElementById('di').textContent=nf(i);
-  document.getElementById('de').textContent=nf(e);
+  document.getElementById('di').textContent=homeAmount(i);
+  document.getElementById('de').textContent=homeAmount(e);
   const nwEl=document.getElementById('netWorth');
   const nwHint=document.getElementById('netWorthHint');
   if(nwEl){
     nwEl.textContent=NW_SHOW?nf(nwGroups().cash):'••••••';
-    {const eye=document.getElementById('nwEye');if(eye)eye.innerHTML=NW_SHOW
+    {const eye=document.getElementById('nwEye');if(eye)eye.setAttribute("aria-label",NW_SHOW?"پنهان کردن مبالغ خانه":"نمایش مبالغ خانه");if(eye)eye.innerHTML=NW_SHOW
       ?'<svg viewBox="0 0 24 24" style="width:20px;height:20px;stroke:#fff;stroke-width:2;fill:none"><path d="M17.9 17.9A10 10 0 0112 20c-7 0-11-8-11-8a18.5 18.5 0 015.1-5.9M9.9 4.2A9 9 0 0112 4c7 0 11 8 11 8a18.5 18.5 0 01-2.2 3.2M1 1l22 22"/></svg>'
       :'<svg viewBox="0 0 24 24" style="width:20px;height:20px;stroke:#fff;stroke-width:2;fill:none"><path d="M1 12s4-8 11-8 11 8 11 8-4 8-11 8-11-8-11-8z"/><circle cx="12" cy="12" r="3"/></svg>';}
     const debt=loansDebt(), dep=depositLiability();
@@ -2373,7 +2376,7 @@ function rDash(){
   }
   const rc=document.getElementById('rtx');
   TX_UNIFIED=true;const last=sortByDate(ST.tx.filter(t=>!t.isOpening&&t.nature!=='revaluation'&&!(t.isTransfer&&t.tp==='income'&&findTransferPair(t)))).slice(0,5);
-  rc.innerHTML=last.length?last.map(txHtml).join(''):emptyHtml('bag','تراکنشی ثبت نشده');
+  rc.innerHTML=last.length?(NW_SHOW?last.map(txHtml).join(''):'<p class="ux-note">برای دیدن تراکنش‌ها، دکمهٔ چشم بالای صفحه را بزنید.</p>'):emptyHtml('bag','تراکنشی ثبت نشده');
   const isIos=/iphone|ipad|ipod/i.test(navigator.userAgent);
   const isStandalone=window.navigator.standalone;
   const installHintEl=document.getElementById('install-hint');
@@ -3442,8 +3445,8 @@ function updateMoreSystemStatuses(){
   if(bkEl){
     const gh=ghOn()?(+localStorage.getItem(GH_LAST)||0):0,last=Math.max(gh,getLastBackupTs());
     const days=last?Math.floor((Date.now()-last)/864e5):null;
-    const stale=ghOn()?(!gh||Date.now()-gh>=3*864e5):(!last||Date.now()-last>=7*864e5);
-    bkEl.textContent=days===null?'⚠️ هنوز پشتیبان خارج از دستگاه ندارید':days===0?'✅ آخرین پشتیبان: امروز':(stale?'⚠️ ':'')+`آخرین پشتیبان: ${toFa(days)} روز پیش`;
+    const stale=ghOn()?!!localStorage.getItem(GH_ISSUE):fileBackupDue();
+    bkEl.textContent=ghOn()?(stale?'⚠️ بررسی پشتیبان GitHub':gh?'آخرین پشتیبان GitHub · '+new Date(gh).toLocaleDateString('fa-IR'):'در انتظار اولین پشتیبان GitHub'):last?'آخرین فایل تأییدشده · '+new Date(last).toLocaleDateString('fa-IR'):'هنوز فایل پشتیبان تأیید نشده است';
     bkEl.style.color=stale?'var(--am)':days===0?'var(--gr)':'var(--t3)';
   }
   for(const target of ['amlak','sarafi']){
@@ -4136,7 +4139,7 @@ function rWeek(){
     if(x.tp==='income')inc+=x.a;else{exp+=x.a;byCat[x.cat]=(byCat[x.cat]||0)+x.a;}
   });
   const prev=document.getElementById('home-week-preview');
-  if(prev)prev.textContent=exp?`هزینه: ${nf(exp)} ت ▾`:inc?`درآمد: +${nf(inc)} ت ▾`:'بدون ثبت ▾';
+  if(prev)prev.textContent=exp?`هزینه: ${homeAmount(exp)} ت ▾`:inc?`درآمد: +${homeAmount(inc)} ت ▾`:'بدون ثبت ▾';
   const top=Object.entries(byCat).sort((a,b)=>b[1]-a[1]).slice(0,3);
   const bar=v=>exp?Math.max(4,Math.round(v/exp*100)):0;
   el.innerHTML=`<div style="padding:2px 0 14px;border-top:1px solid var(--border)">
@@ -4144,9 +4147,9 @@ function rWeek(){
       <span style="font-size:12.5px;font-weight:700;color:var(--t2)">عملکرد ۷ روز گذشته</span>
       <button type="button" onclick="nav(3,document.querySelectorAll('.nb')[3])" style="background:none;border:none;font-size:12px;font-weight:700;color:var(--pr);cursor:pointer;font-family:'Vazirmatn',sans-serif">گزارش کامل ‹</button></div>
     ${inc||exp?`<div style="display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-bottom:${top.length?'12px':'0'}">
-      <div style="background:var(--inc-bg);border-radius:12px;padding:9px 11px"><div style="font-size:12px;color:var(--inc-t);font-weight:700">درآمد</div><div style="font-size:15.5px;font-weight:800;color:var(--inc-t);font-variant-numeric:tabular-nums">${nf(inc)} ت</div></div>
-      <div style="background:var(--exp-bg);border-radius:12px;padding:9px 11px"><div style="font-size:12px;color:var(--exp-t);font-weight:700">هزینه</div><div style="font-size:15.5px;font-weight:800;color:var(--exp-t);font-variant-numeric:tabular-nums">${nf(exp)} ت</div></div></div>
-    ${top.map(([id,v])=>`<div style="margin-top:7px"><div style="display:flex;justify-content:space-between;font-size:12px;color:var(--t2);margin-bottom:3px"><span>${esc(getCat('expense',id).n)}</span><b style="color:var(--t1);font-variant-numeric:tabular-nums">${nf(v)} ت</b></div>
+      <div style="background:var(--inc-bg);border-radius:12px;padding:9px 11px"><div style="font-size:12px;color:var(--inc-t);font-weight:700">درآمد</div><div style="font-size:15.5px;font-weight:800;color:var(--inc-t);font-variant-numeric:tabular-nums">${homeAmount(inc)} ت</div></div>
+      <div style="background:var(--exp-bg);border-radius:12px;padding:9px 11px"><div style="font-size:12px;color:var(--exp-t);font-weight:700">هزینه</div><div style="font-size:15.5px;font-weight:800;color:var(--exp-t);font-variant-numeric:tabular-nums">${homeAmount(exp)} ت</div></div></div>
+    ${top.map(([id,v])=>`<div style="margin-top:7px"><div style="display:flex;justify-content:space-between;font-size:12px;color:var(--t2);margin-bottom:3px"><span>${esc(getCat('expense',id).n)}</span><b style="color:var(--t1);font-variant-numeric:tabular-nums">${homeAmount(v)} ت</b></div>
       <div style="height:6px;border-radius:4px;background:var(--viz-track);overflow:hidden"><div style="height:100%;width:${bar(v)}%;background:var(--pr);border-radius:4px"></div></div></div>`).join('')}`
     :`<div style="font-size:12.5px;color:var(--t3)">در ۷ روز گذشته تراکنشی ثبت نشده است.</div>`}
   </div>`;
@@ -4412,8 +4415,31 @@ function ghFetch(path,opt){
   return fetch('https://api.github.com/repos/'+encodeURIComponent(c.owner)+'/'+encodeURIComponent(c.repo)+path,{signal:opt.signal,method:opt.method||'GET',cache:'no-store',headers:h,body:opt.body});
 }
 function ghErr(r){return r.status===401?'توکن نامعتبر یا منقضی است':r.status===403?'توکن اجازهٔ نوشتن در این ریپو را ندارد':r.status===404?'ریپو پیدا نشد یا توکن به آن دسترسی ندارد':r.status===409?'تداخل همزمانی؛ دوباره تلاش کنید':'خطای GitHub ('+r.status+')';}
+const GH_PROOF='srm_gh_revision',GH_ISSUE='srm_gh_issue';
+let ghFailures=0;
+function refreshBackupTasks(){rTodo();chkNotifBadge();}
+function resetGhTracking(){
+  clearTimeout(ghTimer);ghFailures=0;
+  for(const key of [GH_PROOF,GH_ISSUE,GH_LAST])localStorage.removeItem(key);
+}
+function pendingGhBackup(){
+  return ghOn()&&!__appLocked&&storageHealthy&&(ST.tx?.length||ST.accounts?.length||ST.loans?.length)&&
+    (!stateRevision(ST)||localStorage.getItem(GH_PROOF)!==String(stateRevision(ST)));
+}
+function resumeGhBackup(){
+  if(pendingGhBackup()&&localStorage.getItem(GH_ISSUE)!=='conflict')ghBackup(true);
+}
+window.addEventListener('online',()=>{if(typeof ST!=='undefined'&&ST)resumeGhBackup();});
+function scheduleGhAttempt(delay){
+  clearTimeout(ghTimer);ghTimer=setTimeout(resumeGhBackup,delay);
+}
+function fileBackupDue(){
+  const last=getLastBackupTs();
+  return (ST.tx?.length||ST.accounts?.length||ST.loans?.length)>0&&!ghOn()&&(!last||(ST._savedAt>last&&Date.now()-last>=7*864e5));
+}
 async function ghBackup(silent){
-  if(!ghOn()||ghBusy||!storageHealthy)return false;
+  if(!ghOn()||!storageHealthy||__appLocked)return false;
+  if(ghBusy){if(silent)scheduleGhAttempt(15000);return false;}
   ghBusy=true;const c=ghCfg();
   try{
     await saveQueue;if(!storageHealthy)return false;
@@ -4422,21 +4448,42 @@ async function ghBackup(silent){
     let sha;const g=await ghFetch('/contents/'+GH_FILE);
     if(g.ok){sha=(await g.json()).sha;
       if(c.lastSha!==sha){
-        if(silent)throw new Error('نسخه GitHub جدید یا متعلق به دستگاه دیگری است؛ ابتدا بازیابی یا پشتیبان دستی را انتخاب کنید');
-        if(!confirm('یک پشتیبان متفاوت در GitHub وجود دارد. به‌جای بازیابی آن، داده‌های این دستگاه جایگزین شود؟ تاریخچه قبلی حفظ می‌شود.'))return false;
+        if(silent||!confirm('نسخهٔ GitHub متفاوت است. اطلاعات این دستگاه جایگزین آن شود؟ تاریخچه قبلی حفظ می‌شود.'))
+          throw Object.assign(new Error('نسخهٔ GitHub متفاوت است. ابتدا تاریخچه را بررسی کنید.'),{conflict:true});
+
       }
     }else if(g.status!==404)throw new Error(ghErr(g));
-    if(silent&&!snapshot.tx.length)return false;
+    if(silent&&!snapshot.tx.length&&!snapshot.accounts?.length&&!snapshot.loans?.length)return false;
     const t=today();const hm=new Date().toTimeString().slice(0,5);
+    if(silent){
+      // A stale tab must never replace a newer device snapshot.
+      const current=newerState(await dbGet('state').catch(()=>null),readFallback());
+      if(!current||stateRevision(current)!==stateRevision(snapshot)||!ghOn())return false;
+    }
     const p=await ghFetch('/contents/'+GH_FILE,{method:'PUT',body:JSON.stringify({message:`پشتیبان ${t.y}/${t.m}/${t.d} ${hm} — ${APP_VERSION}`,content:ghB64(payload),sha})});
-    if(!p.ok)throw new Error(ghErr(p));
+    if(!p.ok)throw Object.assign(new Error(ghErr(p)),{conflict:p.status===409});
     const result=await p.json();c.lastSha=result.content.sha;saveGhLastSha(c.lastSha);
-    localStorage.setItem(GH_LAST,String(Date.now()));ghStatus();rTodo();
+    localStorage.setItem(GH_LAST,String(Date.now()));
+    localStorage.setItem(GH_PROOF,String(stateRevision(snapshot)||''));
+    localStorage.removeItem(GH_ISSUE);ghFailures=0;clearTimeout(ghTimer);
+    if(stateRevision(ST)!==stateRevision(snapshot))scheduleGhAttempt(15000);
+    ghStatus();refreshBackupTasks();
     if(!silent)ntf('✅ پشتیبان در GitHub ذخیره شد');return true;
-  }catch(e){const el=document.getElementById('gh-status');if(el)el.textContent='⚠️ پشتیبان GitHub انجام نشد: '+(e.message||'اتصال برقرار نشد');if(!silent)ntf('⚠️ پشتیبان GitHub: '+(e.message||'اتصال برقرار نشد'));return false;}
+  }catch(e){
+    ghFailures++;
+    if(e.conflict){clearTimeout(ghTimer);localStorage.setItem(GH_ISSUE,'conflict');}
+    else{
+      if(localStorage.getItem(GH_ISSUE)!=='conflict'&&(ghFailures>=3||!silent))localStorage.setItem(GH_ISSUE,'failed');
+      if(ghFailures<3&&pendingGhBackup())scheduleGhAttempt(ghFailures*30000);
+    }
+    refreshBackupTasks();
+    const el=document.getElementById('gh-status');
+    if(el)el.textContent='⚠️ پشتیبان GitHub انجام نشد. '+(e.message||'اتصال برقرار نشد');
+    if(!silent)ntf('⚠️ پشتیبان GitHub · '+(e.message||'اتصال برقرار نشد'));return false;}
   finally{ghBusy=false;}
 }
-function ghSchedule(){if(!ghOn())return;clearTimeout(ghTimer);ghTimer=setTimeout(()=>ghBackup(true),15000);}
+function ghSchedule(){if(ghOn())scheduleGhAttempt(15000);}
+document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='visible'&&ST&&pendingGhBackup())ghSchedule();});
 async function ghHistory(){
   const r=await ghFetch('/commits?path='+encodeURIComponent(GH_FILE)+'&per_page=15');
   if(!r.ok)throw new Error(ghErr(r));
@@ -4460,6 +4507,7 @@ function ghStatus(){
   const c=ghCfg(),raw=ghRawCfg();const last=+localStorage.getItem(GH_LAST)||0;
   const prot=raw.enc?' · 🔒 توکن روی دستگاه رمزنگاری‌شده':(!ST?.security?.enabled?' · برای رمزنگاری توکن روی دستگاه، قفل ورود را فعال کنید':'');
   el.textContent=`خودکار؛ حدود ۱۵ ثانیه پس از آخرین تغییر، هنگام بازبودن اپ و دسترسی به اینترنت — ${c.owner}/${c.repo}${c.pass?' (پشتیبان رمزنگاری‌شده)':''}${prot}؛ `+(last?'آخرین پشتیبان: '+new Date(last).toLocaleString('fa-IR'):'هنوز پشتیبانی ثبت نشده');
+ if(localStorage.getItem(GH_ISSUE)==='conflict')el.textContent+=' · نسخهٔ متفاوت پیدا شد. پیش از جایگزینی، تاریخچه را بررسی کنید.';
 }
 function openGhModal(){
   ghStatus();const c=ghCfg();
@@ -4476,12 +4524,12 @@ async function saveGhCfg(){
     token:document.getElementById('gh-token').value.trim(),pass:document.getElementById('gh-pass').value};
   if(!c.owner||!c.repo||!c.token){ntf('⚠️ نام کاربری، ریپو و توکن را وارد کنید');return;}
   const old=ghCfg();if(['owner','repo','token','pass'].every(k=>old[k]===c[k]))c.lastSha=old.lastSha;
-  await persistGhCfgObject(c);ghStatus();
+  await persistGhCfgObject(c);if(old.owner!==c.owner||old.repo!==c.repo)resetGhTracking();ghStatus();
   ntf('⏳ آزمایش اتصال و اولین پشتیبان…');
   if(await ghBackup(false)){document.getElementById('gh-off').style.display='';}
 }
 function ghDisable(){if(!confirm('پشتیبان GitHub روی این دستگاه غیرفعال شود؟ (نسخه‌های روی GitHub پاک نمی‌شوند)'))return;
-  __ghSecretCache=null;localStorage.removeItem(GH_KEY);localStorage.removeItem(GH_LAST);ghStatus();cls('ghm');ntf('پشتیبان GitHub غیرفعال شد');}
+  __ghSecretCache=null;localStorage.removeItem(GH_KEY);resetGhTracking();refreshBackupTasks();ghStatus();cls('ghm');ntf('پشتیبان GitHub غیرفعال شد');}
 async function ghShowHistory(){
   const box=document.getElementById('gh-hist');box.innerHTML='<div style="font-size:12px;color:var(--t3)">در حال دریافت…</div>';
   try{const H=await ghHistory();
@@ -4735,44 +4783,43 @@ function buildHomeTodoRows(t=today(),fromNotif=false){
   if(aud)R('⚠️',`${toFa(aud)} پیامک ثبت‌شده احتمالاً در حساب اشتباه است`,'openSmsAudit()','بررسی','var(--rd)');
   const hi=homeBalIssues();
   if(hi.length===1){
-    const x=hi[0],amt=nf(Math.round(Math.abs(x.diff)));
+    const x=hi[0],amt=homeAmount(Math.round(Math.abs(x.diff)));
     R('⚖️',`${esc(getAccName(x.id))}: بانک ${amt} ت ${x.diff<0?'کمتر':'بیشتر'} از اپ`,'openBalIssues()','تطبیق','var(--am)');
   }else if(hi.length>1){
     const names=hi.slice(0,2).map(x=>esc(getAccName(x.id))).join('، ')+(hi.length>2?` و ${toFa(hi.length-2)} حساب دیگر`:'');
-    const totDiff=nf(Math.round(hi.reduce((s,x)=>s+Math.abs(x.diff),0)));
+    const totDiff=homeAmount(Math.round(hi.reduce((s,x)=>s+Math.abs(x.diff),0)));
     R('⚖️',`مغایرت مانده در ${names} (جمع: ${totDiff} ت)`,'openBalIssues()','تطبیق','var(--am)');
   }
   manualInv().forEach(a=>{const ag=valAge(a.id);if(ag===null||ag>7)R('📈',`ارزش «${esc(a.bank)}» ${ag===null?'تاریخ ندارد':toFa(ag)+' روز است به‌روز نشده'}`,`openVal('${a.id}')`,'به‌روزرسانی','var(--am)');});
-  {const dm=depMismatch();if(dm)R('🏠',`ودیعهٔ مستأجران: املاک ${nf(dm.amlak)} ولی سرمایه ${nf(dm.sarmaye)} تومان`,'openDepCompare()','مقایسه','var(--am)');}
+  {const dm=depMismatch();if(dm)R('🏠',`ودیعهٔ مستأجران: املاک ${homeAmount(dm.amlak)} ولی سرمایه ${homeAmount(dm.sarmaye)} تومان`,'openDepCompare()','مقایسه','var(--am)');}
   loanHomeTasks(R);
   const recStart=rows.length;
   recurringHomeTasks(rows,t);
   if(fromNotif){for(let i=recStart;i<rows.length;i++)rows[i]=rows[i].replace(/onclick="/g,`onclick="cls('notifpanel');`);}
-  const gh=ghOn()?(+localStorage.getItem(GH_LAST)||0):0;const last=Math.max(gh,getLastBackupTs());const days=last?Math.floor((Date.now()-last)/864e5):null;
-  if(ghOn()?(!gh||Date.now()-gh>=3*864e5):(!last||Date.now()-last>=7*864e5))
-    R('🛡️',days===null?'هنوز پشتیبانی گرفته نشده':`آخرین پشتیبان ${toFa(days)} روز پیش`,'openProtection()','پشتیبان');
+  const issue=ghOn()?localStorage.getItem(GH_ISSUE):null;
+  if(issue==='conflict')R('⚠️','نسخهٔ GitHub متفاوت است','openGhModal()','بررسی نسخه‌ها','var(--rd)');
+  else if(issue==='failed')R('🛡️','پشتیبان‌گیری GitHub انجام نشد','ghBackup(false)','تلاش مجدد','var(--am)');
+  else if(fileBackupDue())R('🛡️',getLastBackupTs()?'تغییرات جدید پشتیبان ندارند':'اولین پشتیبان را بسازید','openProtection()','پشتیبان');
+
+
   return rows;
 }
 function rTodo(){
   const el=document.getElementById('dashTodo');if(!el)return;
   const rows=buildHomeTodoRows(today(),false);
-  if(!rows.length){
-    el.innerHTML=`<div style="padding:10px 14px 0"><div style="display:flex;align-items:center;justify-content:space-between;gap:8px;background:var(--card);border:1px solid var(--border);border-radius:var(--rads);box-shadow:var(--sh);padding:9px 13px">
-      <span style="font-size:12.5px;font-weight:700;color:var(--t2)">✅ کاری باقی نمانده است</span>
-      <button type="button" class="qchip" style="min-height:36px;padding:5px 11px;font-size:12px;color:var(--pr);background:var(--prl);border-color:rgba(20,86,168,0.18)" onclick="smsPasteQuick()">📋 چسباندن پیامک</button>
-    </div></div>`;
-    return;
-  }
+  if(!rows.length){el.replaceChildren();el.hidden=true;return;}
+  el.hidden=false;
+
   el.innerHTML=`<div style="padding:10px 14px 0"><div style="background:var(--card);border:1px solid var(--border);border-radius:var(--rads);box-shadow:var(--sh);padding:12px 15px">
     <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;margin-bottom:4px">
       <span style="font-size:13.5px;font-weight:800;color:var(--t1);display:inline-flex;align-items:center;gap:7px">📋 کارهای من <span class="stt-badge" style="padding:2px 8px;font-size:11.5px">${toFa(rows.length)}</span></span>
-      <button type="button" class="qchip" style="min-height:36px;padding:5px 10px;font-size:12px;color:var(--pr);background:var(--prl);border-color:rgba(20,86,168,0.18)" onclick="smsPasteQuick()">📋 چسباندن پیامک</button>
+
     </div>
     ${rows.slice(0,3).join('')+(rows.length>3?'<details class="ux-more"><summary>نمایش '+toFa(rows.length-3)+' کار دیگر</summary>'+rows.slice(3).join('')+'</details>':'')}
   </div></div>`;
 }
 const HELP=[
-  ['خانه','کارت بالای صفحه موجودی نقد و بانک و دسترسی مستقیم به «حساب‌ها» را نشان می‌دهد. «کارهای من» پیامک‌های بانکی، اقساط، تراکنش‌های تکراری و یادآور پشتیبان را نمایش می‌دهد. برای ثبت دستی از دکمهٔ ➕ پایین صفحه استفاده کنید.'],
+  ['خانه','با دکمهٔ چشم، مبالغ خانه را پنهان یا آشکار کنید. برای دیدن روش محاسبهٔ مانده، خلاصهٔ ماه را لمس کنید. در کارهای من فقط موارد نیازمند اقدام نمایش داده می‌شوند.'],
   ['تراکنش‌ها','همهٔ ثبت‌ها به تفکیک روز. با لمس ردیف، جزئیات و دکمه ویرایش یا ثبت مشابه را می‌بینید. دو ماه آخر نمایش داده می‌شود؛ برای قبل‌تر «نمایش ماه‌های قبل». بعد از ثبت یا حذف، تا ۶ ثانیه «↶ بازگردانی» دارید.'],
   null,
   ['گزارش','درآمد و هزینهٔ واقعی شما؛ انتقال بین حساب‌ها، پول پیش و اصل وام جزو آن نیستند. از چهار تب بالای صفحه (خلاصهٔ ماه، بودجه و اقساط، ثروت و سرمایه، سالانه و خروجی) بین نماها جابه‌جا شوید. با لمس هر مبلغ یا دسته، ریزتراکنش‌های همان بخش باز می‌شود.'],
@@ -5456,7 +5503,7 @@ function recurringHomeTasks(rows,t=today()){
     const cat=r.isSavings?{n:'پس‌انداز'}:getCat(r.tp,r.cat);
     const title=r.dsc||cat.n;
     rows.push(`<div style="display:flex;align-items:center;gap:8px;padding:9px 0;border-bottom:1px solid var(--border)">
-      <span style="font-size:18px">🔁</span><div style="flex:1;min-width:0;font-size:13px;font-weight:700;color:var(--t1)">سررسید ماهانه: «${esc(title)}» (${nf(r.amt)} ت)</div>
+      <span style="font-size:18px">🔁</span><div style="flex:1;min-width:0;font-size:13px;font-weight:700;color:var(--t1)">سررسید ماهانه: «${esc(title)}» (${homeAmount(r.amt)} ت)</div>
       <button type="button" class="qchip" style="padding:6px 10px;min-height:38px;font-size:12px" data-id="${esc(r.id)}" onclick="skipRecurringMonth(this.dataset.id)">رد ماه</button>
       <button type="button" class="btn btns" style="margin:0;width:auto;padding:7px 12px;font-size:12.5px" data-id="${esc(r.id)}" onclick="actRecurring(this.dataset.id)">ثبت</button></div>`);
   });
@@ -6543,7 +6590,7 @@ function openAccListFromSettings(){
 // ============================================================
 // AUTO-BACKUP SYSTEM (weekly reminder + auto-export)
 // ============================================================
-const BACKUP_INTERVAL_DAYS=7;
+
 const BACKUP_KEY='srmAutoBackupTs';
 
 function getLastBackupTs(){
@@ -6551,6 +6598,7 @@ function getLastBackupTs(){
 }
 function setLastBackupTs(){
   try{localStorage.setItem(BACKUP_KEY,Date.now().toString());}catch{}
+  refreshBackupTasks();
 }
 
 // ============================================================
@@ -6706,63 +6754,6 @@ async function cloudBackupManual(){
     });
     ntf('✅ پشتیبان ابری ذخیره شد');renderCloudPanel();return true;
   }catch(e){ntf('⚠️ پشتیبان ابری ذخیره نشد: '+e.message);return false;}
-}
-
-async function autoBackup(){
-  try{
-    const t=today();
-    const fname=`sarmaye_auto_${t.y}-${String(t.m).padStart(2,'0')}-${String(t.d).padStart(2,'0')}.json`;
-    const result=await shareOrDownload(JSON.stringify(ST,null,2),fname);
-    if(result==='shared'||(result==='download-started'&&confirm('فایل پشتیبان را در دانلودها دریافت و بررسی کردید؟')))setLastBackupTs();
-    cloudAutoBackupIfSignedIn();
-  }catch(e){
-    console.error('Auto-backup failed:',e);
-  }
-}
-
-function showBackupReminder(){
-  // Show a non-blocking banner at top of dashboard instead of a blocking modal
-  const existing=document.getElementById('backup-reminder-bar');
-  if(existing) return; // already shown
-  const bar=document.createElement('div');
-  bar.id='backup-reminder-bar';
-  bar.style.cssText=`
-    background:linear-gradient(135deg,#FFF3E0,#FFE0B2);
-    border:1px solid rgba(181,96,10,.25);
-    border-radius:14px;margin:10px 14px 0;
-    padding:12px 14px;display:flex;align-items:center;gap:10px;
-    font-size:13px;color:#7B4200;font-weight:600;line-height:1.6;
-    animation:fadeIn .4s ease;
-  `;
-  bar.innerHTML=`
-    <svg viewBox="0 0 24 24" style="width:22px;height:22px;stroke:#B5600A;stroke-width:1.8;fill:none;flex-shrink:0;stroke-linecap:round"><path d="M19 21H5a2 2 0 01-2-2V5a2 2 0 012-2h11l5 5v11a2 2 0 01-2 2z"/><path d="M17 21v-8H7v8M7 3v5h8"/></svg>
-    <div style="flex:1">یک هفته از آخرین پشتیبان گذشته<br><span style="font-size:12.5px;opacity:.8">داده‌هایتان را ایمن نگه دارید</span></div>
-    <div style="display:flex;gap:6px;flex-shrink:0">
-      <button onclick="autoBackup();document.getElementById('backup-reminder-bar').remove()"
-        style="background:#B5600A;border:none;border-radius:10px;padding:7px 11px;color:#fff;font-size:12px;font-weight:700;cursor:pointer;font-family:'Vazirmatn',sans-serif;white-space:nowrap">
-        💾 ذخیره
-      </button>
-      <button onclick="document.getElementById('backup-reminder-bar').remove()"
-        style="background:rgba(181,96,10,.12);border:none;border-radius:10px;padding:7px 9px;color:#B5600A;font-size:12px;font-weight:600;cursor:pointer;font-family:'Vazirmatn',sans-serif;white-space:nowrap">
-        بعداً
-      </button>
-    </div>
-  `;
-  // Insert after the date strip (first child of s0 after hdr)
-  const s0=document.getElementById('s0');
-  const hdr=s0.querySelector('.hdr');
-  if(hdr&&hdr.nextSibling) hdr.after(bar);
-  else s0.insertBefore(bar,s0.firstChild);
-}
-
-function chkAutoBackup(){
-  if(!ST.tx||ST.tx.length<5) return; // don't bother if data is minimal
-  if(ghOn()&&Date.now()-(+localStorage.getItem(GH_LAST)||0)<3*864e5) return; // v24.7: GitHub already protects the data
-  const last=getLastBackupTs();
-  const daysSince=(Date.now()-last)/(1000*60*60*24);
-  if(daysSince>=BACKUP_INTERVAL_DAYS){
-    showBackupReminder();
-  }
 }
 
 // ============================================================
@@ -6960,6 +6951,7 @@ async function completeAppUnlock(wrapKey,rawBytes){
   try{NW_SHOW=localStorage.getItem('srm_nw_show')==='1';}catch(e){}
   if(resolve)resolve();
   else if(wasReLock||storageHealthy){try{rDash();}catch(e){}}
+  if(wasReLock)resumeGhBackup();
 }
 async function submitLockPin(){
   const el=document.getElementById('lockpin');
@@ -7032,7 +7024,7 @@ async function init(){
   });
   // Check if weekly LOCAL-FILE backup reminder is needed — skipped for users who
   // already have automatic cloud backup running, to avoid two competing prompts
-  setTimeout(chkAutoBackup,1500);
+
   applyTheme();
   // First launch after the v2 upgrade: offer the untouched v1 file immediately.
   if(pendingV1BackupOffer){
@@ -7044,7 +7036,7 @@ async function init(){
   setTimeout(chkRecurring, 3000);
   // v24.2: Firebase is optional and loaded in the background; the app never waits for Google.
   setTimeout(()=>{initFirebaseLazy().then(ok=>{if(ok)attachCloudListener();});},1500);
-  setTimeout(()=>{if(ghOn()&&(Date.now()-(+localStorage.getItem(GH_LAST)||0))>6*3600e3)ghBackup(true);if(ghOn()){flushAmlakOutbox();flushSarafiOutbox();sarafiSync();amlakDepSync();}},6000);
+  setTimeout(()=>{resumeGhBackup();if(ghOn()){flushAmlakOutbox();flushSarafiOutbox();sarafiSync();amlakDepSync();}},6000);
   setTimeout(()=>{if(ghOn())smsInboxPull(false);},2000);
   setTimeout(chkLoansDue, 3500);
   // Auto-request notification permission on first launch
@@ -7431,11 +7423,28 @@ function renderReportTags(){
   (active.length?active.map(row).join(''):'<p class="ux-note">در ماه انتخاب‌شده برچسبی ثبت نشده است.</p>')+
   (older.length?`<details class="report-guide"><summary>رویدادهای ماه‌های دیگر (${toFa(older.length)})</summary>${older.map(row).join('')}</details>`:'');
 }
+function homeLoanTotals(rows){
+  let principal=0,unsplit=0;
+  for(const t of rows){
+    if(t.tp!=='expense')continue;
+    if(natureOf(t)==='loanPrincipal')principal+=t.a;
+    if(natureOf(t)==='loanUnsplit')unsplit+=t.a;
+  }
+  return {principal,unsplit};
+}
 function rHomeSummary(rows=reportPeriodRows(SM,SY),net=totals(rows).b){
-  const el=document.getElementById('home-month-net'),unsplit=rows.filter(t=>natureOf(t)==='loanUnsplit').reduce((n,t)=>n+t.a,0),cut=reportCutoff(SM,SY);
+  const el=document.getElementById('home-month-net'),{principal,unsplit}=homeLoanTotals(rows),cut=reportCutoff(SM,SY);
   if(el){
-    const col=net<0?'var(--rd)':'var(--gr)',lbl=net<0?'کسری درآمد نسبت به هزینه':'مازاد درآمد بر هزینه';
-    el.innerHTML=`<div style="display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap"><span style="font-weight:700;color:var(--t1)">${lbl} <small style="font-weight:500;color:var(--t3)">(${reportMonthLabel(SM,SY)}${cut?' · تا امروز':''})</small></span><b style="color:${col};font-size:14px;font-variant-numeric:tabular-nums">${net>=0?'+':'−'}${money(Math.abs(net))}</b></div>${unsplit?`<div style="font-size:12px;color:var(--am);margin-top:4px">اقساط بدون تفکیک: ${money(unsplit)}؛ در هزینه بالا نیست</div>`:''}`;
+    // Identified interest already contributes to operating expenses.
+    const remaining=net-principal-unsplit;
+    const line=(label,n)=>`<span style="display:flex;align-items:center;justify-content:space-between;gap:4px 10px;flex-wrap:wrap"><span>${label}</span><b style="color:${!NW_SHOW?'inherit':n<0?'var(--rd)':'var(--gr)'};white-space:nowrap;font-size:14px">${NW_SHOW?'<bdi dir="ltr">'+(n<0?'−':n>0?'+':'')+nf(Math.abs(n))+'</bdi> تومان':'••••••'}</b></span>`;
+    el.innerHTML=`<details class="ux-more"><summary style="display:block;cursor:pointer;line-height:2;padding:0">
+      <span style="display:flex;justify-content:space-between;color:var(--t2);font-size:12px"><span>${reportMonthLabel(SM,SY)}${cut?' · تا امروز':''}</span><span style="color:var(--pr)">ⓘ نحوه محاسبه ▾</span></span>
+      ${line((net<0?'کسری درآمد نسبت به هزینه':'مازاد درآمد بر هزینه')+(unsplit?' <small style="color:var(--am)">موقت</small>':''),net)}
+      ${line('مانده پس از هزینه‌ها و اقساط',remaining)}</summary>
+      <div class="ux-note">درآمد منهای هزینه‌ها، شامل سود مشخص اقساط، مازاد یا کسری را نشان می‌دهد. برای محاسبهٔ مانده، اصل پرداختی و کل اقساط تفکیک‌نشده را هم کم می‌کنیم. این رقم موجودی حساب نیست و خرید سرمایه‌گذاری را در نظر نمی‌گیرد.
+      ${principal?'<br>اصل پرداختی این ماه · '+homeAmount(principal)+' تومان':''}
+      ${unsplit?`<p>سود این اقساط هنوز مشخص نیست و در هزینه نیامده است. مازاد یا کسری تا تعیین سود موقت است.</p><button class="ux-link ux-row" type="button" onclick="openUnsplitLoanRows()">اقساط تفکیک‌نشده · ${homeAmount(unsplit)} تومان ‹</button>`:''}</div></details>`;
   }
   const bp=document.getElementById('home-budget-pulse');
   if(bp){
@@ -7451,7 +7460,7 @@ function rHomeSummary(rows=reportPeriodRows(SM,SY),net=totals(rows).b){
       bp.innerHTML=`<button type="button" class="ux-link" style="display:block;padding-top:9px;margin-top:9px;border-top:1px solid var(--border);min-height:44px" onclick="nav(3);showReportView('budget')">
         <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;font-size:12px;margin-bottom:5px">
           <span style="font-weight:700;color:var(--t2)">نبض بودجه ماه${overN?` · <span style="color:var(--rd)">${toFa(overN)} دسته بیش از سقف</span>`:''}</span>
-          <b style="color:${col};font-variant-numeric:tabular-nums">${nf(totSpent)} از ${nf(totCap)} ت (${toFa(rawPct)}٪) ‹</b>
+          <b style="color:${col};font-variant-numeric:tabular-nums">${homeAmount(totSpent)} از ${homeAmount(totCap)} ت (${toFa(rawPct)}٪) ‹</b>
         </div>
         <div style="position:relative;height:6px;border-radius:5px;background:var(--viz-track)">
           <div style="height:100%;width:${pct}%;border-radius:5px;background:${col}"></div>
@@ -7727,7 +7736,7 @@ function loanNoticeActive(n){const l=(ST.loans||[]).find(l=>l.id===n.loanId);ret
 function loanHomeTasks(add){
   (ST.loans||[]).forEach(l=>{
     if(!Array.isArray(l.schedule)){if(l.remaining>0)add('🏦','تعیین اولین قسط قابل پیگیری «'+esc(l.n)+'»',`openLoanSchedule('${l.id}')`,'تنظیم برنامه');return;}
-    const items=loanDueItems(l),due=items.filter(s=>s.isDue);if(!items.some(s=>s.left>0)&&!isSimpleLoan(l)&&l.remaining>0)add('⚖️','اقساط برنامه «'+esc(l.n)+'» پوشش داده شده ولی اصل وام مانده دارد؛ با بانک تطبیق دهید',`openLoanSchedule('${l.id}')`,'تطبیق برنامه');if(due.length)add('🏦',`«${esc(l.n)}»: ${toFa(due.length)} قسط نیازمند پرداخت · ${money(due.reduce((n,s)=>n+s.left,0))}`,`openLoanSchedule('${l.id}')`,'بررسی اقساط');
+    const items=loanDueItems(l),due=items.filter(s=>s.isDue);if(!items.some(s=>s.left>0)&&!isSimpleLoan(l)&&l.remaining>0)add('⚖️','اقساط برنامه «'+esc(l.n)+'» پوشش داده شده ولی اصل وام مانده دارد؛ با بانک تطبیق دهید',`openLoanSchedule('${l.id}')`,'تطبیق برنامه');if(due.length)add('🏦',`«${esc(l.n)}»: ${toFa(due.length)} قسط نیازمند پرداخت · ${NW_SHOW?money(due.reduce((n,s)=>n+s.left,0)):'••••••'}`,`openLoanSchedule('${l.id}')`,'بررسی اقساط');
   });
 }
 function loanScheduleCaption(l){
