@@ -4,13 +4,18 @@ const SarmayeModel = (() => {
   const schema = 'sarmaye/1';
   const bytes = new TextEncoder();
   const check = (ok, code='data') => { if (!ok) throw Error(code); };
+  // Diagnostic messages use fixed labels and row numbers only, never raw ledger values.
+  class LedgerIssue extends Error {}
+  function requireField(valid, location, reason) {
+    if(!valid)throw new LedgerIssue(location+' · '+reason);
+  }
   const sum = rows => rows.reduce((a,t)=>a+t.a,0);
   const two = n => String(n).padStart(2,'0');
   const month = (y,m) => y+'-'+two(m+1);
   const dates = new Map();
-  function date(y,m,d) {
-    check(Number.isInteger(y) && y>=1380 && y<1500 && Number.isInteger(m) && m>=0 && m<12 &&
-      Number.isInteger(d) && d>=1 && d<=jMaxDay(m,y));
+  function date(y,m,d,location='تاریخ دستگاه') {
+    requireField(Number.isInteger(y) && y>=1380 && y<1500 && Number.isInteger(m) && m>=0 && m<12 &&
+      Number.isInteger(d) && d>=1 && d<=jMaxDay(m,y),location,'تاریخ شمسی نامعتبر است');
     const key = month(y,m)+'-'+two(d);
     if (!dates.has(key)) {
       // Find Nowruz with the same calendar as the app and check every conversion.
@@ -21,38 +26,44 @@ const SarmayeModel = (() => {
         if(j.y===y && j.m===m+1 && j.d===d){dates.set(key,g.toISOString().slice(0,10));break;}
       }
     }
-    check(dates.has(key));
+    requireField(dates.has(key),location,'تبدیل تاریخ به میلادی ممکن نشد');
     return [key, dates.get(key)];
   }
   async function hash(value) {
     const digest=await crypto.subtle.digest('SHA-256',bytes.encode(JSON.stringify(value)));
     return Array.from(new Uint8Array(digest),n=>n.toString(16).padStart(2,'0')).join('');
   }
-  function unique(rows){
+  function unique(rows,label){
     const ids=new Set();
-    for(const row of rows){
-      check(typeof row.id==='string' && row.id && !ids.has(row.id));
+    for(const [index,row] of rows.entries()){
+      const where=label+' '+(index+1);
+      requireField(typeof row.id==='string' && row.id,where,'شناسه معتبر نیست');
+      requireField(!ids.has(row.id),where,'شناسه تکراری است');
       ids.add(row.id);
     }
     return ids;
   }
   // Accept only structured scalar values. Never pass a source object to the writer.
-  function number(n) {
-    check(typeof n==='number' && Number.isFinite(n) && Math.abs(n)<1e15 &&
-      Number(n.toPrecision(15))===n);
-    return n;
+  function number(n,where,computed=false) {
+    requireField(Number.isFinite(n),where,'عدد معتبر نیست');
+    // Keep source amounts exact. Allow only floating point noise in computed totals.
+    const normalized=Number(n.toPrecision(15));
+    const noise=computed && Math.abs(n-normalized)<=2*Number.EPSILON*Math.abs(n);
+    requireField(Math.abs(n)<1e15 && (normalized===n || noise),where,'دقت عدد برای ارسال کافی نیست');
+    return normalized;
   }
-  const optional = n=> n==null ? null : number(n);
+  const optional = (n,where)=> n==null ? null : number(n,where);
   function collect(scope, salt){
     check(['summary','full'].includes(scope) && ST.schemaVersion===2 && SCHEMA_VERSION===2,'schema');
     const full=scope==='full', now=todayYMD(), end=now.y*12+now.m;
-    const accounts=unique(ST.accounts), loans=unique(ST.loans);
-    unique(ST.tx);
-    validateLoanSchedules(ST);
+    const accounts=unique(ST.accounts,'حساب'), loans=unique(ST.loans,'وام');
+    unique(ST.tx,'تراکنش');
+    try{validateLoanSchedules(ST);}
+    catch{throw new LedgerIssue('برنامهٔ وام یا تخصیص پرداخت به قسط را بررسی کنید.');}
     const aliases=new Map();
     function id(type,key){
-      if(!key)return null;
-      check(typeof key==='string');
+      if(key==null || key==='')return null;
+      requireField(typeof key==='string' || Number.isSafeInteger(key),'ارتباط رکوردها','نوع شناسه معتبر نیست');
       const compound=JSON.stringify([type,key]);
       if(!aliases.has(compound)) aliases.set(compound,{type,compound});
       return aliases.get(compound);
@@ -82,12 +93,17 @@ const SarmayeModel = (() => {
       tables.Transactions=[['id','date_j','date_g','account','direction','amount','nature','category','expense_use','cash_flow','loan','installment','transfer_or_fee']];
     }
     const kinds=['operating','opening','transfer','fx','deposit','loanDisbursement','loanPrincipal','loanUnsplit','revaluation'];
-    let start=end, future=0,unlinked=0;
-    for(const t of ST.tx){
-      const n=natureOf(t), dt=date(t.y,t.m,t.day);
-      check(kinds.includes(n) && ['income','expense'].includes(t.tp) && number(t.a)>=0,'schema');
-      check(!(t.isTransfer && isPnL(t)) && (!t.expenseUse || ['current','durable'].includes(t.expenseUse)));
-      check(!t.loanId || loans.has(t.loanId));
+    let start=end, future=0,unlinked=0,unlinkedLoans=0,missingPrincipal=0;
+    for(const [index,t] of ST.tx.entries()){
+      const where='تراکنش '+(index+1);
+      const n=natureOf(t), dt=date(t.y,t.m,t.day,where);
+      requireField(kinds.includes(n) && ['income','expense'].includes(t.tp),where,'نوع تراکنش پشتیبانی نمی‌شود');
+      requireField(number(t.a,where)>=0,where,'مبلغ منفی است');
+      requireField(!(t.isTransfer && isPnL(t)),where,'انتقال با درآمد یا هزینه تداخل دارد');
+      requireField(!t.expenseUse || ['current','durable'].includes(t.expenseUse),where,'نوع هزینه معتبر نیست');
+      // The core keeps receipts when the original loan is no longer in the list.
+      // Preserve their accounting nature without assigning them to a new loan.
+      if(t.loanId && !loans.has(t.loanId))unlinkedLoans++;
       if(!reportRecorded(t)){future++;continue;}
       if(!accounts.has(t.accId))unlinked++;
       start=Math.min(start,t.y*12+t.m);
@@ -95,33 +111,41 @@ const SarmayeModel = (() => {
         category(t.tp,t.cat),isPnL(t)&&t.tp==='expense'?useKey(t):null,
         cashFlowEntry(t,t.m,t.y),id('l',t.loanId),id('p',t.installmentId),id('tr',t.transferId||t.transferFeeFor)]);
     }
-    const unknown=hasUnknownLoanDebt(), groups=nwGroups();
+    for(const [index,loan] of ST.loans.entries()){
+      if(isSimpleLoan(loan))continue;
+      if(loan.remaining==null){
+        if(loan.active!==false)missingPrincipal++;
+      }else number(loan.remaining,'ماندهٔ وام '+(index+1));
+    }
+    const unknown=hasUnknownLoanDebt() || unlinkedLoans>0 || missingPrincipal>0;
+    const groups=nwGroups();
     tables.Position.push([...asOf,groups.cash,groups.inv,assetsTotal(),loansDebt(),depositLiability(),
       totalLiabilities(),unknown?null:netWorth(),unknown,unpostedDeposits().length,future,ST.smsQueue?.length||0,unlinked]);
-    for(const a of ST.accounts){
-      number(a.initBalance??0);
+    for(const [index,a] of ST.accounts.entries()){
+      const where='حساب '+(index+1);
+      number(a.initBalance??0,where);
       if(full){
         const valuation=valLast(a.id);
         const dt=valuation?.at ? valuation.d : null;
         tables.Accounts.push([id('a',a.id),accKind(a)==='invest'?'invest':'cash_bank',!!a.archived,
-          calcAccBalance(a.id),...(dt?date(dt.y,dt.m,dt.d):[null,null])]);
+          calcAccBalance(a.id),...(dt?date(dt.y,dt.m,dt.d,where):[null,null])]);
       }
     }
-    for(const l of ST.loans){
+    for(const [index,l] of ST.loans.entries()){
+      const where='وام '+(index+1);
       const key=id('l',l.id), simple=isSimpleLoan(l), dues=loanDueItems(l);
       const unallocated=loanInstallments(l.id).filter(g=>!loanGroupAllocations(g).length).length;
-      if(!simple)number(l.remaining);
-      tables.Loans.push([key,simple?'simple':'principal',l.active!==false,simple?null:l.remaining,
-        optional(l.inst),optional(l.paidBefore),l.historicalUnconfirmed?.length||0,
+      tables.Loans.push([key,simple?'simple':'principal',l.active!==false,simple?null:(l.remaining??null),
+        optional(l.inst,where),optional(l.paidBefore,where),l.historicalUnconfirmed?.length||0,
         dues.length?dues.filter(s=>!s.left).length:null,dues.length?dues.filter(s=>s.left).length:null,
         dues.length?dues.reduce((a,s)=>a+s.left,0):null,unallocated]);
-      for(const s of dues)tables.Dues.push([key,id('d',JSON.stringify([l.id,s.id])),...date(s.y,s.m,s.day),
+      for(const s of dues)tables.Dues.push([key,id('d',JSON.stringify([l.id,s.id])),...date(s.y,s.m,s.day,where+'، سررسید'),
         s.a,s.paid,s.left,s.status,simple?null:s.interest]);
     }
     const index=investmentIndex();
     const periods=new Set([end]);
     for(const key of Object.keys(ST.budgetMonths||{})){
-      check(/^1[34]\d{2}_(?:[0-9]|1[01])$/.test(key));
+      requireField(/^1[34]\d{2}_(?:[0-9]|1[01])$/.test(key),'بودجه','دورهٔ ماهانه معتبر نیست');
       const [y,m]=key.split('_').map(Number);
       periods.add(y*12+m);
     }
@@ -137,17 +161,22 @@ const SarmayeModel = (() => {
       const specific=!!ST.budgetMonths?.[y+'_'+m];
       for(const [cat,cap] of Object.entries(budgetsAt(m,y))){
         const key=category('expense',cat), item=breakdown.get(key);
-        tables.Budgets.push([ym,key,number(cap),p>end?null:item?item[3]+item[4]:0,specific?'month':'default']);
+        tables.Budgets.push([ym,key,number(cap,'بودجهٔ '+ym),p>end?null:item?item[3]+item[4]:0,specific?'month':'default']);
       }
       if(p<start||p>end)continue;
       tables.Spending.push(...breakdown.values());
       const {i,e,b}=totals(rows), parts=expenseParts(rows), {principal,unsplit}=homeLoanTotals(rows);
       const interest=sum(rows.filter(t=>t.loanId&&t.installmentId&&isPnL(t)&&t.tp==='expense'));
       const cash=cashFlowSummary(m,y), inv=investMonthRows(m,y,index);
-      check(parts.current+parts.durable===e);
+      requireField(Math.abs(parts.current+parts.durable-e)<=2*Number.EPSILON*Math.abs(e),
+        'گزارش '+ym,'جمع هزینه‌ها تطابق ندارد');
       tables.Monthly.push([ym,!rows.length?'no_records':p===end?'partial':'recorded',i,parts.current,
         parts.durable,e,b,principal,interest,unsplit,b-principal-unsplit,cash.incoming,cash.outgoing,cash.net,
         sum(inv.incoming),sum(inv.outgoing),inv.value.reduce((a,t)=>a+signedAmount(t),0),inv.unresolved,assetsAt(m,y,true)]);
+    }
+    if(unlinkedLoans || missingPrincipal){
+      tables.Quality=[['unlinked_loan_rows','active_loans_missing_principal','warning'],
+        [unlinkedLoans,missingPrincipal,'Loan history is incomplete. Do not infer missing balances or net worth.']];
     }
     tables.Categories.push(...categories.values());
     // Resolve only the typed placeholders created above, never arbitrary strings from the ledger.
@@ -156,10 +185,10 @@ const SarmayeModel = (() => {
       for(let i=0;i<keys.length;i+=200)await Promise.all(keys.slice(i,i+200).map(async k=>{
         k.value=k.type+'_'+(await hash([salt,k.compound])).slice(0,20);
       }));
-      for(const table of Object.values(tables))for(const row of table){
+      for(const [name,table] of Object.entries(tables))for(const [index,row] of table.entries()){
         check(row.length===table[0].length);
         row.forEach((v,i)=>{
-          if(typeof v==='number')number(v);
+          if(typeof v==='number')row[i]=number(v,name+' · '+(index+1)+' · '+table[0][i],true);
           else if(v!==null && typeof v==='object'){check(aliases.get(v.compound)===v);row[i]=v.value;}
           else check(v===null||typeof v==='string'||typeof v==='boolean');
         });
@@ -177,7 +206,8 @@ const SarmayeModel = (() => {
       ['warning','Verify snapshot time. Interest is in expense. Unsplit is outside expense.'],
       ['source','Device ledger. Balances include future entries. History is observed, not reconstructed.']];
     for(const [name,rows] of Object.entries({...tables,History:history}))meta.push(['rows_'+name,rows.length-1]);
+    if(tables.Quality)meta.push(['incomplete_loans',true]);
     return {Meta:meta,...tables,History:history};
   }
-  return {collect,workbook,hash,check,schema};
+  return {collect,workbook,hash,check,schema,LedgerIssue};
 })();

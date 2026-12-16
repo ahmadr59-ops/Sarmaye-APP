@@ -1456,6 +1456,7 @@ html[data-theme="dark"] #bch .part-durable,html[data-theme="dark"] #trend-legend
       <strong id="ai-status"></strong><div id="ai-time"></div>
     </div>
     <p id="ai-error" role="alert"></p>
+    <p id="ai-quality" role="status" hidden></p>
     <a hidden id="ai-file" target="_blank" rel="noopener noreferrer">مشاهدهٔ فایل خصوصی در Google Sheets ↗</a>
     <div class="fg"><label for="ai-level">اطلاعات ارسالی به Sarmaye AI</label>
       <select id="ai-level">
@@ -1464,6 +1465,8 @@ html[data-theme="dark"] #bch .part-durable,html[data-theme="dark"] #trend-legend
       </select>
     </div>
     <p>خلاصه شامل عملکرد ماه‌ها، دسته‌ها، بودجه، دارایی، بدهی، وام و سررسیدهاست. نام‌ها، شمارهٔ حساب و کارت، شرح و متن پیامک ارسال نمی‌شوند. دسته‌های شخصی فقط شناسه دارند.</p>
+    <button class="btn btns" id="ai-check" type="button">بررسی روی این دستگاه بدون ارسال</button>
+    <p id="ai-result" role="status" hidden></p>
     <details class="ux-more" id="ai-setup">
       <summary>تنظیم اولیهٔ Google</summary>
       <div class="fg"><label for="ai-client">شناسهٔ عمومی OAuth از نوع Web</label>
@@ -2147,7 +2150,7 @@ const BANK_STYLE={
 };
 // Fixed id for the auto-created savings account (savings modeled as a transfer, not an expense)
 const SAVINGS_ACC_ID='sav_main';
-const APP_VERSION='v24.62-rc1';
+const APP_VERSION='v24.62.1';
 const SCHEMA_VERSION=2;
 const BANK_LOGO={
   'بانک ملی':'bank-meli.png',
@@ -8289,8 +8292,8 @@ async function checkBridgeAccess(target){
 
 init();
 </script>
-<script defer src="./ai-model.js"></script>
-<script defer src="./ai-drive.js"></script>
-<script defer src="./ai-ui.js"></script>
+<script defer src="./ai-model.js?v=24.62.1"></script>
+<script defer src="./ai-drive.js?v=24.62.1"></script>
+<script defer src="./ai-ui.js?v=24.62.1"></script>
 </body>
 </html>

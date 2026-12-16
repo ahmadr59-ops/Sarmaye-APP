@@ -247,3 +247,54 @@ test('a missing readback cannot falsely confirm a completed batch',async t=>{
   assert.equal(server.writes,1);assert.ok(config.pending&&!config.last);
   server.status=0;await publish();assert.ok(config.last);assert.equal(server.writes,1);
 });
+
+test('older loan receipts survive a missing loan without inferred debt or duplicate payments',async t=>{
+  const {run,model}=fixture(t);
+  run('ST.loans.shift(); ST.loans[0].schedule[0].a=150;validateBackup(ST)');
+  const before=run('JSON.stringify(ST)');
+  for(const scope of ['summary','full']){
+    const data=await model.collect(scope,salt);
+    assert.deepEqual(copy(data.Quality[1].slice(0,2)),[2,0]);
+    assert.deepEqual(copy(data.Monthly[1].slice(5,11)),[2110,7890,600,100,150,7140]);
+    assert.equal(data.Position[1][8],null);
+    assert.equal(data.Position[1][9],true);
+    assert.equal(data.Loans.length,2);
+    const book=model.workbook(data,scope,'2026-12-16T00:00:00Z');
+    assert.equal(book.History[1][4],null);
+    assert.equal(Object.fromEntries(book.Meta).incomplete_loans,true);
+    assert.doesNotMatch(JSON.stringify(book),/secret/);
+  }
+  assert.equal(run('JSON.stringify(ST)'),before);
+});
+
+test('missing principal stays unknown, integer categories are pseudonymous and exact decimals survive',async t=>{
+  const {run,model}=fixture(t);
+  run('ST.loans[0].remaining=null;ST.tx[0].cat=12345678;ST.tx[0].a=0.1;ST.tx[1].a=0.2;validateBackup(ST)');
+  const data=await model.collect('full',salt);
+  assert.equal(data.Loans[1][3],null);
+  assert.equal(data.Quality[1][1],1);
+  assert.equal(data.Transactions[1][5],0.1);
+  assert.doesNotMatch(JSON.stringify(data),/12345678/);
+  run('ST.tx[0].a=1.234567890123456');
+  assert.throws(()=>model.collect('summary',salt),/دقت عدد/);
+});
+
+test('on-device check works offline before consent, reports the failing field and redacts exceptions',async t=>{
+  const {run,w,init,server}=remote(t);
+  const el=id=>w.document.getElementById('ai-'+id);
+  init();
+  Object.defineProperty(w.navigator,'onLine',{value:false,configurable:true});
+  run('ST.tx[1].day=31');
+  await el('check').onclick();
+  assert.match(el('result').textContent,/تراکنش 2.*تاریخ/);
+  run('ST.tx[1].day=2; ST.loans.shift()');
+  await el('check').onclick();
+  assert.match(el('result').textContent,/بدون وام متناظر/);
+  run("nwGroups=()=>{throw Error('secret-financial-text')}");
+  await el('check').onclick();
+  assert.match(el('result').textContent,/خطای داخلی/);
+  assert.doesNotMatch(el('result').textContent,/secret/);
+  assert.equal(server.creates,0);
+  assert.equal(server.writes,0);
+  assert.equal(w.localStorage.length,0);
+});
