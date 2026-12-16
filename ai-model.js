@@ -44,13 +44,16 @@ const SarmayeModel = (() => {
     return ids;
   }
   // Accept only structured scalar values. Never pass a source object to the writer.
-  function number(n,where,computed=false) {
+  function number(n,where) {
     requireField(Number.isFinite(n),where,'عدد معتبر نیست');
-    // Keep source amounts exact. Allow only floating point noise in computed totals.
-    const normalized=Number(n.toPrecision(15));
-    const noise=computed && Math.abs(n-normalized)<=2*Number.EPSILON*Math.abs(n);
-    requireField(Math.abs(n)<1e15 && (normalized===n || noise),where,'دقت عدد برای ارسال کافی نیست');
-    return normalized;
+    return n;
+  }
+  // Serialize only after the core has finished its arithmetic. Use the shortest
+  // round-trip representation of the stored Number if Sheets may round it.
+  function sheetNumber(n,where) {
+    number(n,where);
+    if(Math.abs(n)>=1e15 || Number(n.toPrecision(15))!==n)return String(n);
+    return n;
   }
   const optional = (n,where)=> n==null ? null : number(n,where);
   function collect(scope, salt){
@@ -168,7 +171,12 @@ const SarmayeModel = (() => {
       const {i,e,b}=totals(rows), parts=expenseParts(rows), {principal,unsplit}=homeLoanTotals(rows);
       const interest=sum(rows.filter(t=>t.loanId&&t.installmentId&&isPnL(t)&&t.tp==='expense'));
       const cash=cashFlowSummary(m,y), inv=investMonthRows(m,y,index);
-      requireField(Math.abs(parts.current+parts.durable-e)<=2*Number.EPSILON*Math.abs(e),
+      // Positive expense sums can differ by accumulation order. For integer
+      // amounts in the safe range the two sums must still match exactly.
+      const integerExpenses=rows.every(t=>t.tp!=='expense'||!isPnL(t)||Number.isSafeInteger(t.a));
+      const tolerance=integerExpenses && Number.isSafeInteger(e) ? 0 :
+        (rows.length+2)*Number.EPSILON*Math.abs(e);
+      requireField(Math.abs(parts.current+parts.durable-e)<=tolerance,
         'گزارش '+ym,'جمع هزینه‌ها تطابق ندارد');
       tables.Monthly.push([ym,!rows.length?'no_records':p===end?'partial':'recorded',i,parts.current,
         parts.durable,e,b,principal,interest,unsplit,b-principal-unsplit,cash.incoming,cash.outgoing,cash.net,
@@ -188,7 +196,7 @@ const SarmayeModel = (() => {
       for(const [name,table] of Object.entries(tables))for(const [index,row] of table.entries()){
         check(row.length===table[0].length);
         row.forEach((v,i)=>{
-          if(typeof v==='number')row[i]=number(v,name+' · '+(index+1)+' · '+table[0][i],true);
+          if(typeof v==='number')row[i]=sheetNumber(v,name+' · '+(index+1)+' · '+table[0][i]);
           else if(v!==null && typeof v==='object'){check(aliases.get(v.compound)===v);row[i]=v.value;}
           else check(v===null||typeof v==='string'||typeof v==='boolean');
         });
@@ -202,6 +210,7 @@ const SarmayeModel = (() => {
       ...previous.slice(1).filter(row=>row[0]!==ym),[ym,timestamp,position[4],position[7],position[8]]];
     const meta=[['field','value'],['schema',schema],['scope',scope],['snapshot_utc',timestamp],
       ['app',APP_VERSION],['currency','TOMAN (10 IRR)'],['as_of_j',position[0]],['as_of_g',position[1]],
+      ['amount_encoding','TOMAN amounts can be numbers or numeric text (including exponent notation). Parse both as decimals before summing. Source values reflect app precision.'],
       ['coverage','Recorded entries only. Missing periods and blank cells are unknown.'],
       ['warning','Verify snapshot time. Interest is in expense. Unsplit is outside expense.'],
       ['source','Device ledger. Balances include future entries. History is observed, not reconstructed.']];

@@ -276,7 +276,7 @@ test('missing principal stays unknown, integer categories are pseudonymous and e
   assert.equal(data.Transactions[1][5],0.1);
   assert.doesNotMatch(JSON.stringify(data),/12345678/);
   run('ST.tx[0].a=1.234567890123456');
-  assert.throws(()=>model.collect('summary',salt),/دقت عدد/);
+  assert.equal((await model.collect('full',salt)).Transactions[1][5],'1.234567890123456');
 });
 
 test('on-device check works offline before consent, reports the failing field and redacts exceptions',async t=>{
@@ -297,4 +297,49 @@ test('on-device check works offline before consent, reports the failing field an
   assert.equal(server.creates,0);
   assert.equal(server.writes,0);
   assert.equal(w.localStorage.length,0);
+});
+
+test('row 36 round-trips long decimals and large amounts in summary and full without changing source',async t=>{
+  const {run,api,publish,server}=remote(t);
+  run("while(ST.tx.length<35)post(ST.tx.length+1,'expense',10,'e2');post(36,'income',1,'s1');");
+  for(const amount of [0.1+0.2,1234567.8901234567,1e15,Number.MAX_SAFE_INTEGER,1.234567890123456e-8,120.5]){
+    run('ST.tx[35].a='+amount+';validateBackup(ST)');
+    const source=run('JSON.stringify(ST)');
+    const income=run('totals(reportPeriodRows(8,1405)).i');
+    await publish('summary');
+    const summary=api.decode(server.book).tables;
+    assert.equal(Number(summary.Monthly[1][2]),income);
+    assert.ok(!summary.Transactions);
+    await publish('full');
+    const data=api.decode(server.book).tables;
+    assert.deepEqual(data.Monthly,summary.Monthly);
+    assert.match(Object.fromEntries(data.Meta).amount_encoding,/numeric text/);
+    const value=data.Transactions[36][5];
+    assert.equal(Number(value),amount);
+    assert.equal(typeof value,amount===120.5?'number':'string');
+    assert.equal(Number(data.History[1][2]),run('assetsTotal()'));
+    const writes=server.writes;
+    await publish('full');
+    assert.equal(server.writes,writes);
+    assert.equal(run('JSON.stringify(ST)'),source);
+  }
+});
+
+test('invalid amounts and real expense discrepancies still stop before Google writes',async t=>{
+  const {run,server,publish}=remote(t);
+  for(const value of ['Infinity','NaN','null','"=1+2"','-1']){
+    run('ST.tx[0].a='+value);
+    await assert.rejects(publish('summary'),/تراکنش 1/);
+  }
+  run('ST.tx[0].a=10000;expenseParts=()=>({current:1311,durable:800})');
+  await assert.rejects(publish('full'),/تطابق/);
+  assert.equal(server.creates,0);
+  assert.equal(server.writes,0);
+});
+
+test('long fractional expense series retain the core totals across categories',async t=>{
+  const {run,model}=fixture(t);
+  run("for(let i=0;i<1200;i++)post('decimal'+i,'expense',0.1,'e2',{expenseUse:i%2?'durable':'current'})");
+  const data=await model.collect('summary',salt);
+  assert.equal(Number(data.Monthly[1][5]),run('totals(reportPeriodRows(8,1405)).e'));
 });
