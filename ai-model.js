@@ -95,7 +95,7 @@ const SarmayeModel = (() => {
     const tables={
       Monthly:[['jalali_month','coverage','income','current','durable','expense','surplus','principal','interest_in_expense','unsplit','after_installments','cash_in','cash_out','cash_net','invest_in','invest_out','revaluation','unresolved_invest','assets_observed']],
       Position:[['as_of_j','as_of_g','cash_bank','investments','assets','known_loan_principal','deposits','known_liabilities','net_worth','unknown_principal','unposted_deposits','future_rows_in_balances','sms_pending','unlinked_rows']],
-      Loans:[['loan','tracking','active','principal_left','installment','paid_before','unconfirmed','paid_tracked','open_dues','scheduled_left','unscheduled_receipts']],
+      Loans:[['loan','tracking','active','principal_left','installment','paid_before','unconfirmed','paid_tracked','open_dues','scheduled_left','unscheduled_receipts','principal_confirmed_utc']],
       Dues:[['loan','due','due_j','due_g','amount','paid','left','status','planned_interest']],
       Budgets:[['jalali_month','category','cap','spent','basis']],
       Categories:[['id','type','label']],
@@ -109,7 +109,7 @@ const SarmayeModel = (() => {
     let start=end, future=0,unlinked=0,unlinkedLoans=0,missingPrincipal=0;
     for(const [index,t] of ST.tx.entries()){
       const where='تراکنش '+(index+1);
-      const n=natureOf(t), dt=date(t.y,t.m,t.day,where);
+      const n=t.isTransfer&&!internalLeg(t)?'fx':natureOf(t), dt=date(t.y,t.m,t.day,where);
       requireField(kinds.includes(n) && ['income','expense'].includes(t.tp),where,'نوع تراکنش پشتیبانی نمی‌شود');
       requireField(number(t.a,where)>=0,where,'مبلغ منفی است');
       requireField(!(t.isTransfer && isPnL(t)),where,'انتقال با درآمد یا هزینه تداخل دارد');
@@ -148,10 +148,10 @@ const SarmayeModel = (() => {
       const where='وام '+(index+1);
       const key=id('l',l.id), simple=isSimpleLoan(l), dues=loanDueItems(l);
       const unallocated=loanInstallments(l.id).filter(g=>!loanGroupAllocations(g).length).length;
-      tables.Loans.push([key,simple?'simple':'principal',l.active!==false,simple?null:(l.remaining??null),
+      tables.Loans.push([key,simple?'simple':'principal',l.active!==false,simple?confirmedPrincipal(l)?.value??null:(l.remaining??null),
         optional(l.inst,where),optional(l.paidBefore,where),l.historicalUnconfirmed?.length||0,
         dues.length?dues.filter(s=>!s.left).length:null,dues.length?dues.filter(s=>s.left).length:null,
-        dues.length?dues.reduce((a,s)=>a+s.left,0):null,unallocated]);
+        dues.length?dues.reduce((a,s)=>a+s.left,0):null,unallocated,confirmedPrincipal(l)?new Date(l.bankPrincipal.at).toISOString():null]);
       for(const s of dues)tables.Dues.push([key,id('d',JSON.stringify([l.id,s.id])),...date(s.y,s.m,s.day,where+'، سررسید'),
         s.a,s.paid,s.left,s.status,simple?null:s.interest]);
     }
@@ -197,17 +197,20 @@ const SarmayeModel = (() => {
         [unlinkedLoans,missingPrincipal,'Loan history is incomplete. Do not infer missing balances or net worth.']];
     }
     tables.Categories.push(...categories.values());
-    const simple=ST.loans.filter(l=>isSimpleLoan(l)&&l.active!==false&&loanDueItems(l).some(s=>s.left>0));
+    const simple=ST.loans.filter(l=>isSimpleLoan(l)&&!confirmedPrincipal(l)&&(loanDueItems(l).some(s=>s.left>0)||l.historicalUnconfirmed?.length));
     const allocations=ST.loans.reduce((n,l)=>n+loanInstallments(l.id).filter(g=>!loanGroupAllocations(g).length).length,0);
-    tables.Checks=[['unlinked_accounts','open_simple_loans','payments_without_due','masked_labels','pending_amlak','pending_sarafi','deposit_difference','amlak_utc','sarafi_utc'],
+    tables.Checks=[['unlinked_accounts','unknown_simple_principal','payments_without_due','masked_labels','pending_amlak','pending_sarafi','deposit_difference','amlak_utc','sarafi_utc'],
       [unlinked,simple.length,allocations,masked,ST.amlakOutbox?.length||0,ST.sarafiOutbox?.length||0,
        Number.isFinite(ST.amlakDep?.total)?ST.amlakDep.total-depositLiability():null,
        ...[ST.amlakDep?.at,ST.sarafiAt].map(v=>Number.isSafeInteger(v)&&v>0&&v<8640000000000000?new Date(v).toISOString():null)]];
+    tables.FxFlows=[['month_j','to_exchange','from_exchange']];
     tables.Adjustments=[['month_j','manual_balance_correction','manual_valuation','sarafi','other_revaluation']];
     for(const [ym] of tables.Monthly.slice(1)){
       const [y,m]=ym.split('-').map(Number), amounts=[0,0,0,0];
       for(const t of reportPeriodRows(m-1,y))if(natureOf(t)==='revaluation')
         amounts[t.balanceCorrection?0:t.valManual?1:t.sarafi?2:3]+=signedAmount(t);
+      const fx=reportPeriodRows(m-1,y).filter(t=>t.isTransfer&&!internalLeg(t));
+      tables.FxFlows.push([ym,...['expense','income'].map(tp=>fx.filter(t=>t.tp===tp).reduce((s,t)=>s+t.a,0))]);
       tables.Adjustments.push([ym,...amounts]);
     }
     if(typeof Wealth!=='undefined')Object.assign(tables,Wealth.exportTables());
@@ -232,7 +235,7 @@ const SarmayeModel = (() => {
     const position=tables.Position[1], ym=position[0].slice(0,7);
     const history=[['month_j','observed_utc','assets','known_liabilities','net_worth'],
       ...previous.slice(1).filter(row=>row[0]!==ym),[ym,timestamp,position[4],position[7],position[8]]];
-    const meta=[['field','value'],['schema',schema],['revision','1.1'],['scope',scope],['snapshot_utc',timestamp],
+    const meta=[['field','value'],['schema',schema],['revision','1.2'],['scope',scope],['snapshot_utc',timestamp],
       ['app',APP_VERSION],['currency','TOMAN (10 IRR)'],['as_of_j',position[0]],['as_of_g',position[1]],
       ['amount_encoding','TOMAN amounts can be numbers or numeric text (including exponent notation). Parse both as decimals before summing. Source values reflect app precision.'],
       ['coverage','Recorded entries only. Missing periods and blank cells are unknown.'],

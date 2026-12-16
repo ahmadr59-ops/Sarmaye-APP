@@ -1071,6 +1071,9 @@ html[data-theme="dark"] #bch .part-durable,html[data-theme="dark"] #trend-legend
       <option value="بانک اقتصاد نوین">بانک اقتصاد نوین</option>
       <option value="بانک آینده">بانک آینده</option>
       <option value="سایر">سایر</option>
+      <option value="سرمایه‌گذاری املاک">سرمایه‌گذاری املاک</option>
+      <option value="طلا و سکه">طلا و سکه</option>
+      <option value="بورس">بورس</option>
     </select>
   </div>
   <div class="fg"><label>نام/عنوان حساب (اختیاری)</label><input type="text" id="acc-name" placeholder="مثال: حساب جاری، پس‌انداز"></div>
@@ -2175,7 +2178,7 @@ const BANK_STYLE={
 };
 // Fixed id for the auto-created savings account (savings modeled as a transfer, not an expense)
 const SAVINGS_ACC_ID='sav_main';
-const APP_VERSION='v24.63.0';
+const APP_VERSION='v24.64.0';
 const SCHEMA_VERSION=2;
 const BANK_LOGO={
   'بانک ملی':'bank-meli.png',
@@ -2265,7 +2268,17 @@ function totals(txs){let i=0,e=0;txs.forEach(t=>{if(!isPnL(t))return;if(t.tp==='
 // Archived accounts still hold money — they stay in every calculation and are
 // hidden only from the pickers used to create NEW records.
 function assetsTotal(){return (ST.accounts||[]).reduce((s,a)=>s+calcAccBalance(a.id),0);}
-function loansDebt(){return (ST.loans||[]).reduce((s,l)=>s+(!isSimpleLoan(l)&&l.active!==false?(l.remaining||0):0),0);}
+function principalBasis(l){
+  const payments=ST.tx.filter(t=>t.loanId===l.id).map(t=>[t.id,t.installmentId,t.a,t.tp,t.y,t.m,t.day,t.accId,t.nature,t.allocations]);
+  return JSON.stringify([l.id,l.active,l.paidBefore,l.inst,l.installmentCount,l.schedule,l.historicalUnconfirmed,payments]);
+}
+function confirmedPrincipal(l){
+  const x=l.bankPrincipal;
+  if(!isSimpleLoan(l)||!x||!Number.isSafeInteger(x.value)||x.value<0||x.basis!==principalBasis(l)||
+    !Number.isSafeInteger(x.at)||x.at<=0||x.at>Date.now()+300000)return null;
+  return x;
+}
+function loansDebt(){return (ST.loans||[]).reduce((s,l)=>s+(l.active===false?0:isSimpleLoan(l)?confirmedPrincipal(l)?.value||0:l.remaining||0),0);}
 function debtsTotal(){return loansDebt();} // legacy alias — kept so old call sites keep working
 // Deposit liability is DERIVED from the deposit transactions themselves, so the
 // cash side and the liability side can never drift apart.
@@ -5053,7 +5066,11 @@ async function amlakDepSync(){
     const st=JSON.parse(new TextDecoder().decode(Uint8Array.from(atob(j.content.replace(/\n/g,'')),c=>c.charCodeAt(0))));
     if(epoch!==stateEpoch||stateReplacing)return false;
     if(!st||(st.v!=null&&st.v!==1)||!Number.isFinite(st.deposits)||st.deposits<0||!Number.isSafeInteger(st.at)||st.at>Date.now()+300000||!(st.at>((ST.amlakDep||{}).at||0)))return false;
-    ST.amlakDep={at:st.at,total:st.deposits,list:Array.isArray(st.list)?st.list.slice(0,80):[]};await sv();rDash();return true;
+    const a=st.portfolio;
+    const valid=a&&[a.count,a.covered,a.stale].every(x=>Number.isSafeInteger(x)&&x>=0)&&a.covered+a.stale<=a.count&&
+      (a.covered===0?a.value===null&&a.oldest===null:Number.isSafeInteger(a.value)&&a.value>0&&typeof a.oldest==='string'&&/^\d{4}-\d\d-\d\d$/.test(a.oldest)&&Number.isFinite(Date.parse(a.oldest))&&new Date(a.oldest).toISOString().slice(0,10)===a.oldest);
+    ST.amlakDep={at:st.at,total:st.deposits,list:Array.isArray(st.list)?st.list.filter(x=>x&&Number.isFinite(x.dep)).slice(0,80):[],
+      portfolio:valid?{count:a.count,covered:a.covered,stale:a.stale,oldest:a.oldest,value:a.value}:null};await sv();rDash();return true;
   }catch(e){return false;}
 }
 function depMismatch(){const A=ST.amlakDep;if(!A)return null;const s=depositLiability();const diff=Math.round(A.total-s);
@@ -5064,11 +5081,13 @@ function openDepCompare(){
   const row=(l,r,c)=>`<div style="display:flex;justify-content:space-between;gap:8px;padding:6px 0;border-bottom:1px solid var(--border);font-size:12.5px"><span style="color:var(--t2);min-width:0">${l}</span><b style="white-space:nowrap;color:${c||'var(--t1)'}">${r}</b></div>`;
   const box=(t,inner,tot)=>`<div style="background:var(--bg);border-radius:12px;padding:10px 12px;margin-bottom:9px"><div style="font-size:13.5px;font-weight:800;color:var(--t1);margin-bottom:4px">${t}</div>${inner}<div style="display:flex;justify-content:space-between;padding-top:7px;font-size:13px;font-weight:800"><span>جمع</span><span>${nf(tot)} ت</span></div></div>`;
   const diff=Math.round((A.total||0)-s);
+  if(!A.at){ntf('هنوز گزارشی از املاک دریافت نشده است');return;}
   document.getElementById('depm-body').innerHTML=
-    `<div style="font-size:13px;line-height:1.9;color:var(--t2);margin-bottom:9px">املاک: <b>${nf(A.total||0)}</b> · سرمایه: <b>${nf(s)}</b> · اختلاف: <b style="color:${Math.abs(diff)<1?'var(--gr)':'var(--rd)'}">${Math.abs(diff)<1?'ندارد ✅':(diff>0?'+':'−')+nf(Math.abs(diff))+' ت'}</b>${A.at?'<br>آخرین دریافت از املاک: '+new Date(A.at).toLocaleString('fa-IR'):''}</div>`+
-    box('🏠 قراردادها در «املاک»',(A.list||[]).map(c=>row(esc(c.n||'—'),nf(c.dep||0))).join('')||'<div style="font-size:12.5px;color:var(--t3)">جزئیات ارسال نشده</div>',A.total||0)+
+    `<div style="font-size:13px;line-height:1.9;color:var(--t2);margin-bottom:9px">املاک: <b>${nf(A.total||0)}</b> · سرمایه: <b>${nf(s)}</b> · اختلاف: <b style="color:${Math.abs(diff)<1?'var(--gr)':'var(--rd)'}">${Math.abs(diff)<1?'ندارد ✅':(diff>0?'+':'−')+nf(Math.abs(diff))+' ت'}</b>${A.at?'<br>زمان گزارش املاک: '+new Date(A.at).toLocaleString('fa-IR'):''}</div>`+
+    (Date.now()-A.at>86400000?'<p class="warn">گزارش املاک بیش از یک روز قدمت دارد. پیش از هر اصلاح، وضعیت را از املاک ارسال کنید.</p>':'')+
+    box('🏠 قراردادها در «املاک»',(A.list||[]).map(c=>row(esc(c.n||'—'),nf(c.dep||0)+(c.prt?' (خارج از جمع)':''))).join('')||'<div style="font-size:12.5px;color:var(--t3)">جزئیات ارسال نشده</div>',A.total||0)+
     box('💼 ثبت‌های ودیعه در «سرمایه»',dep.map(t=>row(`${fmtDate(t.day,t.m,t.y)} · ${esc((t.dsc||getCat(t.tp,t.cat).n||'').slice(0,40))}`,(t.tp==='income'?'+':'−')+nf(t.a),t.tp==='income'?'var(--gr)':'var(--rd)')).join('')||'<div style="font-size:12.5px;color:var(--t3)">ثبتی وجود ندارد</div>',s)+
-    (Math.abs(diff)>=1?`<p style="font-size:12.5px;color:var(--t2);line-height:1.9">اگر ودیعه‌ای گرفته یا پس داده‌اید که در سرمایه ثبت نشده، آن را با ➕ ← <b>«پول پیش»</b> (یا در صندوق پیامک، نوع «پول پیش») ثبت کنید؛ نه به‌صورت درآمد یا انتقال. اگر اختلاف درست است (مثلاً ودیعه هنوز کامل دریافت نشده)، «درست است» را بزنید.</p><button class="btn btns" style="margin-bottom:8px" onclick="depOk()">درست است، نادیده بگیر</button>`:'');
+    (Math.abs(diff)>=1&&Date.now()-A.at<=86400000?`<p style="font-size:12.5px;color:var(--t2);line-height:1.9">اگر ودیعه‌ای گرفته یا پس داده‌اید که در سرمایه ثبت نشده، آن را با ➕ ← <b>«پول پیش»</b> (یا در صندوق پیامک، نوع «پول پیش») ثبت کنید؛ نه به‌صورت درآمد یا انتقال. اگر اختلاف درست است (مثلاً ودیعه هنوز کامل دریافت نشده)، «درست است» را بزنید.</p><button class="btn btns" style="margin-bottom:8px" onclick="depOk()">درست است، نادیده بگیر</button>`:'');
   document.getElementById('depm').classList.add('on');
 }
 async function depOk(){const A=ST.amlakDep;if(!A)return;ST.amlakDepOk=A.total+'|'+depositLiability();await sv();cls('depm');rDash();}
@@ -5088,6 +5107,7 @@ function sarafiSpends(list,eu){
     if(!t)ST.tx.push({id:uid(),tp:'expense',cat:sfSpendCat(x.cat),a:Math.round(x.toman),dsc,day:x.date.d,m:x.date.m,y:x.date.y,accId:eu.id,nature:'operating',sfSpend:x.id});
     else Object.assign(t,{a:Math.round(x.toman),dsc,day:x.date.d,m:x.date.m,y:x.date.y,accId:eu.id});});
 }
+let sarafiDataInvalid=false;
 async function sarafiSync(){
   if(!ghOn()||stateReplacing||!storageHealthy)return false;
   const epoch=stateEpoch;
@@ -5098,7 +5118,8 @@ async function sarafiSync(){
     if(st.v!=null&&![1,2].includes(st.v))return false;
     if(st.v===2 && (!Array.isArray(st.spends)||new Set(st.spends.map(x=>x?.id)).size!==st.spends.length||
         st.spends.some(x=>!x?.id||!Number.isFinite(x.toman)||x.toman<=0||!x.date||!Number.isInteger(x.date.y)||x.date.y<1380||x.date.y>=1500||
-          !Number.isInteger(x.date.m)||x.date.m<0||x.date.m>11||!Number.isInteger(x.date.d)||x.date.d<1||x.date.d>jMaxDay(x.date.m,x.date.y))))return false;
+          !Number.isInteger(x.date.m)||x.date.m<0||x.date.m>11||!Number.isInteger(x.date.d)||x.date.d<1||x.date.d>jMaxDay(x.date.m,x.date.y)))){sarafiDataInvalid=true;return false;}
+    sarafiDataInvalid=false;
     const eu=sarafiAcc(true);
     if(Array.isArray(st.spends))sarafiSpends(st.spends,eu);   // v24.28: currency spent abroad = a real expense (before the revaluation)
     const diff=Math.round(st.target-calcAccBalance(eu.id));
@@ -8053,7 +8074,7 @@ function simpleLoanCaption(l){
   return left.length?toFa(left.length)+' قسط باقی‌مانده · '+money(left.reduce((n,s)=>n+s.left,0)):
     'همه اقساط ثبت‌شده پرداخت شده‌اند'+(l.paidBefore!=null?' · مجموع '+toFa(l.paidBefore+paid)+' قسط':'');
 }
-function hasUnknownLoanDebt(){return (ST.loans||[]).some(l=>isSimpleLoan(l)&&(loanDueItems(l).some(s=>s.left>0)||(l.historicalUnconfirmed||[]).length>0));}
+function hasUnknownLoanDebt(){return (ST.loans||[]).some(l=>isSimpleLoan(l)&&!confirmedPrincipal(l)&&(loanDueItems(l).some(s=>s.left>0)||(l.historicalUnconfirmed||[]).length>0));}
 function loanInputInteger(id,optional=false){
   const raw=normalizeMatch(document.getElementById(id).value).replace(/[,٬\s]/g,'');
   if(optional&&!raw)return null;
@@ -8217,7 +8238,7 @@ function loanOverviewHtml(l){
   <h3>${esc(l.n)}</h3>${l.bank?`<p class="ux-note">${esc(l.bank)}</p>`:''}<p class="loan-progress-caption">${toFa(progress.paid)} از ${toFa(progress.total)} قسط پرداخت‌شده${progress.knownHistory?'':' در برنامه ثبت‌شده'}</p>
   <div class="loan-summary-grid"><div><small>اقساط باقی‌مانده</small><b>${toFa(progress.remaining)} قسط</b></div><div><small>جمع اقساط باقی‌مانده</small><b>${money(left)}</b></div></div>
   ${next?`<div class="loan-next"><span>${next.isDue?'اولین قسط سررسیدشده':'قسط بعدی'} · ${fmtDate(next.day,next.m,next.y)}</span><b>${money(next.left)}</b></div>`:'<p class="ux-note">همه اقساط این برنامه پرداخت شده‌اند.</p>'}
-  <details class="ux-more"><summary>اطلاعات مالی و سابقه</summary>${uxRow('پرداخت‌های ثبت‌شده در اپ',money(receipts))}${!isSimpleLoan(l)?uxRow('مانده اصل ثبت‌شده',money(l.remaining)):''}<p class="ux-note">جمع اقساط، مانده اصل وام نیست. مبلغ پرداخت‌های قبل از شروع پیگیری حدس زده نمی‌شود.${progress.knownHistory?' تعداد پرداخت‌های قبلی در پیشرفت لحاظ شده است.':' پیشرفت فقط مربوط به برنامه ثبت‌شده است؛ سابقه قبل از آن نامعلوم است.'} ثبت قسط، برداشت از حساب را فقط یک بار انجام می‌دهد.</p></details></section>`;
+  <details class="ux-more"><summary>اطلاعات مالی و سابقه</summary>${uxRow('پرداخت‌های ثبت‌شده در اپ',money(receipts))}${!isSimpleLoan(l)?uxRow('مانده اصل ثبت‌شده',money(l.remaining)):confirmedPrincipal(l)?uxRow('اصل اعلامی طبق بانک',money(l.bankPrincipal.value)):''}<p class="ux-note">جمع اقساط، مانده اصل وام نیست. مبلغ پرداخت‌های قبل از شروع پیگیری حدس زده نمی‌شود.${progress.knownHistory?' تعداد پرداخت‌های قبلی در پیشرفت لحاظ شده است.':' پیشرفت فقط مربوط به برنامه ثبت‌شده است؛ سابقه قبل از آن نامعلوم است.'} ثبت قسط، برداشت از حساب را فقط یک بار انجام می‌دهد.</p></details></section>`;
 }
 function loanDueCardHtml(l,s){
   const title=s.number?'قسط '+toFa(s.number):'قسط برنامه '+toFa(loanPlan(l).findIndex(x=>x.id===s.id)+1);
@@ -8383,9 +8404,9 @@ async function checkBridgeAccess(target){
 
 init();
 </script>
-<script defer src="./ai-model.js?v=24.63.0"></script>
-<script defer src="./wealth.js?v=24.63.0"></script>
-<script defer src="./ai-drive.js?v=24.63.0"></script>
-<script defer src="./ai-ui.js?v=24.63.0"></script>
+<script defer src="./ai-model.js?v=24.64.0"></script>
+<script defer src="./wealth.js?v=24.64.0"></script>
+<script defer src="./ai-drive.js?v=24.64.0"></script>
+<script defer src="./ai-ui.js?v=24.64.0"></script>
 </body>
 </html>

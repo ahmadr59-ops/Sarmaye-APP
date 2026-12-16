@@ -436,3 +436,69 @@ test('SMS imports in bounded groups, saves before cleanup, and retries delete wi
   run("sv=async()=>{throw Error('offline')}");
   await run('smsInboxPull(false)');assert.equal(deleted,12);
 });
+
+test('a single investment can be repriced by the complete dated Amlak stake, never in addition to its book balance',async t=>{
+  const {run,w,model}=fixture(t);
+  const a={count:2,covered:2,oldest:'2026-10-01',value:9000,stale:0,private:'secret-tenant'};
+  const st={at:Date.now(),v:1,deposits:300,portfolio:a};
+  w.fake=async()=>({ok:true,json:async()=>({content:Buffer.from(JSON.stringify(st)).toString('base64')})});
+  run("ghOn=()=>true;ghSchedule=()=>{};ghFetch=fake;rDash=()=>{}");
+  assert.ok(await run('amlakDepSync()'));
+  assert.equal(run("Wealth.exportTables().Valuation[1][1]"),null);
+  run("ST.wealth={positions:[{id:'secret-B',code:'PROPERTY',band:31}]}");
+  const data=await model.collect('full',salt);
+  assert.equal(data.Valuation[1][1],10140+9000);
+  assert.equal(data.Audit[1][8],true);
+  assert.equal(data.Position[1][4],10740);
+  assert.equal(data.Liquidity[4][2],0);
+  assert.doesNotMatch(JSON.stringify(data),/secret-tenant/);
+  st.at++;a.count++;
+  assert.ok(await run('amlakDepSync()'));
+  assert.equal(run('Wealth.exportTables().Valuation[1][1]'),null);
+  run("ST.amlakDep.portfolio.count=2;ST.amlakDep.portfolio.oldest='2026-09-16'");
+  assert.equal(run('Wealth.exportTables().Valuation[1][1]'),null);
+  run("ST.amlakDep.portfolio.oldest='2026-10-01';ST.amlakDep.at=Date.now()-86400001");
+  assert.equal(run('Wealth.exportTables().Valuation[1][1]'),null);
+});
+test('bank principal snapshot updates known liabilities without a posting and expires on payment edits',async t=>{
+  const {run,model}=fixture(t);
+  const before=run('JSON.stringify(ST.tx)');
+  run('const simple=ST.loans[1];simple.bankPrincipal={value:210,at:Date.now(),basis:principalBasis(simple)}');
+  const data=await model.collect('summary',salt);
+  assert.equal(data.Position[1][8],10740-2400-210-500);
+  assert.equal(data.Loans[2][3],210);
+  assert.equal(data.Checks[1][1],0);
+  assert.equal(run('JSON.stringify(ST.tx)'),before);
+  run("ST.tx.find(x=>x.loanId===simple.id).a++");
+  assert.ok(run("hasUnknownLoanDebt()"));
+  assert.equal(run('loansDebt()'),2400);
+});
+test('FX, unknown categories, duplicate candidates and broken transfers are distinct and audit is read only',async t=>{
+  const {run,model}=fixture(t);
+  run("post('fx','expense',50,'transfer',{isTransfer:true,transferId:'fx_2'});post('a','expense',90,'transfer',{isTransfer:true});post('b','expense',1200,'e2');post('c','expense',70,'lost')");
+  const before=run('JSON.stringify(ST)');
+  const data=await model.collect('full',salt);
+  assert.equal(data.Transactions.at(-4)[6],'fx');
+  assert.equal(data.FxFlows[1][1],50);
+  assert.equal(data.Audit[1][0],1);
+  assert.ok(data.Audit[1][1]>=1);
+  assert.equal(data.Audit[1][2],1);
+  assert.equal(run('JSON.stringify(ST)'),before);
+});
+test('past flow prices have a three day limit and a missing current close stays missing',t=>{
+  const {run}=fixture(t);
+  run("ST.tx=ST.tx.slice(0,1);const prices={latest:{},manual:{},history:{USD:{'2026-11-19':100,'2026-12-15':300}}}");
+  const r=run('Wealth.converted(prices)[1]');
+  assert.equal(r[2],100);assert.equal(r[9],null);assert.equal(r[10],1);assert.equal(r[11],3);
+  assert.equal(run('ST.tx[0].day=2;Wealth.converted(prices)[1][2]'),null);
+});
+test('Emami coin requires a fresh direct feed and a whole quantity, preserving book assets',t=>{
+  const {run}=fixture(t);
+  run("const n=Date.now();const quote={source:'TGJU',stale:false,proxy:false,fetchedMs:n,toman:120000000};const board={v:2,updatedMs:n,updatedAt:new Date(Math.floor(n/1000)*1000).toISOString(),rates:{SEKE:quote}};const actual=gToJ(...new Intl.DateTimeFormat('sv-SE',{timeZone:'Asia/Tehran'}).format(n).split('-').map(Number));today=()=>({...actual});");
+  assert.equal(run('Wealth.reconcile({},board).SEKE.v'),120000000);
+  assert.equal(run("quote.stale=true;Wealth.reconcile({},board).SEKE"),undefined);
+  run("quote.stale=false;const cache={latest:Wealth.reconcile({},board),history:{},manual:{}};ST.wealth={positions:[{id:'secret-B',code:'SEKE',qty:2}]}");
+  assert.equal(run('Wealth.plan(cache).accounts[1].live'),240000000);
+  assert.equal(run('ST.wealth.positions[0].qty=2.5;Wealth.plan(cache).accounts[1].live'),null);
+  assert.equal(run('assetsTotal()'),10740);
+});
