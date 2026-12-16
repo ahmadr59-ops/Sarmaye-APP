@@ -71,16 +71,26 @@ const SarmayeModel = (() => {
       if(!aliases.has(compound)) aliases.set(compound,{type,compound});
       return aliases.get(compound);
     }
-    const labels=new Set([...Object.values(def().cats).flat(),...Object.values(SYS_CATS)].map(c=>c.n));
+    // Configured labels only. Never fall back to a description or a raw category key.
+    let masked=0;
+    function label(name){
+      if(typeof name!=='string'||!name.trim())return null;
+      const clean=name.trim().normalize('NFKC').replace(/[\u0000-\u001f\u007f\u202a-\u202e\u2066-\u2069]/g,'');
+      if(clean.length>100||/^[=+@-]|https?:\/\/|@|(?:^|\s)رمز|شماره حساب|شماره کارت|کد تأیید/i.test(clean)||clean.replace(/\D/gu,'').length>=6||(clean.match(/\p{Nd}/gu)||[]).length>=6){
+        masked++;return null;
+      }
+      return clean;
+    }
     const categories=new Map();
     function category(tp,key){
       const token=id(tp==='income'?'ic':'ec',key);
       if(token && !categories.has(token)){
         const name=ST.cats[tp].find(c=>c.id===key)?.n || (Object.hasOwn(SYS_CATS,key)?SYS_CATS[key].n:null);
-        categories.set(token,[token,tp,labels.has(name)?name:null]);
+        categories.set(token,[token,tp,label(name)]);
       }
       return token;
     }
+    for(const tp of ['income','expense'])for(const c of ST.cats[tp])category(tp,c.id);
     const asOf=date(now.y,now.m,now.d);
     const tables={
       Monthly:[['jalali_month','coverage','income','current','durable','expense','surplus','principal','interest_in_expense','unsplit','after_installments','cash_in','cash_out','cash_net','invest_in','invest_out','revaluation','unresolved_invest','assets_observed']],
@@ -88,7 +98,7 @@ const SarmayeModel = (() => {
       Loans:[['loan','tracking','active','principal_left','installment','paid_before','unconfirmed','paid_tracked','open_dues','scheduled_left','unscheduled_receipts']],
       Dues:[['loan','due','due_j','due_g','amount','paid','left','status','planned_interest']],
       Budgets:[['jalali_month','category','cap','spent','basis']],
-      Categories:[['id','type','standard_label']],
+      Categories:[['id','type','label']],
       Spending:[['jalali_month','category','income','current','durable']]
     };
     if(full){
@@ -187,6 +197,20 @@ const SarmayeModel = (() => {
         [unlinkedLoans,missingPrincipal,'Loan history is incomplete. Do not infer missing balances or net worth.']];
     }
     tables.Categories.push(...categories.values());
+    const simple=ST.loans.filter(l=>isSimpleLoan(l)&&l.active!==false&&loanDueItems(l).some(s=>s.left>0));
+    const allocations=ST.loans.reduce((n,l)=>n+loanInstallments(l.id).filter(g=>!loanGroupAllocations(g).length).length,0);
+    tables.Checks=[['unlinked_accounts','open_simple_loans','payments_without_due','masked_labels','pending_amlak','pending_sarafi','deposit_difference','amlak_utc','sarafi_utc'],
+      [unlinked,simple.length,allocations,masked,ST.amlakOutbox?.length||0,ST.sarafiOutbox?.length||0,
+       Number.isFinite(ST.amlakDep?.total)?ST.amlakDep.total-depositLiability():null,
+       ...[ST.amlakDep?.at,ST.sarafiAt].map(v=>Number.isSafeInteger(v)&&v>0&&v<8640000000000000?new Date(v).toISOString():null)]];
+    tables.Adjustments=[['month_j','manual_balance_correction','manual_valuation','sarafi','other_revaluation']];
+    for(const [ym] of tables.Monthly.slice(1)){
+      const [y,m]=ym.split('-').map(Number), amounts=[0,0,0,0];
+      for(const t of reportPeriodRows(m-1,y))if(natureOf(t)==='revaluation')
+        amounts[t.balanceCorrection?0:t.valManual?1:t.sarafi?2:3]+=signedAmount(t);
+      tables.Adjustments.push([ym,...amounts]);
+    }
+    if(typeof Wealth!=='undefined')Object.assign(tables,Wealth.exportTables());
     // Resolve only the typed placeholders created above, never arbitrary strings from the ledger.
     return (async()=>{
       const keys=[...aliases.values()];
@@ -208,7 +232,7 @@ const SarmayeModel = (() => {
     const position=tables.Position[1], ym=position[0].slice(0,7);
     const history=[['month_j','observed_utc','assets','known_liabilities','net_worth'],
       ...previous.slice(1).filter(row=>row[0]!==ym),[ym,timestamp,position[4],position[7],position[8]]];
-    const meta=[['field','value'],['schema',schema],['scope',scope],['snapshot_utc',timestamp],
+    const meta=[['field','value'],['schema',schema],['revision','1.1'],['scope',scope],['snapshot_utc',timestamp],
       ['app',APP_VERSION],['currency','TOMAN (10 IRR)'],['as_of_j',position[0]],['as_of_g',position[1]],
       ['amount_encoding','TOMAN amounts can be numbers or numeric text (including exponent notation). Parse both as decimals before summing. Source values reflect app precision.'],
       ['coverage','Recorded entries only. Missing periods and blank cells are unknown.'],
@@ -218,5 +242,5 @@ const SarmayeModel = (() => {
     if(tables.Quality)meta.push(['incomplete_loans',true]);
     return {Meta:meta,...tables,History:history};
   }
-  return {collect,workbook,hash,check,schema,LedgerIssue};
+  return {collect,workbook,hash,check,schema,LedgerIssue,date};
 })();

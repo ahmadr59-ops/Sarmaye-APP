@@ -18,7 +18,7 @@ function fixture(t){
   Object.defineProperty(w.document,'hidden',{value:false,configurable:true});
   Object.defineProperty(w,'isSecureContext',{value:true});
   w.navigator.locks={request:(_,fn)=>fn()};
-  run(code);run(read('ai-model.js'));run(read('ai-drive.js'));
+  run(code);run(read('ai-model.js'));run(read('wealth.js'));run(read('ai-drive.js'));
   run(`
     today=()=>({y:1405,m:9,d:25,wd:'چهارشنبه'});
     ST=def();ST.schemaVersion=2;
@@ -342,4 +342,97 @@ test('long fractional expense series retain the core totals across categories',a
   run("for(let i=0;i<1200;i++)post('decimal'+i,'expense',0.1,'e2',{expenseUse:i%2?'durable':'current'})");
   const data=await model.collect('summary',salt);
   assert.equal(Number(data.Monthly[1][5]),run('totals(reportPeriodRows(8,1405)).e'));
+});
+
+test('both scopes carry configured labels, unused labels and renamed labels without serving sensitive text',async t=>{
+  const {run,model}=fixture(t);
+  run("ST.cats.expense.push({id:'extra',n:'آموزش زبان'},{id:'mask',n:'۶۰۳۷-۹۹۹۹-۱۲۳۴-۱۲۳۴'}); ST.cats.expense.find(c=>c.id==='e2').n='سفر خانوادگی'");
+  for(const scope of ['summary','full']){
+    const data=await model.collect(scope,salt);
+    assert.ok(data.Categories.some(r=>r[2]==='آموزش زبان'));
+    assert.ok(data.Spending.some(row=>data.Categories.find(c=>c[0]===row[1])?.[2]==='سفر خانوادگی'));
+    assert.equal(data.Checks[1][3],2);
+    assert.doesNotMatch(JSON.stringify(data),/secret|۶۰۳۷/);
+    assert.equal(data.Adjustments[1][4],100);
+  }
+});
+test('cash scenario is cumulative, uses only remaining dues, and never invents loan principal',async t=>{
+  const {run,model}=fixture(t);
+  run("ST.wealth={monthly:3000,positions:[{id:'secret-B',band:7}]}; ST.tx[0].accId='missing'");
+  const data=await model.collect('summary',salt);
+  assert.equal(data.Checks[1][0],1);
+  assert.equal(data.Liquidity[1][2],0);
+  assert.equal(data.Liquidity[3][2],600);
+  assert.equal(data.Liquidity[4][3],250);
+  assert.equal(data.Liquidity[4][6],140+600-250-3000);
+  assert.equal(data.Position[1][8],null);
+  run("post('f','income',1000,'s1',{day:29})");
+  assert.equal(run("Wealth.exportTables().Liquidity[4][6]"),null);
+});
+test('daily USD and gold use each posting date, do not recast internal transfers and keep incomplete totals unknown',t=>{
+  const {run}=fixture(t);
+  run("ST.tx[1].day=2");
+  const rows=run("Wealth.converted({manual:{},latest:{},history:{USD:{'2026-11-22':100,'2026-11-23':200,'2026-11-27':100,'2026-11-28':100,'2026-12-16':400}}})");
+  assert.equal(rows[1][2],100);
+  assert.equal(rows[1][3],7.1);
+  assert.equal(rows[1][4],8);
+  assert.equal(rows[1][9],10740/400);
+  assert.equal(rows[2][2],null);
+  assert.equal(rows[2][9],null);
+});
+test('market units, Sarafi v3.1 board, stale records, excessive differences, history and manual override',t=>{
+  const {run,w}=fixture(t),m=run('Wealth');
+  const at=Date.now(),timestamp=new Date(at).toISOString();
+  const day=new Intl.DateTimeFormat('sv-SE',{timeZone:'Asia/Tehran'}).format(at);
+  const x={symbol:'USD_IRR_FREE',timestamp,price:1500000,currency:'IRR',unit:'unit',unit_size:1,source:'tgju',stale:false};
+  const parse=x=>m.parseLatest({data:{categories:{all:[x]}}});
+  assert.equal(parse(x).USD.v,150000);
+  assert.ok(!parse({...x,stale:true}).USD&&!parse({...x,currency:'IRT'}).USD);
+  const feed={v:1,updatedAt:new Date(Math.floor(at/1000)*1000).toISOString(),updatedMs:at,rates:{USD:{source:'TGJU',toman:150000}}};
+  assert.equal(m.reconcile(parse(x),feed).USD.board,true);
+  assert.equal(m.reconcile({},feed).USD,undefined);
+  feed.rates.USD.toman=100000;
+  assert.equal(m.reconcile(parse(x),feed).USD,undefined);
+  const history={meta:{symbol:x.symbol,unit:'toman',currency:'IRT',interval:'1d'},data:[{t_tehran:'2026-01-03T00:00:00+03:30',low:125000,high:150000,close:130000}]};
+  assert.equal(m.parseHistory('USD',history)['2026-01-03'],130000);
+  history.meta.currency='IRR';assert.throws(()=>m.parseHistory('USD',history));
+  w.localStorage.setItem('srm-prices-v1',JSON.stringify({manual:{USD:{'2026-12-16':{day:'2026-12-16',at,v:100000,source:'manual'}}},latest:{USD:{day,at,v:150000,source:'tgju'}},history:{}}));
+  run("ST.wealth={positions:[{id:'secret-B',code:'USD',qty:5,band:1}]}");
+  assert.equal(m.exportTables().Valuation[1][1],10140+500000);
+  assert.equal(run("assetsTotal()"),10740);
+});
+test('Sarafi v2 payload from v3.1 preserves overpayment, avoids duplicate posting and ignores stale status',async t=>{
+  const {run,w}=fixture(t);
+  const st={v:2,at:Date.now(),target:12500,ready:true,byCur:{EUR:{amt:100,mkt:120,value:12000,cost:11000}},spends:[]};
+  w.__read=async()=>({ok:true,json:async()=>({content:Buffer.from(JSON.stringify(st)).toString('base64')})});
+  run("ghOn=()=>true;ghSchedule=()=>{};ghFetch=__read;rDash=()=>{}");
+  assert.ok(await run('sarafiSync()'));
+  assert.equal(await run('sarafiSync()'),false);
+  assert.equal(run('ST.tx.filter(t=>t.sarafi).length'),1);
+  assert.equal(run("Wealth.plan({manual:{},latest:{},history:{EUR:{'2026-12-16':130}}}).estimated"),10740+13500);
+  st.at++;st.spends=[{id:'invalid',date:{},toman:100}];
+  assert.equal(await run('sarafiSync()'),false);
+  assert.equal(run('ST.tx.filter(t=>t.sarafi).length'),1);
+  assert.ok(!run("Object.hasOwn(rentPayload({date:{},txt:'raw'}),'txt')"));
+});
+test('SMS imports in bounded groups, saves before cleanup, and retries delete without another import',async t=>{
+  const {run,w}=fixture(t);
+  const list=Array.from({length:6},(_,i)=>({name:i+'.txt',size:80,type:'file',sha:'a'.repeat(40)}));
+  let parallel=0,peak=0,deleted=0;
+  w.__pull=async(path,opt)=>{
+    if(path==='/contents/sms')return {ok:true,json:async()=>list};
+    if(opt.method==='DELETE'){
+      assert.ok(run('writes')>0);
+      deleted++;return {ok:false,status:409};
+    }
+    peak=Math.max(peak,++parallel);
+    await new Promise(r=>setTimeout(r,5));parallel--;
+    return {ok:true,text:async()=>path};
+  };
+  run("ghOn=()=>true;ghFetch=__pull;rDash=()=>{};let writes=0;sv=async()=>{writes++};let seen=new Set();smsImport=s=>{const added=seen.has(s)?0:1;seen.add(s);return{added}}");
+  assert.equal(await run('smsInboxPull(false)'),6);
+  assert.equal(peak,4);assert.equal(run('writes'),2);assert.equal(deleted,6);
+  assert.equal(await run('smsInboxPull(false)'),0);
+  run("sv=async()=>{throw Error('offline')}");
+  await run('smsInboxPull(false)');assert.equal(deleted,12);
 });

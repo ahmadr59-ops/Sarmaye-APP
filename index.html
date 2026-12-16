@@ -642,6 +642,11 @@ html[data-theme="dark"] #bch .part-durable,html[data-theme="dark"] #trend-legend
         <span class="stt-info"><strong>پشتیبان و بازیابی</strong><span id="more-backup-status">ساخت نسخه یا بازگرداندن اطلاعات</span></span>
         <span class="stt-arrow" aria-hidden="true">‹</span>
       </button>
+      <button type="button" class="stt-row" id="wealth-open" disabled>
+        <span class="stt-ic" style="background:linear-gradient(145deg,#158168,#1656A6)" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M3 3v18h18M6 15l5-6 4 3 6-8M16 4h5v5"/></svg></span>
+        <span class="stt-info"><strong>ثروت و نقدینگی</strong><span>بازار، ارزش روز، تعهدات و بررسی دفتر</span></span>
+        <span class="stt-arrow" aria-hidden="true">‹</span>
+      </button>
       <button type="button" class="stt-row" id="ai-open" disabled>
         <span class="stt-ic" style="background:linear-gradient(145deg,#168C89,#144DA6)" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M10 3c1 6 2 8 8 9-6 1-7 3-8 9-1-6-2-8-8-9 6-1 7-3 8-9ZM19 2v6m-3-3h6"/></svg></span>
         <span class="stt-info"><strong>اتصال به هوش مصنوعی</strong><span id="ai-label">در دسترس نیست</span></span>
@@ -943,7 +948,7 @@ html[data-theme="dark"] #bch .part-durable,html[data-theme="dark"] #trend-legend
       <li><b>Format Date</b> ← Current Date ← Custom: <code>yyyyMMdd-HHmmss-SSS</code></li>
       <li><b>Get Contents of URL</b> ← <code id="sms-inbox-url" dir="ltr">https://api.github.com/repos/OWNER/REPOSITORY/contents/sms/</code> + <b>Formatted Date</b> + <code>.txt</code> ← Method: <b>PUT</b> ← Headers: <code dir="ltr">Authorization</code> = <code dir="ltr">Bearer توکن</code> ← Request Body: <b>JSON</b>: <code>message</code> = <code>sms</code> ، <code>content</code> = <b>Base64 Encoded</b></li>
     </ol>
-    OWNER و REPOSITORY باید مربوط به مخزن خودتان باشند؛ اگر اتصال GitHub تنظیم شده باشد، آدرس بالا از همان تنظیمات پر می‌شود. با بازشدن اپ و برقراری اتصال، پیامک‌های تازه بررسی می‌شوند.</div>
+    فقط مخزن خصوصی جداگانه را انتخاب کنید. Base64 رمزنگاری نیست و پیامک حتی پس از حذف فایل در تاریخچهٔ Git باقی می‌ماند. پیام رمز یک‌بارمصرف را در میان‌بر کنار بگذارید. اگر اتصال GitHub تنظیم شده باشد، آدرس بالا از همان تنظیمات پر می‌شود. با بازشدن اپ و برقراری اتصال، پیامک‌های تازه بررسی می‌شوند.</div>
     <button class="btn btns" id="smspull-btn" style="margin-top:6px;font-size:12.5px" onclick="smsInboxPull(true)">🔄 بررسی پیامک‌های رسیده از Shortcut</button>
     <div id="smspull-st" style="display:none;font-size:13px;font-weight:600;line-height:1.9;border-radius:10px;padding:8px 10px;margin-top:6px"></div></details>
 
@@ -1449,6 +1454,26 @@ html[data-theme="dark"] #bch .part-durable,html[data-theme="dark"] #trend-legend
 
 <div class="ov" id="ledgerm" role="dialog" aria-modal="true" aria-labelledby="ledger-title"><div class="mdl"><div class="mh"></div><h2 id="ledger-title"></h2><section id="category-history" hidden aria-label="روند هزینهٔ دسته"></section><p id="ledger-bench" class="ux-note" hidden></p><div id="expense-split" hidden></div><p id="ledger-summary" class="ux-note"></p><div id="ledger-list"></div><button id="ledger-more" class="btn btns" onclick="ledgerLimit+=80;renderLedger()">نمایش بیشتر</button><button class="btn btns" onclick="cls('ledgerm')">بستن</button></div></div>
 <div class="ov" id="txdetailm" role="dialog" aria-modal="true" aria-labelledby="txdetail-title"><div class="mdl"><div class="mh"></div><h2 id="txdetail-title">جزئیات تراکنش</h2><div id="txdetail-body"></div><div class="ux-actions"><button id="txdetail-edit" class="btn btnp" onclick="editDetailedTx()">ویرایش</button><button id="txdetail-repeat" class="btn btns" onclick="repeatTransaction(detailTxId)">ثبت مشابه با تاریخ امروز</button></div><button class="btn btns" onclick="cls('txdetailm')">بستن</button></div></div>
+<style>
+#wm .mdl{line-height:1.85;font-size:13px;overflow-wrap:anywhere}
+#wm .wrow,#wm .whead{display:flex;justify-content:space-between;align-items:center;gap:8px}
+#wm .wrow{padding:7px 0;border-bottom:1px solid var(--border)}
+#wm .wrow b{text-align:left;font-variant-numeric:tabular-nums}
+#wm .whead h2{margin:0}#wm .whead{margin-bottom:14px}
+#wm small,#wm p{color:var(--t2);font-size:12px}
+#wm details{padding:12px 0;border-top:1px solid var(--border)}
+#wm summary{cursor:pointer;font-size:14px;font-weight:800;color:var(--pr)}
+#wm .wbox{background:var(--bg);border-radius:16px;padding:8px 14px;margin:12px 0}
+#wm .wfields{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px;margin:10px 0}
+#wm :is(input:not([type=checkbox]),select){width:100%;min-width:0;font-size:16px;padding:9px 5px;color:var(--t1);background:var(--bg);border:1px solid var(--border);border-radius:10px}
+#wm button.btn{margin:6px 0;font-size:13px}
+#wm .wlink{background:none;color:var(--pr);border:none;font:inherit;cursor:pointer;padding:7px 0;text-align:right}
+#wm [role=status]{color:var(--pr);font-weight:700}
+#wm .warn{color:var(--rd)}
+</style>
+<div class="ov" id="wm" role="dialog" aria-modal="true" aria-labelledby="wm-title"><div class="mdl">
+<div class="whead"><h2 id="wm-title">ثروت و نقدینگی</h2><button class="x-close" aria-label="بستن" onclick="cls('wm')">×</button></div>
+<div role="status" id="wm-status"></div><div id="wm-body"></div></div></div>
 <div class="ov" id="aim" role="dialog" aria-modal="true" aria-labelledby="ai-title">
   <div class="mdl">
     <div class="ai-row"><h2 id="ai-title" style="margin:0">اتصال به هوش مصنوعی</h2><button id="ai-close" class="x-close" aria-label="بستن" type="button" onclick="cls('aim')">✕</button></div>
@@ -1460,11 +1485,11 @@ html[data-theme="dark"] #bch .part-durable,html[data-theme="dark"] #trend-legend
     <a hidden id="ai-file" target="_blank" rel="noopener noreferrer">مشاهدهٔ فایل خصوصی در Google Sheets ↗</a>
     <div class="fg"><label for="ai-level">اطلاعات ارسالی به Sarmaye AI</label>
       <select id="ai-level">
-        <option value="summary">خلاصه و تعهدات</option>
-        <option value="full">خلاصه، حساب‌ها و ریزتراکنش‌ها</option>
+        <option value="summary">تحلیل استاندارد · خلاصه و تعهدات</option>
+        <option value="full">تحلیل پیشرفته · خلاصه، حساب‌ها و ریزتراکنش‌ها</option>
       </select>
     </div>
-    <p>خلاصه شامل عملکرد ماه‌ها، دسته‌ها، بودجه، دارایی، بدهی، وام و سررسیدهاست. نام‌ها، شمارهٔ حساب و کارت، شرح و متن پیامک ارسال نمی‌شوند. دسته‌های شخصی فقط شناسه دارند.</p>
+    <p>خلاصه شامل عملکرد ماه‌ها، دسته‌ها، بودجه، دارایی، بدهی، وام و سررسیدهاست. هر دو حالت شامل نام همهٔ دسته‌های شخصی و پیش‌فرض هستند. نام حساس را پیش از اتصال تغییر دهید. نام حساب، شمارهٔ کارت و حساب، شرح و متن پیامک ارسال نمی‌شوند.</p>
     <button class="btn btns" id="ai-check" type="button">بررسی روی این دستگاه بدون ارسال</button>
     <p id="ai-result" role="status" hidden></p>
     <details class="ux-more" id="ai-setup">
@@ -2150,7 +2175,7 @@ const BANK_STYLE={
 };
 // Fixed id for the auto-created savings account (savings modeled as a transfer, not an expense)
 const SAVINGS_ACC_ID='sav_main';
-const APP_VERSION='v24.62.2';
+const APP_VERSION='v24.63.0';
 const SCHEMA_VERSION=2;
 const BANK_LOGO={
   'بانک ملی':'bank-meli.png',
@@ -4116,7 +4141,7 @@ async function smsqSaveImpl(){
   ST.tx.push(rec);ST.smsCatHint[acc+'|'+smsqTp]=cat;
   if(smsqTp==='income'&&document.getElementById('smsq-amlak').checked){
     if(!ST.amlakOutbox)ST.amlakOutbox=[];
-    ST.amlakOutbox.push({id:uid(),sourceTxId:rec.id,a,date:{y,m,d:day},bank:q.p.bank||'',acc:getAccName(acc),txt:q.raw.slice(0,300),createdAt:Date.now()});rec.amlakSent=1;
+    ST.amlakOutbox.push({id:uid(),sourceTxId:rec.id,a,date:{y,m,d:day},bank:q.p.bank||'',acc:getAccName(acc),createdAt:Date.now()});rec.amlakSent=1;
   }
   ntf('✅ ثبت شد');await done({act:smsqTp,txId:rec.id});
   flushAmlakOutbox();
@@ -4141,18 +4166,21 @@ async function flushAmlakOutbox(){
   amlakFlushing=true;
   try{return await sendAmlakOutbox();}finally{amlakFlushing=false;}
 }
+function rentPayload(it){
+  return {id:it.id,kind:it.kind||'rent',dir:it.dir||'in',a:it.a,date:{y:it.date.y,m:it.date.m,d:it.date.d},bank:it.bank||'',acc:it.acc||'',createdAt:it.createdAt};
+}
 async function sendAmlakOutbox(){
   await saveQueue;if(!storageHealthy)return 0;
   const epoch=stateEpoch;const box=(ST.amlakOutbox||[]).slice();
   if(box.length&&ghOn()){
-    try{const ok=await ghInboxUpdate(d=>{box.forEach(it=>{d.items[it.id]={id:it.id,kind:it.kind||'rent',dir:it.dir||'in',a:it.a,date:it.date,bank:it.bank||'',acc:it.acc||'',createdAt:it.createdAt};});});
+    try{const ok=await ghInboxUpdate(d=>{box.forEach(it=>{d.items[it.id]=rentPayload(it);});});
       if(ok&&epoch===stateEpoch&&!stateReplacing){const n=box.length;const ids=new Set(box.map(x=>x.id));ST.amlakOutbox=ST.amlakOutbox.filter(x=>!ids.has(x.id));recordBridgeSuccess('amlak',box);await sv();ntf(`🏠 ${toFa(n)} واریز به «املاک» ارسال شد`);return n;}}catch(e){}
     if(epoch===stateEpoch)await recordBridgeFailure('amlak');return 0;
   }
   if(!box.length||typeof fbAuth==='undefined'||!fbAuth||!fbAuth.currentUser)return 0;
   let sent=0;
   for(const it of box.slice()){
-    try{await fbDb.collection('backups').doc(fbAuth.currentUser.uid).set({amlakInbox:{[it.id]:it}},{merge:true});
+    try{await fbDb.collection('backups').doc(fbAuth.currentUser.uid).set({amlakInbox:{[it.id]:rentPayload(it)}},{merge:true});
       if(epoch!==stateEpoch||stateReplacing)return sent;
       ST.amlakOutbox=ST.amlakOutbox.filter(x=>x.id!==it.id);recordBridgeSuccess('amlak',[it]);sent++;}
     catch(e){break;}
@@ -5024,7 +5052,7 @@ async function amlakDepSync(){
   try{const g=await ghFetch('/contents/amlak-status.json');if(!g.ok)return false;const j=await g.json();
     const st=JSON.parse(new TextDecoder().decode(Uint8Array.from(atob(j.content.replace(/\n/g,'')),c=>c.charCodeAt(0))));
     if(epoch!==stateEpoch||stateReplacing)return false;
-    if(!st||typeof st.deposits!=='number'||!(st.at>((ST.amlakDep||{}).at||0)))return false;
+    if(!st||(st.v!=null&&st.v!==1)||!Number.isFinite(st.deposits)||st.deposits<0||!Number.isSafeInteger(st.at)||st.at>Date.now()+300000||!(st.at>((ST.amlakDep||{}).at||0)))return false;
     ST.amlakDep={at:st.at,total:st.deposits,list:Array.isArray(st.list)?st.list.slice(0,80):[]};await sv();rDash();return true;
   }catch(e){return false;}
 }
@@ -5066,12 +5094,23 @@ async function sarafiSync(){
   try{const g=await ghFetch('/contents/sarafi-status.json');if(!g.ok)return false;const j=await g.json();
     const st=JSON.parse(new TextDecoder().decode(Uint8Array.from(atob(j.content.replace(/\n/g,'')),c=>c.charCodeAt(0))));
     if(epoch!==stateEpoch||stateReplacing)return false;
-    if(!st||typeof st.target!=='number'||!(st.at>(ST.sarafiAt||0)))return false;
+    if(!st||!Number.isFinite(st.target)||!Number.isSafeInteger(st.at)||st.at>Date.now()+300000||!(st.at>(ST.sarafiAt||0))||st.ready===false)return false;
+    if(st.v!=null&&![1,2].includes(st.v))return false;
+    if(st.v===2 && (!Array.isArray(st.spends)||new Set(st.spends.map(x=>x?.id)).size!==st.spends.length||
+        st.spends.some(x=>!x?.id||!Number.isFinite(x.toman)||x.toman<=0||!x.date||!Number.isInteger(x.date.y)||x.date.y<1380||x.date.y>=1500||
+          !Number.isInteger(x.date.m)||x.date.m<0||x.date.m>11||!Number.isInteger(x.date.d)||x.date.d<1||x.date.d>jMaxDay(x.date.m,x.date.y))))return false;
     const eu=sarafiAcc(true);
     if(Array.isArray(st.spends))sarafiSpends(st.spends,eu);   // v24.28: currency spent abroad = a real expense (before the revaluation)
     const diff=Math.round(st.target-calcAccBalance(eu.id));
     if(Math.abs(diff)>=1){const t=today();ST.tx.push({id:uid(),tp:diff>0?'income':'expense',cat:'revaluation',a:Math.abs(diff),dsc:`به‌روزرسانی ارزش ارز (صرافی: ${sarafiParts(st)})`,day:t.d,m:t.m-1,y:t.y,accId:eu.id,nature:'revaluation',sarafi:1});}
-    ST.sarafiAt=st.at;await sv();rDash();return true;
+    ST.sarafiAt=st.at;
+    ST.fxSnapshot=null;
+    if(st.v===2&&st.byCur&&Object.keys(st.byCur).every(c=>['USD','EUR'].includes(c))){
+      const lots=Object.entries(st.byCur).map(([code,x])=>({code,qty:x?.amt,base:x?.mkt?x.value:x?.cost}));
+      if(lots.every(x=>Number.isFinite(x.qty)&&x.qty>=0&&Number.isFinite(x.base)&&x.base>=0))
+        ST.fxSnapshot={account:eu.id,at:st.at,target:st.target,lots};
+    }
+    await sv();rDash();return true;
   }catch(e){return false;}
 }
 document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='visible'&&typeof ghOn==='function'&&ghOn()){flushSarafiOutbox();sarafiSync();amlakDepSync();}});
@@ -5122,32 +5161,77 @@ function pullStatus(txt,kind){const e=document.getElementById('smspull-st'),b=do
   e.style.background=kind==='err'?'var(--rdl,rgba(220,53,69,.12))':kind==='ok'?'var(--grl,rgba(40,167,69,.12))':'var(--bg)';
   e.style.color=kind==='err'?'var(--rd)':kind==='ok'?'var(--gr)':'var(--t1)';
   if(b){b.disabled=kind==='busy';b.style.opacity=kind==='busy'?'.6':'';}}
+let smsAutoAt=0;
+function smsWhenOnline(){
+  if(!document.hidden&&!__appLocked&&ghOn()&&Date.now()-smsAutoAt>30000)smsInboxPull(false);
+}
+window.addEventListener('online',smsWhenOnline);
 async function smsInboxPull(verbose){
   const say=(t,k)=>{if(verbose){pullStatus(t,k);ntf(t);}};
   if(!ghOn()){say('⚠️ پشتیبان GitHub فعال نیست (تنظیمات ← پشتیبان GitHub).','err');return 0;}
   if(stateReplacing||!storageHealthy)return 0;
-  const epoch=stateEpoch;
+  const epoch=stateEpoch,ledger=ST;
   if(smsPulling){say('⏳ در حال بررسی…','busy');return 0;}
   if(verbose)pullStatus('⏳ در حال بررسی پوشهٔ پیامک‌ها در GitHub…','busy');
-  smsPulling=true;let added=0,files=0,skipped=0;
+  smsPulling=true;smsAutoAt=Date.now();let added=0,files=0,skipped=0,failed=0;
+  const cfg=ghCfg();
+  function valid(){
+    const c=ghCfg();
+    return ledger===ST&&!__appLocked&&!stateReplacing&&storageHealthy&&epoch===stateEpoch&&ghOn()&&
+      cfg.owner===c.owner&&cfg.repo===c.repo&&cfg.token===c.token;
+  }
+  async function request(path,opt={},type){
+    const ac=new AbortController(),timeout=setTimeout(()=>ac.abort(),12000);
+    try{
+      const r=await ghFetch(path,{...opt,signal:ac.signal});
+      if(!r.ok||!type)return r;
+      return {ok:true,data:await r[type]()};
+    }finally{clearTimeout(timeout);}
+  }
   try{
-    const r=await ghFetch('/contents/sms');
-    if(r.status===404){say('✓ اتصال برقرار است — پیامک تازه‌ای از Shortcut نرسیده.','ok');return 0;}
-    if(!r.ok)throw new Error(ghErr(r));
-    const L=(await r.json()).filter(f=>f&&f.type==='file').slice(0,40);
-    for(const f of L){
-      const g=await ghFetch('/contents/sms/'+encodeURIComponent(f.name),{accept:'application/vnd.github.raw+json'});
-      if(!g.ok)continue;const text=await g.text();if(epoch!==stateEpoch||stateReplacing)return added;const res=smsImport(text);added+=res.added;files++;skipped+=res.skipped||0;
-      await sv();   // saved locally BEFORE the file is removed from GitHub
-      await ghFetch('/contents/sms/'+encodeURIComponent(f.name),{method:'DELETE',body:JSON.stringify({message:'پیامک خوانده شد',sha:f.sha})}).catch(()=>{});
+    const r=await request('/contents/sms',{},'json');
+    if(r.status===404){say('✓ پیامکی نرسیده یا پوشه در دسترس نیست.','ok');return 0;}
+    if(!r.ok)throw Error(ghErr(r));
+    const list=r.data.filter(f=>f?.type==='file'&&/^[\w.-]+\.txt$/i.test(f.name)&&f.size<=131072&&/^[a-f0-9]{40}$/i.test(f.sha)).slice(0,40);
+    const path=f=>'/contents/sms/'+encodeURIComponent(f.name);
+    const saved=[];
+    // Bound downloads. Import in order, and only acknowledge durable batches.
+    for(let i=0;i<list.length&&valid();i+=4){
+      const batch=await Promise.all(list.slice(i,i+4).map(async f=>{
+        try{
+          const g=await request(path(f),{accept:'application/vnd.github.raw+json'},'text');
+          if(g.ok&&g.data.length<=131072&&splitSmsFile(g.data).length)return {f,text:g.data};
+        }catch{}
+        failed++;return null;
+      }));
+      if(!valid())break;
+      const clean=batch.filter(Boolean);
+      if(!clean.length)continue;
+      for(const {text} of clean){
+        const res=smsImport(text);added+=res.added;files++;skipped+=res.skipped||0;
+      }
+      ST.smsLastAuto=Date.now();await sv();
+      if(!valid())break;
+      saved.push(...clean.map(v=>v.f));
+      if(saved.length===clean.length||i+4>=list.length)rDash();
     }
-    if(files){ST.smsLastAuto=Date.now();await sv();rDash();}
-    if(added){ntf(`📩 ${toFa(added)} پیامک تازه از گوشی رسید`);if(verbose)pullStatus(`✓ ${toFa(added)} پیامک تازه به صندوق اضافه شد.`,'ok');}
-    else say(files?`✓ ${toFa(files)} فایل خوانده شد؛ پیامک تراکنشی تازه‌ای نبود${skipped?` (${toFa(skipped)} پیامک غیربانکی کنار گذاشته شد)`:''}.`:'✓ اتصال برقرار است — پیامک تازه‌ای از Shortcut نرسیده.','ok');
+    if(!valid())return added;
+    if(added){const msg='📩 '+toFa(added)+' پیامک تازه به صندوق اضافه شد.';ntf(msg);if(verbose)pullStatus(msg,'ok');}
+    // GitHub Contents writes must remain serialized. A stale SHA cannot delete a replacement.
+    for(const f of saved){
+      if(!valid())return added;
+      try{
+        const res=await request(path(f),{method:'DELETE',body:JSON.stringify({message:'پیامک خوانده شد',sha:f.sha})});
+        if(!res.ok&&res.status!==404)failed++;
+      }catch{failed++;break;}
+    }
+    if(failed)say('بعضی فایل‌ها دریافت یا پاک نشدند. بررسی را تکرار کنید.','err');
+    else if(!added)say(toFa(files)+' فایل خوانده شد. پیامک تراکنشی تازه‌ای نبود. '+(skipped?toFa(skipped)+' مورد غیربانکی':''),'ok');
     return added;
-  }catch(e){say('⚠️ '+(e.message||'اتصال به GitHub برقرار نشد (اینترنت؟)'),'err');return 0;}
-  finally{smsPulling=false;}
+  }catch{say('دریافت کامل نشد. اتصال و پشتیبان GitHub را بررسی کنید.','err');return added;}
+  finally{smsPulling=false;if(verbose&&!valid())pullStatus('بررسی متوقف شد. دوباره تلاش کنید.','err');}
 }
+
 document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='visible'&&typeof ghOn==='function'&&ghOn())smsInboxPull(false);});
 function markTheme(){const k=ST.theme||'auto';document.querySelectorAll('#set-theme .tb').forEach(b=>{const on=b.dataset.k===k;b.style.background=on?'var(--grad)':'';b.style.color=on?'#fff':'';});}
 function openSetSheet(){rSett();if(curScreen!==4)nav(4,document.querySelectorAll('.nb')[4]);document.getElementById('s4-personalize')?.scrollIntoView?.({block:'start'});}
@@ -5380,6 +5464,13 @@ function validateBackup(p){
   for(const k of ['income','expense'])if(!Array.isArray(p.cats[k]))throw new Error('دسته‌بندی‌های فایل معتبر نیست');
   for(const k of ['accounts','ten','properties','tenants','rentalContracts','rentPayments','loans','fx','recurring','smsQueue','notifLog','smsLog','amlakOutbox','sarafiOutbox','bridgeLog']){
     if(p[k]!==undefined&&(!Array.isArray(p[k])||p[k].some(x=>!obj(x))))throw new Error('رکورد نامعتبر: '+k);
+  }
+  if(p.wealth!==undefined){
+    const {monthly,positions}=p.wealth||{};
+    if(!obj(p.wealth)||!(monthly===null||Number.isSafeInteger(monthly)&&monthly>=0)||
+      !Array.isArray(positions)||positions.some(x=>!obj(x)||typeof x.id!=='string'||![0,1,7,30,31].includes(x.band)||
+        !['','USD','EUR','GOLD','BTC'].includes(x.code)||(x.code?!(Number.isFinite(x.qty)&&x.qty>0&&x.qty<1e14):x.qty!==null)))
+      throw new Error('اطلاعات سناریوی نقدینگی معتبر نیست');
   }
   if(p.budgetMonths!==undefined){
     if(!obj(p.budgetMonths))throw new Error('بودجه ماهانه نامعتبر است');
@@ -8292,8 +8383,9 @@ async function checkBridgeAccess(target){
 
 init();
 </script>
-<script defer src="./ai-model.js?v=24.62.2"></script>
-<script defer src="./ai-drive.js?v=24.62.2"></script>
-<script defer src="./ai-ui.js?v=24.62.2"></script>
+<script defer src="./ai-model.js?v=24.63.0"></script>
+<script defer src="./wealth.js?v=24.63.0"></script>
+<script defer src="./ai-drive.js?v=24.63.0"></script>
+<script defer src="./ai-ui.js?v=24.63.0"></script>
 </body>
 </html>
