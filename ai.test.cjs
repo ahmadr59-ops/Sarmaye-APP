@@ -1,0 +1,249 @@
+const {test}=require('node:test');
+const assert=require('node:assert/strict');
+const fs=require('node:fs'),vm=require('node:vm');
+const {JSDOM}=require('jsdom');
+const {IDBFactory}=require('fake-indexeddb');
+const {webcrypto}=require('node:crypto');
+const read=f=>fs.readFileSync(__dirname+'/'+f,'utf8');
+const html=read('index.html');
+const code=[...html.matchAll(/<script>([\s\S]*?)<\/script>/g)].map(m=>m[1]).join('\n;\n').replace(/\ninit\(\);\s*$/,'\n');
+const copy=x=>JSON.parse(JSON.stringify(x));
+function fixture(t){
+  const dom=new JSDOM(html,{url:'https://example.test/',runScripts:'outside-only'});
+  const w=dom.window,run=s=>vm.runInContext(s,dom.getInternalVMContext());
+  t.after(()=>w.close());
+  Object.assign(w,{matchMedia:()=>({matches:false,addEventListener(){}}),scrollTo(){},confirm:()=>true,
+    indexedDB:new IDBFactory(),structuredClone,TextEncoder,TextDecoder,fetch:()=>{throw Error('unexpected network');}});
+  Object.defineProperty(w,'crypto',{value:webcrypto});
+  Object.defineProperty(w.document,'hidden',{value:false,configurable:true});
+  Object.defineProperty(w,'isSecureContext',{value:true});
+  w.navigator.locks={request:(_,fn)=>fn()};
+  run(code);run(read('ai-model.js'));run(read('ai-drive.js'));
+  run(`
+    today=()=>({y:1405,m:9,d:25,wd:'چهارشنبه'});
+    ST=def();ST.schemaVersion=2;
+    ST.accounts=[{id:'secret-A',bank:'secret-bank',cardno:'secret-card',kind:'bank',initBalance:0},
+                 {id:'secret-B',kind:'invest',initBalance:0,archived:true}];
+    ST.cats.expense.push({id:'secret-C',n:'=secret-injection'});
+    ST.smsQueue=[{raw:'secret-SMS'}];
+    ST.budgetMonths={'1405_8':{e2:2000}};
+    const post=(id,tp,a,cat,extra={})=>ST.tx.push({id:'secret-'+id,day:1,m:8,y:1405,accId:'secret-A',tp,a,cat,dsc:'secret-text',...extra});
+    post(1,'income',10000,'s1');
+    post(2,'expense',1200,'e2');
+    post(3,'expense',800,'secret-C',{expenseUse:'durable'});
+    post(4,'expense',500,'transfer',{isTransfer:true,transferId:'secret-tr'});
+    post(5,'income',500,'transfer',{isTransfer:true,transferId:'secret-tr',accId:'secret-B'});
+    post(6,'income',100,'revaluation',{nature:'revaluation',accId:'secret-B'});
+    post(7,'income',500,'deposit',{nature:'deposit'});
+    post(8,'income',3000,'loan',{nature:'loanDisbursement'});
+    post(9,'expense',10,'bankFee',{transferFeeFor:'secret-tr'});
+    const due=(a)=>({id:'secret-due',y:1405,m:9,day:3,a,interest:0});
+    ST.loans=[{id:'secret-l',n:'secret-name',remaining:3000,schedule:[due(700)],inst:700},
+      {id:'secret-simple',trackingMode:'simple',remaining:0,entryKind:'existing',installmentCount:1,
+       paidBefore:2,schedule:[due(400)],inst:400}];
+    postLoanPayment(ST.loans[0],700,100,{y:1405,m:8,d:6},'secret-A',[{dueId:'secret-due',a:700}]);
+    postLoanPayment(ST.loans[1],150,0,{y:1405,m:8,d:7},'secret-A',[{dueId:'secret-due',a:150}]);
+  `);
+  return {w,run,model:run('SarmayeModel'),api:run('SarmayeDrive'),init:()=>run(read('ai-ui.js'))};
+}
+const salt='a'.repeat(32);
+test('synthetic ledger agrees with the core and uses both calendars without leaking free text',async t=>{
+  const {run,model}=fixture(t), before=run('JSON.stringify(ST)');
+  const data=await model.collect('full',salt);
+  const m=copy(data.Monthly[1]);
+  assert.deepEqual(m,['1405-09','partial',10000,1310,800,2110,7890,600,100,150,7140,13500,2860,10640,500,0,100,0,10740]);
+  assert.deepEqual(copy(data.Position[1]),['1405-09-25','2026-12-16',10140,600,10740,2400,500,2900,null,true,0,0,1,0]);
+  assert.equal(data.Dues[2][6],250);assert.equal(data.Dues[2][8],null);
+  assert.equal(data.Budgets[1][3],1200);
+  assert.equal(run('JSON.stringify(ST)'),before);
+  assert.doesNotMatch(JSON.stringify(data),/secret|injection/);
+  assert.equal(data.Transactions[1][3],data.Accounts[1][0]);
+  const summary=await model.collect('summary',salt);
+  assert.ok(!summary.Transactions&&!summary.Accounts);
+  assert.equal(summary.Loans[1][0],data.Loans[1][0]);
+  assert.notEqual((await model.collect('full','b')).Loans[1][0],data.Loans[1][0]);
+});
+test('future entries affect app balances, never observed P&L or cash flow. No invented principal history',async t=>{
+  const {run,model}=fixture(t);
+  run("post('future','income',100,'s1',{day:29}); ST.loans[1].schedule[0].a=150;");
+  const s=await model.collect('full',salt);
+  assert.equal(s.Position[1][8],7940);assert.equal(s.Position[1][11],1);
+  assert.equal(s.Monthly[1][2],10000);assert.equal(s.Monthly[1][11],13500);
+  assert.equal(s.Transactions.length,13);
+  const book=model.workbook(s,'full','2026-12-16T00:00:00Z');
+  assert.equal(book.History.length,2);
+  assert.equal(model.workbook(s,'full','2026-12-16T01:00:00Z',book.History).History.length,2);
+});
+test('unexpected schemas, identifiers and dates fail closed',async t=>{
+  const {run,model}=fixture(t);
+  for(const s of ['ST.schemaVersion=3','ST.tx[0].nature="secret"','ST.tx[1].id=ST.tx[0].id','ST.tx[0].day=31','ST.loans[0].remaining="secret"']){
+    run('var original=structuredClone(ST);'+s);
+    assert.throws(()=>model.collect('full',salt));run('ST=original');
+  }
+});
+function remote(t){
+  const f=fixture(t),config={tag:salt};
+  const file={id:'privateSheet000',mimeType:'application/vnd.google-apps.spreadsheet',
+    shared:false,ownedByMe:true,trashed:false,permissions:[{type:'user',role:'owner'}],
+    appProperties:{sarmayeExport:salt},modifiedTime:new Date().toISOString()};
+  const server={file,writes:0,creates:0,book:{sheets:[{properties:{sheetId:0,title:'Sheet1'},data:[{}]}]}};
+  f.w.fetch=async (url,options)=>{
+    assert.match(url,/^https:\/\/(www|sheets)\.googleapis\.com\//);
+    assert.equal(options.credentials,'omit');assert.equal(options.redirect,'error');
+    assert.equal(options.cache,'no-store');
+    assert.doesNotMatch(url+options.body,/secret|mock-token|formulaValue/);
+    let response=file;
+    if(server.status)return {ok:false,status:server.status};
+    if(url.endsWith(':batchUpdate')){
+      server.writes++;
+      if(server.reject)return {ok:false,status:400};
+      const {requests}=JSON.parse(options.body);
+      const deleted=requests.filter(r=>r.deleteSheet).map(r=>r.deleteSheet.sheetId);
+      assert.deepEqual(deleted.slice(0,-1),server.book.sheets.map(s=>s.properties.sheetId));
+      server.book.sheets=requests.filter(r=>r.updateCells).map(({updateCells:{start:{sheetId},rows}})=>{
+        const properties=requests.find(x=>x.addSheet?.properties.sheetId===sheetId).addSheet.properties;
+        for(const row of rows)while(!row.values.at(-1)?.userEnteredValue&&row.values.length)row.values.pop();
+        return {properties,data:[{rowData:rows}]};
+      });
+      if(server.loseWrite)throw new TypeError('response lost');
+      response={};
+    }else if(url.startsWith('https://sheets.'))response=server.book;
+    else if(options.method==='POST'){
+      server.creates++;
+      if(server.loseCreate)throw new TypeError('response lost');
+    }else if(url.includes('spaces=drive'))response={files:[file]};
+    return {ok:true,json:async()=>copy(response)};
+  };
+  const publish=async(scope='full',manual=false)=>f.api.publish({config,token:'mock-token',
+    tables:await f.model.collect(scope,salt),scope,manual,persist(){},guard(){},onController(){}});
+  return {...f,config,server,publish};
+}
+test('atomic replacement, no repeated append, scope reduction, edit and delete',async t=>{
+  const {config,server,publish,run,api}=remote(t);
+  await publish();await publish();
+  assert.equal(server.writes,1);assert.equal(server.creates,1);
+  assert.doesNotMatch(JSON.stringify(config),/secret|mock-token|Transactions/);
+  run("ST.tx[1].a=1000;ST.tx=ST.tx.filter(t=>t.id!=='secret-3')");
+  await publish();
+  const data=api.decode(server.book).tables;
+  assert.equal(data.Monthly[1][5],1110);assert.equal(data.Transactions.length,12);
+  await publish('summary');assert.equal(server.writes,3);
+  assert.ok(!api.decode(server.book).tables.Transactions);
+  const old=copy(server.book), last=copy(config.last);
+  server.reject=true;
+  await assert.rejects(publish('full'),/rejected/);
+  assert.deepEqual(server.book,old);assert.deepEqual(copy(config.last),last);
+});
+test('recover both lost create and lost write responses without duplicate files or rows',async t=>{
+  const {server,publish,config}=remote(t);
+  server.loseCreate=true;await assert.rejects(publish(),/retry/);
+  assert.equal(config.last,undefined);
+  server.loseWrite=true;await assert.rejects(publish(),/retry/);
+  assert.ok(config.pending&&!config.last);
+  await publish();assert.equal(server.creates,1);assert.equal(server.writes,1);
+  assert.ok(config.last&&!config.pending);
+});
+test('shared, moved into a shared drive, deleted, wrong owner and wrong file are never written',async t=>{
+  const {server,publish,config}=remote(t);
+  for(const override of [{shared:true},{driveId:'x'},{trashed:true},{ownedByMe:false},
+    {appProperties:{}},{permissions:[]},{permissions:[{type:'anyone',role:'reader'}]}]){
+    const initial=copy(server.file);
+    Object.assign(server.file,override);
+    await assert.rejects(publish(),/privacy|missing/);
+    for(const k of Object.keys(override))delete server.file[k];
+    Object.assign(server.file,initial);
+  }
+  assert.equal(server.writes,0);assert.ok(!config.last);
+});
+test('external changes, failed access and throttling never replace last success',async t=>{
+  const {server,publish,config}=remote(t);
+  await publish();
+  const last=copy(config.last);
+  for(const [status,reason] of [[401,/auth/],[403,/denied/],[404,/missing/],[429,/retry/],[503,/retry/]]){
+    server.status=status;await assert.rejects(publish(),reason);
+  }
+  server.status=0;
+  server.book.sheets[1].data[0].rowData[1].values[3].userEnteredValue={numberValue:888};
+  await assert.rejects(publish(),/conflict/);
+  server.book.sheets[1].data[0].rowData[1].values[3].userEnteredValue={formulaValue:'=1'};
+  await assert.rejects(publish(),/conflict/);
+  assert.equal(server.writes,1);assert.deepEqual(copy(config.last),last);
+});
+test('consent, durable save, manual send, cross-tab guard and lock clear the in-memory session',async t=>{
+  const {w,server,run,init}=remote(t);
+  const click=id=>w.document.getElementById('ai-'+id).click();
+  const el=id=>w.document.getElementById('ai-'+id);
+  await run('openDB()');await run('sv()');
+  init();click('open');
+  assert.equal(server.creates,0);
+  let request;
+  w.google={accounts:{oauth2:{initTokenClient:opt=>({requestAccessToken(){
+    request=opt;opt.callback({scope:opt.scope,access_token:'mock-token',expires_in:3600});
+  }})}}};
+  el('client').value='123456789-testonly.apps.googleusercontent.com';
+  w.confirm=()=>false;click('connect');assert.ok(!request);
+  w.confirm=()=>true;click('connect');
+  assert.equal(request.scope,'https://www.googleapis.com/auth/drive.file');
+  assert.equal(request.include_granted_scopes,false);
+  const cfg=JSON.parse(w.localStorage.getItem('sarmaye.ai.v1:/'));
+  server.file.appProperties.sarmayeExport=cfg.tag;
+  assert.equal(server.creates,0);
+  await el('send').onclick();
+  assert.equal(server.writes,1);
+  assert.doesNotMatch(JSON.stringify(w.localStorage)+run('JSON.stringify(ST)'),/mock-token/);
+  run('ST.tx[0].a=9000');
+  await el('send').onclick();assert.equal(server.writes,1);
+  run('wipeUnlockedSecrets()');assert.equal(el('send').hidden,true);
+  request.callback({scope:request.scope,expires_in:3600,access_token:'mock-token'});
+  assert.equal(el('send').hidden,true);
+});
+test('service worker bypasses OAuth, cross-origin resources and POST',()=>{
+  let handler;
+  vm.runInNewContext(read('sw.js'),{self:{location:{origin:'https://example.test'},
+    addEventListener:(name,fn)=>{if(name==='fetch')handler=fn;}},URL});
+  for(const [method,url] of [['GET','https://accounts.google.com/gsi/client'],['POST','https://example.test/']]){
+    handler({request:{method,url},respondWith:()=>assert.fail()});
+  }
+});
+test('automatic sync resumes online, stops on 401 and never restarts after disconnect',async t=>{
+  const {w,server,run,init}=remote(t);
+  const el=id=>w.document.getElementById('ai-'+id);
+  await run('openDB()');await run('sv()');
+  const scheduled=new Map();let seq=0;
+  w.setTimeout=(fn,ms)=>{scheduled.set(++seq,{fn,ms});return seq;};
+  w.clearTimeout=id=>scheduled.delete(id);
+  const drain=async()=>{
+    for(const [id,task] of [...scheduled])if(task.ms<=5000){scheduled.delete(id);await task.fn();}
+  };
+  w.google={accounts:{oauth2:{initTokenClient:opt=>({requestAccessToken(){
+    opt.callback({scope:opt.scope,access_token:'mock-token',expires_in:3600});
+  }}),revoke:(_,done)=>done({successful:true})}}};
+  init();el('client').value='123456789-testonly.apps.googleusercontent.com';
+  el('auto').checked=true;el('connect').click();
+  server.file.appProperties.sarmayeExport=JSON.parse(w.localStorage.getItem('sarmaye.ai.v1:/')).tag;
+  Object.defineProperty(w.navigator,'onLine',{value:false,configurable:true});
+  await drain();assert.equal(server.writes,0);
+  Object.defineProperty(w.navigator,'onLine',{value:true});
+  w.dispatchEvent(new w.Event('online'));await drain();
+  assert.equal(server.writes,1);
+  await el('copy').onclick();assert.match(el('prompt').value,/snapshot_utc/);
+  assert.doesNotMatch(el('prompt').value,/mock-token|secret-/);
+  server.status=401;
+  await run('ST.tx[1].a=1500;sv()');await drain();
+  assert.equal(el('send').hidden,true);
+  server.status=0;el('connect').click();el('stop').click();
+  await run('sv()');await drain();
+  assert.equal(server.writes,1);assert.equal(el('auto').checked,false);
+});
+test('a missing readback cannot falsely confirm a completed batch',async t=>{
+  const {w,server,config,publish}=remote(t);
+  const original=w.fetch;
+  w.fetch=async (url,options)=>{
+    const res=await original(url,options);
+    if(url.endsWith(':batchUpdate'))server.status=503;
+    return res;
+  };
+  await assert.rejects(publish(),/retry/);
+  assert.equal(server.writes,1);assert.ok(config.pending&&!config.last);
+  server.status=0;await publish();assert.ok(config.last);assert.equal(server.writes,1);
+});

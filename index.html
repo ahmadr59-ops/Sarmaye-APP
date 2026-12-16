@@ -381,6 +381,16 @@ button:active:not(:disabled){filter:brightness(.9)}button:disabled{cursor:wait}
 html[data-theme="dark"] #bch .part-durable,html[data-theme="dark"] #trend-legend .sw-durable:before{background-image:repeating-linear-gradient(-45deg,rgba(13,27,54,0.36) 0 2px,transparent 2px 4px)}
 #bch .part-current+.part-durable{border-bottom:1.5px solid var(--card)}
 #trend-legend .sw-inv:before{background:var(--pr)}#report-trend #trend-legend,#wealth-invest-trend .wealth-legend{display:flex;flex-wrap:wrap;column-gap:10px;row-gap:4px;font-size:12.5px;color:var(--t2)}.wealth-legend span:before{content:"";display:inline-block;width:9px;height:9px;border-radius:2px;margin-inline-end:5px;background:var(--series-a)}.wealth-legend span+span:before{background:var(--series-b)}#trend-readout>button{width:100%;min-height:44px}
+#aim .mdl{font-size:13px;line-height:1.9;color:var(--t2)}
+#aim [hidden]{display:none!important}
+#aim .ai-row{display:flex;align-items:center;justify-content:space-between;gap:12px;margin:12px 0}
+#aim .ai-row input{width:22px;height:22px;accent-color:var(--pr)}
+#aim .fg{margin:12px 0}
+#aim a,#aim summary{color:var(--pr);font-weight:700}
+#aim a{display:inline-block;padding:8px 0}
+#aim input,#aim select{font-size:16px;max-width:100%}
+#aim button:disabled{opacity:.55}
+#ai-error{color:var(--rd);margin:8px 0}
 </style>
 </head>
 <body>
@@ -630,6 +640,11 @@ html[data-theme="dark"] #bch .part-durable,html[data-theme="dark"] #trend-legend
       <button type="button" class="stt-row" onclick="openProtection()">
         <span class="stt-ic" style="background:linear-gradient(145deg,#2ECC71,#146C38)" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M4 16v5h16v-5M12 17V3m-5 5 5-5 5 5"/></svg></span>
         <span class="stt-info"><strong>پشتیبان و بازیابی</strong><span id="more-backup-status">ساخت نسخه یا بازگرداندن اطلاعات</span></span>
+        <span class="stt-arrow" aria-hidden="true">‹</span>
+      </button>
+      <button type="button" class="stt-row" id="ai-open" disabled>
+        <span class="stt-ic" style="background:linear-gradient(145deg,#168C89,#144DA6)" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M10 3c1 6 2 8 8 9-6 1-7 3-8 9-1-6-2-8-8-9 6-1 7-3 8-9ZM19 2v6m-3-3h6"/></svg></span>
+        <span class="stt-info"><strong>اتصال به هوش مصنوعی</strong><span id="ai-label">در دسترس نیست</span></span>
         <span class="stt-arrow" aria-hidden="true">‹</span>
       </button>
       <div class="more-bridge-split">
@@ -1434,6 +1449,44 @@ html[data-theme="dark"] #bch .part-durable,html[data-theme="dark"] #trend-legend
 
 <div class="ov" id="ledgerm" role="dialog" aria-modal="true" aria-labelledby="ledger-title"><div class="mdl"><div class="mh"></div><h2 id="ledger-title"></h2><section id="category-history" hidden aria-label="روند هزینهٔ دسته"></section><p id="ledger-bench" class="ux-note" hidden></p><div id="expense-split" hidden></div><p id="ledger-summary" class="ux-note"></p><div id="ledger-list"></div><button id="ledger-more" class="btn btns" onclick="ledgerLimit+=80;renderLedger()">نمایش بیشتر</button><button class="btn btns" onclick="cls('ledgerm')">بستن</button></div></div>
 <div class="ov" id="txdetailm" role="dialog" aria-modal="true" aria-labelledby="txdetail-title"><div class="mdl"><div class="mh"></div><h2 id="txdetail-title">جزئیات تراکنش</h2><div id="txdetail-body"></div><div class="ux-actions"><button id="txdetail-edit" class="btn btnp" onclick="editDetailedTx()">ویرایش</button><button id="txdetail-repeat" class="btn btns" onclick="repeatTransaction(detailTxId)">ثبت مشابه با تاریخ امروز</button></div><button class="btn btns" onclick="cls('txdetailm')">بستن</button></div></div>
+<div class="ov" id="aim" role="dialog" aria-modal="true" aria-labelledby="ai-title">
+  <div class="mdl">
+    <div class="ai-row"><h2 id="ai-title" style="margin:0">اتصال به هوش مصنوعی</h2><button id="ai-close" class="x-close" aria-label="بستن" type="button" onclick="cls('aim')">✕</button></div>
+    <div class="connection-badge" role="status" aria-live="polite">
+      <strong id="ai-status"></strong><div id="ai-time"></div>
+    </div>
+    <p id="ai-error" role="alert"></p>
+    <a hidden id="ai-file" target="_blank" rel="noopener noreferrer">مشاهدهٔ فایل خصوصی در Google Sheets ↗</a>
+    <div class="fg"><label for="ai-level">اطلاعات ارسالی به Sarmaye AI</label>
+      <select id="ai-level">
+        <option value="summary">خلاصه و تعهدات</option>
+        <option value="full">خلاصه، حساب‌ها و ریزتراکنش‌ها</option>
+      </select>
+    </div>
+    <p>خلاصه شامل عملکرد ماه‌ها، دسته‌ها، بودجه، دارایی، بدهی، وام و سررسیدهاست. نام‌ها، شمارهٔ حساب و کارت، شرح و متن پیامک ارسال نمی‌شوند. دسته‌های شخصی فقط شناسه دارند.</p>
+    <details class="ux-more" id="ai-setup">
+      <summary>تنظیم اولیهٔ Google</summary>
+      <div class="fg"><label for="ai-client">شناسهٔ عمومی OAuth از نوع Web</label>
+        <input id="ai-client" dir="ltr" type="text" autocomplete="off" spellcheck="false" placeholder="….apps.googleusercontent.com" maxlength="180">
+      </div>
+      <p>در پروژهٔ اختصاصی، Drive و Sheets را فعال کنید. مبدأ مجاز این صفحه <bdi id="ai-origin"></bdi> است. رمز یا کلید خصوصی وارد نکنید.</p>
+    </details>
+    <label class="ai-row" for="ai-auto">همگام‌سازی خودکار هنگام باز بودن اپ<input type="checkbox" id="ai-auto"></label>
+    <p>با بستن کامل اپ، قفل یا پایان مجوز، برای ادامه دوباره وصل شوید. هر دستگاه فایل جداگانه دارد.</p>
+    <button class="btn btnp" id="ai-connect" type="button">اتصال به Google Drive</button>
+    <button class="btn btnp" id="ai-send" type="button" hidden>همگام‌سازی اکنون</button>
+    <button class="btn btns" id="ai-stop" type="button" hidden>قطع اتصال</button>
+    <details class="ux-more">
+      <summary>استفاده در ChatGPT و حذف دسترسی</summary>
+      <button class="btn btns" id="ai-copy" type="button" hidden>کپی دستور و پیوند برای ChatGPT</button>
+      <textarea id="ai-prompt" hidden readonly rows="6" aria-label="دستور Sarmaye AI"></textarea>
+      <p>پیوند فایل را یک بار در پروژهٔ خصوصی Sarmaye AI بگذارید. بخواهید پیش از هر پاسخ، برگهٔ Meta را از Drive بخواند و زمان و محدوده را گزارش کند. فایل را ویرایش یا عمومی نکنید.</p>
+      <p>قطع اتصال فایل را پاک نمی‌کند. برای حذف همهٔ نسخه‌ها، فایل را در Drive به زباله‌دان منتقل و از آنجا حذف کنید. در صورت کاهش دامنه، تاریخچهٔ قبلی ممکن است در Google باقی بماند.</p>
+      <a href="https://myaccount.google.com/connections" target="_blank" rel="noopener noreferrer">لغو مجوز در حساب Google ↗</a>
+      <button class="btn btns" id="ai-reset" type="button">فراموش کردن مقصد روی این دستگاه</button>
+    </details>
+  </div>
+</div>
 <div class="ov" id="balancecorrectionm" role="dialog" aria-modal="true" aria-labelledby="balancecorrection-title"><div class="mdl"><h2 id="balancecorrection-title">اصلاح موجودی فعلی</h2><p id="balancecorrection-current" class="ux-note"></p><label for="balancecorrection-amount">موجودی صحیح (تومان)</label><input id="balancecorrection-amount" class="inp" inputmode="decimal" dir="ltr"><p class="ux-note">اختلاف با تاریخ امروز در گردش حساب ثبت می‌شود؛ درآمد یا هزینه محسوب نمی‌شود. اگر تراکنشی ثبت نشده، ابتدا آن را ثبت کنید.</p><p id="balancecorrection-error" role="alert" class="review-error" hidden></p><button class="btn btnp" id="balancecorrection-save" onclick="saveBalanceCorrection()">بررسی و ثبت اصلاح</button><button class="btn btns" onclick="cls('balancecorrectionm')">انصراف</button></div></div>
 <div class="ov" id="bridgem" role="dialog" aria-modal="true" aria-labelledby="bridge-title"><div class="mdl"><div class="mh"></div><h2 id="bridge-title">اتصال به املاک و صرافی</h2><div id="bridge-body"></div><button class="btn btns" onclick="cls('bridgem')">بستن</button></div></div>
 <div class="ov" id="protectionm" role="dialog" aria-modal="true" aria-labelledby="protection-title"><div class="mdl"><div class="mh"></div><h2 id="protection-title">پشتیبان و بازیابی</h2><div id="protection-body"></div><input type="file" id="imp2" accept=".json" hidden onchange="restore(this)"><button class="btn btns" onclick="cls('protectionm')">بستن</button></div></div>
@@ -1671,6 +1724,7 @@ function sv(){
     };
     if(navigator.locks)await navigator.locks.request('sarmaye-state-write',persist);else await persist();
     if(typeof ghSchedule==='function')ghSchedule();
+    try{window.dispatchEvent(new Event('sarmaye-saved'));}catch(_){}
   }).catch(e=>{storageFailure(e);throw e;});
   saveQueue=task.catch(()=>{});return task;
 }
@@ -2093,7 +2147,7 @@ const BANK_STYLE={
 };
 // Fixed id for the auto-created savings account (savings modeled as a transfer, not an expense)
 const SAVINGS_ACC_ID='sav_main';
-const APP_VERSION='v24.61';
+const APP_VERSION='v24.62-rc1';
 const SCHEMA_VERSION=2;
 const BANK_LOGO={
   'بانک ملی':'bank-meli.png',
@@ -3522,6 +3576,7 @@ function confirmClearData(){
   document.getElementById('clearm').classList.add('on');
 }
 async function clearAllData(){
+  try{window.dispatchEvent(new Event('sarmaye-pause'));}catch(_){}
   ST=def();
   await sv();
   cls('clearm');
@@ -5364,6 +5419,7 @@ async function applyBackupObject(p){
   if(!confirm(`بازیابی ${nf(candidate.tx.length)} تراکنش و ${nf(candidate.accounts.length)} حساب، جایگزین اطلاعات فعلی می‌شود. یک نسخه بازگشت نگهداری خواهد شد. ادامه می‌دهید؟`))return false;
   if(stateReplacing)return false;
   stateReplacing=true;stateEpoch++;
+  try{window.dispatchEvent(new Event('sarmaye-pause'));}catch(_){}
   const busy=document.createElement('div');busy.style.cssText='position:fixed;inset:0;z-index:15000;background:var(--bg,#fff);padding:40px;direction:rtl';busy.textContent='در حال نگهداری نسخه قبلی و بازیابی اطلاعات…';document.body.appendChild(busy);
   try{
     await saveQueue;if(!storageHealthy)throw new Error('ابتدا مشکل ذخیره را برطرف کنید');
@@ -6922,6 +6978,7 @@ function updateLockStatusLabel(){
 }
 let lockResolve=null,lockPromise=null;
 function wipeUnlockedSecrets(){
+  try{window.dispatchEvent(new Event('sarmaye-pause'));}catch(_){}
   __appLocked=true;__pinWrapKey=null;__ghSecretCache=null;
   if(__pinRawBytes){try{__pinRawBytes.fill(0);}catch(e){}__pinRawBytes=null;}
 }
@@ -8232,5 +8289,8 @@ async function checkBridgeAccess(target){
 
 init();
 </script>
+<script defer src="./ai-model.js"></script>
+<script defer src="./ai-drive.js"></script>
+<script defer src="./ai-ui.js"></script>
 </body>
 </html>

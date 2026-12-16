@@ -1,7 +1,8 @@
-const CACHE = 'sarmaye-v24-61';
+const CACHE = 'sarmaye-v24-62-rc1';
 const FILES = [
   './',
   './index.html',
+  './ai-model.js','./ai-drive.js','./ai-ui.js',
   './manifest.json',
   './icon-32.png',
   './icon-152.png',
@@ -42,6 +43,8 @@ self.addEventListener('activate', e => {
 
 self.addEventListener('fetch', e => {
   const req = e.request;
+  // Never intercept OAuth, cloud traffic, or authenticated writes.
+  if (req.method !== 'GET' || new URL(req.url).origin !== self.location.origin) return;
   const isHTML = req.mode === 'navigate' || (req.headers.get('accept') || '').includes('text/html');
   if (isHTML) {
     // Network-first AND cache:'no-store' — this bypasses the browser's own HTTP cache,

@@ -180,8 +180,8 @@ test('Jalali leap-year boundary and strict numeric parsing',t=>{
 });
 
 function worker(fetcher,initial=new Map()){
-  const handlers={},puts=[],deleted=[];const ctx={Request,Response,Promise,Error,setTimeout:()=>0,
-    fetch:fetcher,self:{addEventListener:(k,f)=>handlers[k]=f,clients:{claim:async()=>{}}},
+  const handlers={},puts=[],deleted=[];const ctx={URL,Request,Response,Promise,Error,setTimeout:()=>0,
+    fetch:fetcher,self:{location:{origin:"https://example.test"},addEventListener:(k,f)=>handlers[k]=f,clients:{claim:async()=>{}}},
     caches:{open:async()=>({put:async(k,res)=>{puts.push(res.status);initial.set(k,res)},addAll:async files=>{for(const f of files){const res=await fetcher(f);if(!res.ok)throw Error('precache failed')}}}),
       match:async k=>initial.get(k),keys:async()=>['sarmaye-old','another-app'],delete:async k=>deleted.push(k)}};
   // Resolve relative Requests against an HTTPS origin as a service worker would.
@@ -190,7 +190,7 @@ function worker(fetcher,initial=new Map()){
   return {handlers,puts,deleted,async request(req){let result;const waits=[];handlers.fetch({request:req,respondWith:p=>result=p,waitUntil:p=>waits.push(p)});const response=await result;await Promise.all(waits);return response;}};
 }
 test('HTTP failure leaves the working offline HTML intact',async()=>{
-  const req={mode:'navigate',headers:{get:()=>null}},cache=new Map([[req,new Response('working',{headers:{'Content-Type':'text/html'}})]]);
+  const req={url:"https://example.test/",method:"GET",mode:'navigate',headers:{get:()=>null}},cache=new Map([[req,new Response('working',{headers:{'Content-Type':'text/html'}})]]);
   const w=worker(async()=>new Response('broken',{status:503}),cache);assert.equal(await (await w.request(req)).text(),'working');assert.deepEqual(w.puts,[]);
 });
 test('failed worker install rejects and activation preserves other applications caches',async()=>{
@@ -210,7 +210,7 @@ test('normal startup, quick expense and transfer persist and reopen in a full DO
 });
 
 test('valid network HTML updates cache; first offline navigation gives a readable error',async()=>{
-  const req={mode:'navigate',headers:{get:()=>null}};
+  const req={url:"https://example.test/",method:"GET",mode:'navigate',headers:{get:()=>null}};
   const good=worker(async()=>new Response('new app',{headers:{'Content-Type':'text/html'}}));
   assert.equal(await (await good.request(req)).text(),'new app');assert.deepEqual(good.puts,[200]);
   const offline=worker(async()=>{throw Error('offline')});assert.equal((await offline.request(req)).status,503);
