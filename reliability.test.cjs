@@ -1076,13 +1076,13 @@ test('report navigation shows one scope, retains month and active sub-tab, norma
 });
 
 test('home, chart and expense ledger share the same cutoff; category history separates unknown periods and the selected budget',async t=>{
- const f=setup(t);await f.run('init()');f.run(dailyBase+`today=()=>({y:1405,m:1,d:10,wd:'شنبه'});SY=1405;SM=0;ST.budgetMonths={'1405_0':{food:180},'1404_11':{food:70}};
+ const f=setup(t);await f.run('init()');f.run(dailyBase+`NW_SHOW=true;today=()=>({y:1405,m:1,d:10,wd:'شنبه'});SY=1405;SM=0;ST.budgetMonths={'1405_0':{food:180},'1404_11':{food:70}};
  const add=(id,y,m,day,a,cat,tp='expense',extra={})=>ST.tx.push({id,y,m,day,a,cat,tp,accId:'a',...extra});
  for(const m of [9,10,11]){add('old'+m,1404,m,1,50,'food');add('last'+m,1404,m,20,90,'food');}
  add('bus',1404,8,2,30,'bus');add('now',1405,0,9,130,'food');add('pay',1405,0,7,300,'s1','income');add('tomorrow',1405,0,11,700,'food');add('futurePay',1405,0,11,500,'s1','income');add('internal',1405,0,6,240,'food','expense',{isTransfer:true});add('futureLoan',1405,0,12,65,'loan','expense',{nature:'loanUnsplit'});
  const snapshot=JSON.stringify(ST);rDash();nav(3)`);
  const d=f.w.document,txt=id=>d.querySelector(id).textContent;
- assert.equal(txt('#di'),'۳۰۰');assert.equal(txt('#de'),'۱۳۰');assert.match(txt('#home-month-net'),/۱۷۰ تومان/);assert.doesNotMatch(txt('#home-month-net'),/اقساط/);
+ assert.equal(txt('#di'),'۳۰۰');assert.equal(txt('#de'),'۱۳۰');assert.match(txt('#home-month-net'),/۱۷۰ تومان/);assert.doesNotMatch(txt('#home-month-net'),/اقساط تفکیک‌نشده ·|موقت/);
  assert.match(txt('#report-overview'),/پس‌انداز واقعی: ۵۷٪/);assert.match(txt('#report-overview'),/\+۱۷۰ ت/);
  assert.ok(d.querySelectorAll('#trend-readout button').length>=3);assert.match(txt('#trend-readout'),/۱۳۰ تومان/);assert.match(txt('#trend-readout'),/۳۰۰ تومان/);
  assert.equal(d.querySelector('#category-insight').closest('details'),null);assert.match(txt('#category-insight'),/۸۰ تومان/);assert.match(txt('#category-insight'),/همین بازه/);
@@ -1492,7 +1492,7 @@ test('Reports v24.58: RTL asset sparkline coordinates, immediate KPI overview, i
 
 test('Home and More v24.59: priority To-Do inbox, unified bell, Monthly Budget Pulse, week preview and 3-group More hub with live statuses',async t=>{
  const f=setup(t);await f.run('init()');const d=f.w.document;
- f.run(`today=()=>({y:1405,m:7,d:10,wd:'جمعه'});SY=1405;SM=6;
+ f.run(`NW_SHOW=true;today=()=>({y:1405,m:7,d:10,wd:'جمعه'});SY=1405;SM=6;
   ST.accounts=[{id:'a1',bank:'بانک ملت',initBalance:12000000},{id:'a2',bank:'بانک سامان',initBalance:3000000,archived:true}];
   ST.budgetMonths={'1405_6':{e2:4000000}};
   ST.recurring=[{id:'r1',tp:'expense',cat:'e2',amt:600000,dsc:'اشتراک ابری',day:5,accId:'a1',active:true}];
@@ -1501,7 +1501,8 @@ test('Home and More v24.59: priority To-Do inbox, unified bell, Monthly Budget P
   rDash();`);
  // 1) Home header date, no duplicate ? help button, and #dashTodo placed before #home-month-summary
  assert.match(d.querySelector('#s0 .hdr #td').textContent,/جمعه/);
- assert.equal(d.querySelectorAll('#s0 [onclick="showHelp(0)"]').length,1);
+ assert.equal(d.querySelectorAll('#s0 [onclick="showHelp(0)"]').length,0);
+ assert.equal(d.querySelectorAll('#s4 [onclick="showHelp(0)"]').length,1);
  assert.equal(Boolean(d.getElementById('dashTodo').compareDocumentPosition(d.getElementById('home-month-summary'))&4),true);
  // 2) Unified bell badge & panel reflect live waiting tasks (recurring + outbox + backup)
  assert.equal(d.getElementById('nb0').style.display,'flex');
@@ -1513,9 +1514,10 @@ test('Home and More v24.59: priority To-Do inbox, unified bell, Monthly Budget P
  assert.equal(d.getElementById('home-budget-pulse').hidden,false);
  assert.match(d.getElementById('home-budget-pulse').textContent,/۷۵٪/);
  assert.match(d.getElementById('home-week-preview').textContent,/۳٬۰۰۰٬۰۰۰ ت/);
- // When all tasks are cleared, #dashTodo collapses to single-line clean bar
+ // When all tasks are cleared, #dashTodo is hidden and cleared
  f.run(`ST.recurring=[];ST.amlakOutbox=[];setLastBackupTs();rDash()`);
- assert.match(d.getElementById('dashTodo').textContent,/کاری باقی نمانده است/);
+ assert.equal(d.getElementById('dashTodo').hidden,true);
+ assert.equal(d.getElementById('dashTodo').textContent,'');
  assert.equal(d.getElementById('nb0').style.display,'none');
  // 4) More (#s4) 3-group layout with live counts, backup health, bridge status and inline settings
  f.run(`ST.amlakOutbox=[{id:'ob2',a:1000000}];ST.recurring=[{id:'r2',tp:'expense',cat:'e2',amt:500000,day:25,active:true}];nav(4)`);
@@ -1523,7 +1525,7 @@ test('Home and More v24.59: priority To-Do inbox, unified bell, Monthly Budget P
  assert.match(d.getElementById('acc-count-display').textContent,/۱ حساب فعال · ۱ آرشیو/);
  assert.match(d.getElementById('budget-count').textContent,/۱ دسته · ۷۵٪ مصرف/);
  assert.match(d.getElementById('rec-count').textContent,/۱ مورد فعال/);
- assert.match(d.getElementById('more-backup-status').textContent,/امروز/);
+ assert.match(d.getElementById('more-backup-status').textContent,/آخرین فایل .* · [۰-۹]{4}/);
  assert.match(d.getElementById('more-amlak-status').textContent,/۱ مورد در صف/);
  // Customizing app name from More updates Home header title too
  f.run('editAppName()');
@@ -1535,7 +1537,7 @@ test('Home and More v24.59: priority To-Do inbox, unified bell, Monthly Budget P
 
 test('Bank balance reconciliation v24.60: suppresses minor/queued/corrected noise on Home and resolves gaps via 1-tap Quick Add, non-PnL sync or bulk dismiss',async t=>{
  const f=setup(t);await f.run('init()');const d=f.w.document;
- f.run(`today=()=>({y:1405,m:7,d:10,wd:'جمعه'});SY=1405;SM=6;setLastBackupTs();
+ f.run(`NW_SHOW=true;today=()=>({y:1405,m:7,d:10,wd:'جمعه'});SY=1405;SM=6;setLastBackupTs();
   ST.accounts=[{id:'a1',bank:'بانک ملت',initBalance:1000000},{id:'a2',bank:'بانک سامان',initBalance:2000000}];
   ST.tx=[{id:'tx0',tp:'expense',cat:'e2',a:100000,day:5,m:6,y:1405,accId:'a1'}];
   ST.bankBal={
@@ -1548,7 +1550,10 @@ test('Bank balance reconciliation v24.60: suppresses minor/queued/corrected nois
  assert.equal(f.run('homeBalIssues().length'),0);
  assert.doesNotMatch(d.getElementById('dashTodo').textContent,/مغایرت|بانک ملت|بانک سامان/);
  // Once SMS queue is cleared: minor 12,000 diff on a1 stays suppressed on Home, while 450,000 diff on a2 surfaces with specific name + amount
- f.run(`ST.smsQueue=[];rDash()`);
+ f.run(`NW_SHOW=false;ST.smsQueue=[];rDash()`);
+ assert.match(d.getElementById('dashTodo').textContent,/••••••/);
+ assert.doesNotMatch(d.getElementById('dashTodo').textContent,/۴۵۰٬۰۰۰/);
+ f.run('NW_SHOW=true;rDash()');
  assert.equal(f.run('homeBalIssues().length'),1);
  assert.equal(f.run('balIssues().length'),2);
  assert.match(d.getElementById('dashTodo').textContent,/بانک سامان: بانک ۴۵۰٬۰۰۰ ت کمتر از اپ/);
