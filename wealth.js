@@ -305,6 +305,52 @@ const Wealth=(()=>{
   const block=(id,title,body)=>`<details id="w-${id}"><summary>${esc(title)}</summary>${body}</details>`;
   const message=s=>{$('wm-status').textContent=s;};
   let unit='TOMAN',editing=false,session,revision,accountIds=[],issues=[],loanIds=[];
+  let checkingProperty=false,propertyNote='';
+  function propertyResult({error,at,status},previous){
+    if(error)return error;
+    if(!status)return 'گزارش کامل نیست. در «املاک»، گردش ودیعه‌های قدیمی را بررسی کنید و «ارسال وضعیت» را بزنید.';
+    const a=ST.amlakDep?.portfolio;
+    if(ST.amlakDep?.at!==at||ST.amlakDep.incomplete)return 'گزارش با اطلاعات این دستگاه سازگار نیست. در املاک «ارسال وضعیت» را بزنید.';
+    const stamp='گزارش '+dateText(at)+' · ';
+    if(Date.now()-at>dayMs)return stamp+'بیش از یک روز گذشته است. در املاک «ارسال وضعیت» را بزنید.';
+    if(status.portfolio===null)return stamp+'ارزش ملک‌ها ارسال نشده است. در املاک «اتصال جمع ارزش سهم به سرمایه» را فعال کنید. اگر فعال است، «ارسال وضعیت» را بزنید.';
+    if(!a||!status.portfolio)return stamp+'گزارش ارزش معتبر نیست. قیمت، تاریخ و سهم را در املاک بررسی کنید.';
+    const p=propertyState();
+    const prefix=(at===previous?'گزارش تغییری نکرده است. ':'گزارش دریافت شد. ')+stamp+fmt(a.covered)+' از '+fmt(a.count)+' ملک. ';
+    if(!a.count)return prefix+'ملکی در سبد ارزش‌گذاری نیست.';
+    if(a.covered!==a.count||p.age==null||p.age<0||p.age>90)return prefix+'تاریخ، قیمت و سهم ملک‌ها را در املاک به‌روز کنید و دوباره وضعیت بفرستید.';
+    if(!p.mapped)return prefix+'برای اعمال ارزش، «جمع سهم از املاک» را در یک حساب مخصوص املاک انتخاب و ذخیره کنید.';
+    return prefix+(p.ok?'ارزش سهم در برآورد این حساب اعمال شد.':'تنها یک حساب را به جمع سهم وصل کنید.');
+  }
+  function showPropertyNote(note){
+    propertyNote=note;
+    const node=$('w-property-status'),button=$('w-property-refresh');
+    if(!node||!button)return;
+    button.disabled=checkingProperty;
+    button.textContent=checkingProperty?'در حال دریافت از املاک…':'دریافت وضعیت از املاک';
+    node.textContent=note;
+    if($('w-hold').open&&$('wm').classList.contains('on')){
+      const rect=button.getBoundingClientRect(),box=$('wm').querySelector('.mdl').getBoundingClientRect();
+      if(rect.bottom>=box.top&&rect.top<=box.bottom)node.parentElement.scrollIntoView?.({block:'nearest'});
+    }
+  }
+  async function refreshProperty(){
+    if(checkingProperty)return;
+    if(editing)return showPropertyNote('ابتدا تغییرات فرم را ذخیره کنید یا این صفحه را ببندید و دوباره باز کنید.');
+    const epoch=stateEpoch,previous=ST.amlakDep?.at;
+    checkingProperty=true;
+    let note='دریافت تأیید نشد. اتصال سبد و اینترنت را بررسی و دوباره تلاش کنید.';
+    try{
+      showPropertyNote('در حال بررسی آخرین گزارش سبد…');
+      const result=await Suite.readStatus();
+      if(epoch!==stateEpoch||__appLocked||stateReplacing)return;
+      note=propertyResult(result,previous);
+      if(!result.error&&$('wm').classList.contains('on'))render(editing);
+    }finally{
+      checkingProperty=false;
+      if(epoch===stateEpoch&&!__appLocked&&!stateReplacing)showPropertyNote(note);
+    }
+  }
   function render(preserve=false){
     if(__appLocked||stateReplacing)return;
     const drafts=preserve?[...$('wm-body').querySelectorAll('input:not([type=checkbox]),select')].map(e=>[e.id,e.value]):[];
@@ -359,8 +405,10 @@ const Wealth=(()=>{
       ${row('پوشش در آخرین گزارش املاک',prop?fmt(prop.covered)+' از '+fmt(prop.count):'دریافت نشده')}
       ${row('قدیمی‌ترین تاریخ معتبر در گزارش',prop?.oldest||'—')}
       ${prop?.covered>0&&prop.covered<prop.count?row('جمع ناقص سهم‌های ارزیابی‌شده · خارج از ارزش کل',fmt(prop.value)):''}
-      ${row('ارزش سهم قابل اعمال',fmt(p.property.value))}
-      ${btn('refresh-property','دریافت وضعیت از املاک')}
+      ${prop?.covered>0&&prop.covered===prop.count?row('جمع سهم در گزارش املاک · تومان',fmt(prop.value)):''}
+      ${prop?row('اعمال ارزش در برآورد',p.property.ok?'در حساب املاک':Date.now()-ST.amlakDep.at>dayMs?'گزارش قدیمی':prop.covered!==prop.count||!prop.count?'پوشش ناقص':!p.property.mapped?'حساب تعیین نشده':'نیاز به بررسی'):''}
+      <div><button type="button" class="btn btns" id="w-property-refresh" data-act="refresh-property" aria-describedby="w-property-status" ${checkingProperty?'disabled':''}>${checkingProperty?'در حال دریافت از املاک…':'دریافت وضعیت از املاک'}</button>
+      <div id="w-property-status" role="status" aria-atomic="true">${esc(propertyNote)}</div></div>
       ${link('new-account','افزودن حساب سرمایه‌گذاری')}
       ${row('حساب‌های قیمت‌گذاری‌شده',fmt(p.priced))}${row('سایر سرمایه‌گذاری‌ها با مبلغ دفتر',fmt(p.unpriced))}
       ${forms?forms+btn('save','ذخیرهٔ مشخصات',true):'هنوز حساب سرمایه‌گذاری ندارید.'}`);
@@ -429,13 +477,7 @@ const Wealth=(()=>{
     if(__appLocked||stateReplacing||session!==stateEpoch){cls('wm');return;}
     message('');
     if(action==='fetch'||action==='history')return update(action==='history');
-    if(action==='refresh-property'){
-      if(editing)return message('ابتدا تغییرات فرم را ذخیره کنید یا صفحه را دوباره باز کنید.');
-      if(!ghOn())return message('اتصال خصوصی GitHub فعال نیست.');
-      const ok=await amlakDepSync();
-      if(session!==stateEpoch||__appLocked)return;
-      render();return message(ok?'آخرین وضعیت املاک دریافت شد.':'وضعیت جدیدی دریافت نشد. ارسال از املاک و اتصال را بررسی کنید.');
-    }
+    if(action==='refresh-property')return refreshProperty();
     if(action.startsWith('principal-')){
       if(!storageHealthy||revision!==savedRevision)return message('دفتر تغییر کرد. صفحه را دوباره باز کنید.');
       const i=+action.slice(10),l=ST.loans.find(x=>x.id===loanIds[i]),value=num('w-principal'+i);
@@ -469,7 +511,7 @@ const Wealth=(()=>{
       const dest=positions.filter(p=>p.code==='PROPERTY');
       if(dest.length>1)return message('جمع سهم املاک فقط به یک حساب وصل می‌شود.');
       if(dest.length&&config(dest[0].id).code!=='PROPERTY'&&!confirm('این حساب، نمایندهٔ تمام املاک است و ارزش آن‌ها در حساب دیگری تکرار نشده است؟ در صورت همگام‌سازی، برآورد کل و پوشش ارزیابی در گزارش تحلیلی می‌آید.'))return;
-      ST.wealth={monthly,positions};await sv();render();message('سناریو و مشخصات ذخیره شد.');return;
+      ST.wealth={monthly,positions};await sv();propertyNote='';render();message('سناریو و مشخصات ذخیره شد.');return;
     }
     cls('wm');
     if(action==='new-account'){openAccForm();document.getElementById('acc-bank').value='سرمایه‌گذاری املاک';return;}
@@ -484,11 +526,13 @@ const Wealth=(()=>{
   $('wealth-open').onclick=()=>{
     if(__appLocked)return;
     message('');
+    if(!checkingProperty)propertyNote='';
     try{render();$('wm').classList.add('on');$('wm').querySelector('.mdl').scrollTop=0;}
     catch{ntf('بررسی ثروت ممکن نشد. تاریخ و اطلاعات دفتر را بررسی کنید.');}
   };
   $('wm-body').onclick=e=>{
     const button=e.target.closest('button[data-act]');if(!button)return;
+    if(button.dataset.act==='refresh-property'){act(button.dataset.act).catch(()=>showPropertyNote('دریافت تأیید نشد. اتصال سبد و اینترنت را بررسی و دوباره تلاش کنید.'));return;}
     button.disabled=true;
     act(button.dataset.act).catch(()=>message('ذخیره نشد. مقدار، تاریخ و فضای ذخیره‌سازی را بررسی کنید.')).finally(()=>button.disabled=false);
   };

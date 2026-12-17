@@ -2187,7 +2187,7 @@ const BANK_STYLE={
 };
 // Fixed id for the auto-created savings account (savings modeled as a transfer, not an expense)
 const SAVINGS_ACC_ID='sav_main';
-const APP_VERSION='v24.66.1';
+const APP_VERSION='v24.66.2';
 const SCHEMA_VERSION=2;
 const BANK_LOGO={
   'بانک ملی':'bank-meli.png',
@@ -8839,7 +8839,7 @@ const Suite=(()=>{
    }catch(e){error=message(e);}
    finally{
      busy=false;stage='';paint();feedback();
-     if(!link)waiters.splice(0).forEach(resolve=>resolve(false));
+     if(!link)waiters.splice(0).forEach(({resolve})=>resolve(false));
    }
    if(link)await sync(true);
  }
@@ -8847,10 +8847,18 @@ const Suite=(()=>{
    if(!link||busy||!confirm('کلید این دستگاه حذف شود؟ اپ دیگر را هم جداگانه قطع کنید. سابقهٔ رمزدار مخزن و ثبت‌های دفتر باقی می‌مانند.'))return;
    await dbSet(storeKey,null);clearTimeout(timer);link=null;error='';paint();BookPort.repaint();
  }
- async function sync(manual=false){
+ async function readStatus(){
+   if(!ghOn())return {error:'اتصال خصوصی GitHub را در «بیشتر ← املاک» بررسی کنید.'};
+   await load();
+   if(!link)return {error:error||'ابتدا در «بیشتر ← املاک» سبد املاک را وصل کنید.'};
+   const ok=await sync(false,true);
+   if(!ok||!link)return {error:error||'دریافت تأیید نشد. اتصال سبد و دسترسی به GitHub را بررسی کنید.'};
+   return {at:link.remoteAt,status:link.data.status};
+ }
+ async function sync(manual=false,readOnly=false){
    if(!link)return false;
    if(busy){
-     if(manual)return new Promise(resolve=>waiters.push(resolve));
+     if(manual||readOnly)return new Promise(resolve=>waiters.push({resolve,manual}));
      again=true;return false;
    }
    if(!manual&&(document.hidden||!BookPort.live()))return false;
@@ -8864,6 +8872,11 @@ const Suite=(()=>{
      if(incoming){
        if(data?.v!==2||data.side!==peer||incoming.at<(l.remoteAt||0)||incoming.at===l.remoteAt&&!equal(data,l.data))throw Error('نسخهٔ دریافتی قدیمی یا ناسازگار است');
        await BookPort.receive(data,incoming.at);guard();
+     }
+     // A valuation refresh only needs the authenticated catalog. Leave the outbox alone.
+     if(readOnly){
+       const next={...l,data,remoteAt:incoming.at,read:Date.now()};
+       await dbSet(storeKey,next);guard();link=next;BookPort.repaint();return true;
      }
      progress('بررسی گردش‌های سبد…');
      const out=channel(l,side),last=await CostLink.read(out);guard();
@@ -8890,8 +8903,10 @@ const Suite=(()=>{
    finally{
      busy=false;stage='';paint();
      if(waiters.length){
-       const pending=waiters.splice(0);again=false;
-       sync(true).then(ok=>pending.forEach(resolve=>resolve(ok)),()=>pending.forEach(resolve=>resolve(false)));
+       const pending=waiters.splice(0),send=pending.some(w=>w.manual);
+       if(send)again=false;
+       const finish=ok=>pending.forEach(w=>w.resolve(ok));
+       sync(send,!send).then(finish,()=>finish(false));
      }else if(again){again=false;schedule();}
    }
  }
@@ -8899,16 +8914,16 @@ const Suite=(()=>{
  document.addEventListener('visibilitychange',()=>{if(!document.hidden)schedule();else if(link)paint();});
  setInterval(()=>{if(!document.hidden&&link&&BookPort.live())schedule();},300000);
  window.addEventListener('sarmaye-pause',clearInput);
- return {panel,load,pair,schedule,sync,off,paint,clearInput,current:()=>link,failed:()=>!!error};
+ return {panel,load,pair,schedule,sync,readStatus,off,paint,clearInput,current:()=>link,failed:()=>!!error};
 })();
 
 window.addEventListener('sarmaye-saved',Suite.schedule);
 
 init();
 </script>
-<script defer src="./ai-model.js?v=24.66.1"></script>
-<script defer src="./wealth.js?v=24.66.1"></script>
-<script defer src="./ai-drive.js?v=24.66.1"></script>
-<script defer src="./ai-ui.js?v=24.66.1"></script>
+<script defer src="./ai-model.js?v=24.66.2"></script>
+<script defer src="./wealth.js?v=24.66.2"></script>
+<script defer src="./ai-drive.js?v=24.66.2"></script>
+<script defer src="./ai-ui.js?v=24.66.2"></script>
 </body>
 </html>
