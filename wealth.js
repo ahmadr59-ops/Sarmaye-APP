@@ -453,11 +453,12 @@ const Wealth=(()=>{
       ${p.adjustment?'<p>تفاوت ماندهٔ صرافی و ارزش خود ارز، شامل تسویه‌ها و مبالغ در راه است. اگر پرداخت شامل کارمزد است، مبلغ معامله را در صرافی تطبیق دهید. تعدیل مثبت در وجه قابل فروش نیامده است.</p>':''}
       ${row('آخرین وضعیت املاک',dateText(ST.amlakDep?.at))}${row('آخرین وضعیت صرافی',dateText(ST.sarafiAt))}
       ${row('در صف املاک / صرافی',fmt(ST.amlakOutbox?.length||0)+' / '+fmt(ST.sarafiOutbox?.length||0))}
-      ${ST.amlakDep?btn('deposits','تطبیق ودیعه‌ها'):''}${btn('amlak','بررسی اتصال املاک')+btn('sarafi','بررسی اتصال صرافی')}`);
+      ${btn('deposits','تطبیق ودیعه‌ها')}${btn('amlak','بررسی اتصال املاک')+btn('sarafi','بررسی اتصال صرافی')}`);
     const alerts=[p.unpriced&&'بعضی حساب‌ها با ماندهٔ دفتر محاسبه می‌شوند. تاریخ ارزش‌گذاری را بررسی کنید.',sarafiDataInvalid&&'آخرین گزارش صرافی پذیرفته نشد. تاریخ و بهای تومانی خرج‌های ارزی را بررسی کنید.',p.incomplete&&'قیمت یا پوشش دارایی‌های انتخابی کامل نیست. برآورد کل متوقف شد.',
       ST.amlakDep?.at&&Date.now()-ST.amlakDep.at>dayMs&&'گزارش املاک قدیمی است. ابتدا وضعیت را از املاک ارسال کنید.',p.adjustment&&'تعدیل تسویهٔ صرافی را بررسی کنید.',p.future&&'مانده شامل ثبت آینده است. پیش‌بینی متوقف شد.',p.risk&&'پرداخت‌های تخصیص‌نیافته یا سابقهٔ ناقص را با بانک تطبیق دهید.',
       p.unlinked.length&&'تراکنش بدون حساب دارید. مانده‌ها نیاز به بررسی دارند.',hasUnknownLoanDebt()&&'اصل بعضی وام‌ها نامعلوم است. ارزش خالص قطعی نیست.',
-      depMismatch()&&'مبلغ ودیعه با املاک اختلاف دارد.'].filter(Boolean);
+      ST.tx.some(t=>t.nature==='pendingReceipt')&&'گردش بانکی تعیین‌تکلیف‌نشده دارید. بدهی و درآمد را بررسی کنید.',
+      depMismatch()?'مبلغ ودیعه با املاک اختلاف دارد.':DepositReview.compare().different&&'تطبیق ودیعه به تفکیک ملک کامل نیست.'].filter(Boolean);
     $('wm-body').innerHTML=summary+alerts.map(s=>`<p class="warn">${s}</p>`).join('')+quality+market+holdings+reports+scenario;
     for(const [id,v] of drafts)if($(id))$(id).value=v;
     for(const select of $('wm-body').querySelectorAll('select[id^="w-code"]')){
