@@ -1515,7 +1515,7 @@ html[data-theme="dark"] #bch .part-durable,html[data-theme="dark"] #trend-legend
         <option value="full">تحلیل پیشرفته · خلاصه، حساب‌ها و ریزتراکنش‌ها</option>
       </select>
     </div>
-    <p>خلاصه شامل عملکرد ماه‌ها، دسته‌ها، بودجه، دارایی، بدهی، وام و سررسیدهاست. هر دو حالت شامل نام همهٔ دسته‌های شخصی و پیش‌فرض هستند. نام حساس را پیش از اتصال تغییر دهید. نام حساب، شمارهٔ کارت و حساب، شرح و متن پیامک ارسال نمی‌شوند.</p>
+    <p>خلاصه شامل عملکرد ماه‌ها، دسته‌ها، بودجه، دارایی، بدهی، وام و سررسیدهاست. هر دو حالت شامل نام همهٔ دسته‌های شخصی و پیش‌فرض هستند. نام حساس را پیش از اتصال تغییر دهید. در تحلیل پیشرفته، ریز پرداخت‌های وام و ارتباط هر پرداخت با سررسیدها هم ارسال می‌شود. نام حساب و وام، شمارهٔ قرارداد، کارت و حساب، شرح و متن پیامک ارسال نمی‌شوند.</p>
     <button class="btn btns" id="ai-check" type="button">بررسی روی این دستگاه بدون ارسال</button>
     <p id="ai-result" role="status" hidden></p>
     <details class="ux-more" id="ai-setup">
@@ -2201,7 +2201,7 @@ const BANK_STYLE={
 };
 // Fixed id for the auto-created savings account (savings modeled as a transfer, not an expense)
 const SAVINGS_ACC_ID='sav_main';
-const APP_VERSION='v24.67.0';
+const APP_VERSION='v24.68.0';
 const SCHEMA_VERSION=2;
 const BANK_LOGO={
   'بانک ملی':'bank-meli.png',
@@ -9181,9 +9181,9 @@ window.addEventListener('sarmaye-saved',Suite.schedule);
 
 init();
 </script>
-<script defer src="./ai-model.js?v=24.67.0"></script>
-<script defer src="./wealth.js?v=24.67.0"></script>
-<script defer src="./ai-drive.js?v=24.67.0"></script>
-<script defer src="./ai-ui.js?v=24.67.0"></script>
+<script defer src="./ai-model.js?v=24.68.0"></script>
+<script defer src="./wealth.js?v=24.68.0"></script>
+<script defer src="./ai-drive.js?v=24.68.0"></script>
+<script defer src="./ai-ui.js?v=24.68.0"></script>
 </body>
 </html>
