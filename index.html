@@ -2201,7 +2201,7 @@ const BANK_STYLE={
 };
 // Fixed id for the auto-created savings account (savings modeled as a transfer, not an expense)
 const SAVINGS_ACC_ID='sav_main';
-const APP_VERSION='v24.68.0';
+const APP_VERSION='v24.69.0';
 const SCHEMA_VERSION=2;
 const BANK_LOGO={
   'بانک ملی':'bank-meli.png',
@@ -8194,6 +8194,153 @@ function loanScheduleCaption(l){
 let loanViewFilter='open',loanViewLimit=24,loanSelectedDues=new Set(),loanPaymentSelection=null;
 function setLoanView(value){loanViewFilter=value;loanViewLimit=24;loanSelectedDues.clear();renderLoanSchedule();}
 function loanVisibleDues(list){return list.filter(s=>loanViewFilter==='all'||loanViewFilter==='open'&&s.left>0||loanViewFilter==='due'&&s.isDue||loanViewFilter==='paid'&&s.left===0);}
+// Relink an existing debit without posting a second withdrawal or reopening the due.
+// Only one-to-one, fully paid simple installments are eligible for replacement.
+const LoanRelink=(()=>{
+  let draft=null,undo=null;
+  const byId=id=>document.getElementById('relink-'+id);
+  const day=t=>dateToInt(t.y,t.m,t.day);
+  const date=t=>fmtDate(t.day,t.m,t.y);
+  const source=t=>t.stmt?'صورتحساب':t.smsHash?'پیامک':t.loanOriginalTx?'برداشت متصل':'ثبت دفتر';
+  const label=t=>date(t)+' · '+money(t.a)+' · '+getAccName(t.accId)+' · '+source(t);
+  const dueLabel=(s,i)=>'قسط '+toFa(s.number||i+1)+' · '+date(s);
+  function options(l){
+    if(!isSimpleLoan(l))return [];
+    const groups=loanInstallments(l.id),historical=[],current=new Map();
+    for(const g of groups){
+      if(g.rows.length!==1)continue;
+      const t=g.rows[0],links=loanGroupAllocations(g);
+      if(t.tp!=='expense'||!Number.isSafeInteger(t.a)||t.a<=0||!validLoanDate(t.y,t.m,t.day)||
+        !reportRecorded(t)||!ST.accounts.some(a=>a.id===t.accId)||t.isTransfer||t.transferFeeFor||
+        t.isOpening||t.fxId||t.contractId||t.sfSpend||t.isRent||t.depositPid||t.home)continue;
+      if(!links.length&&['loanPrincipal','loanUnsplit'].includes(natureOf(t)))historical.push(t);
+      if(links.length===1&&links[0].a===t.a&&natureOf(t)==='loanUnsplit')current.set(links[0].dueId,t);
+    }
+    const result=[];
+    loanPlan(l).forEach((s,i)=>{
+      const extra=current.get(s.id);
+      if(!extra||extra.a!==s.a)return;
+      const choices=historical.filter(t=>t.a===s.a&&day(t)<day(extra));
+      if(choices.length)result.push({s,i,extra,choices});
+    });
+    return result;
+  }
+  function entry(l){
+    draft=null;undo=null;
+    return options(l).length?'<button class="btn btns" id="relink-open" onclick="LoanRelink.open()">اصلاح پرداخت تکراری</button>':'';
+  }
+  function pane(html){
+    const box=document.getElementById('loan-schedule-body');
+    box.innerHTML=html;box.closest('.mdl').scrollTop=0;
+  }
+  function open(){
+    const loan=ST.loans.find(l=>l.id===scheduleLoanId);
+    if(!loan||loanBusy||__appLocked||stateReplacing)return;
+    const items=options(loan);
+    draft={loan:loan.id,rev:savedRevision,epoch:stateEpoch,items};
+    pane(`<h3>اصلاح پرداخت تکراری</h3>
+      <p class="ux-note">فقط وقتی یک برداشت در بانک انجام نشده و پرداخت واقعی از قبل در همین وام ثبت شده است، از این گزینه استفاده کنید. هم‌مبلغ بودن به‌تنهایی کافی نیست.</p>
+      <div class="fg"><label for="relink-extra">ثبت اضافی که باید حذف شود</label>
+      <select id="relink-extra"><option value="">قسط و برداشت اضافی را انتخاب کنید</option>
+      ${items.map(({s,i,extra},k)=>`<option value="${k}">${esc(dueLabel(s,i)+' | برداشت '+label(extra))}</option>`).join('')}</select></div>
+      <div id="relink-choices"></div><div id="relink-preview" aria-live="polite"></div>
+      <p id="relink-error" role="alert" class="warn"></p>
+      <button class="btn btns" onclick="renderLoanSchedule()">انصراف و بازگشت</button>`);
+    byId('extra').onchange=()=>{
+      byId('preview').replaceChildren();byId('error').textContent='';
+      const item=items[byId('extra').value];
+      byId('choices').innerHTML=item?uxRow('حذف از دفتر',label(item.extra))+
+        `<div class="fg"><label for="relink-real">پرداخت واقعی بدون تخصیص</label><select id="relink-real"><option value="">انتخاب پرداخت قبلی</option>
+        ${item.choices.map((t,k)=>`<option value="${k}">${esc(label(t))}</option>`).join('')}</select></div>`:'';
+      if(item)byId('real').onchange=preview;
+    };
+  }
+  function preview(){
+    if(!draft)return;
+    const item=draft.items[byId('extra').value],real=item.choices[byId('real').value];
+    byId('preview').replaceChildren();byId('error').textContent='';
+    if(!real)return;
+    const {extra,s,i}=item,l=ST.loans.find(x=>x.id===draft.loan);
+    const bal=calcAccBalance(extra.accId),progress=loanProgress(l);
+    draft.selection={extra:extra.id,real:real.id,due:s.id,basis:JSON.stringify(ST)};
+    const adjusted=ST.tx.some(t=>t.accId===extra.accId&&natureOf(t)==='revaluation'&&day(t)>=day(extra));
+    byId('preview').innerHTML=`<section class="ux-section">
+      ${uxRow('سررسید ثبت‌شده',dueLabel(s,i))}${uxRow('پرداختی که می‌ماند',label(real))}
+      ${uxRow('حساب ثبت اضافی',getAccName(extra.accId))}
+      ${uxRow('ماندهٔ فعلی دفتر',money(bal))}${uxRow('مانده پس از حذف',money(bal+extra.a))}
+      ${uxRow('اقساط باقی‌مانده بدون تغییر',toFa(progress.remaining))}
+      <p class="ux-note">برداشت جدیدی ثبت نمی‌شود. مبلغ و تاریخ پرداخت واقعی و سابقهٔ پیش از پیگیری حفظ می‌شوند. مطمئن شوید این پرداخت در سابقهٔ اولیه شمرده نشده است.</p>
+      ${adjusted?'<p class="warn">پس از این ثبت، تعدیل مانده وجود دارد. ماندهٔ جدید را با بانک تطبیق دهید. تعدیل قبلی تغییر نمی‌کند.</p>':''}
+      ${extra.loanOriginalTx||extra.smsHash||extra.stmt?'<p class="warn">این ثبت به برداشت، پیامک یا صورتحساب متصل است. کل ثبت از دفتر حذف می‌شود و برداشت قبلی برنمی‌گردد.</p>':''}
+      ${confirmedPrincipal(l)?'<p class="warn">پس از اصلاح، ماندهٔ اصل باید دوباره با بانک تأیید شود.</p>':''}
+      ${day(real)!==day(s)?`<label class="ux-row"><span>طبق برنامهٔ بانک، سررسید این قسط را هم به ${date(real)} تغییر بده</span><input type="checkbox" id="relink-date"></label>`:''}
+      </section>
+      <button class="btn btnp" id="relink-save">بررسی نهایی و جایگزینی</button>`;
+    byId('save').onclick=commit;
+  }
+  async function commit(){
+    if(loanBusy||!draft?.selection||__appLocked||stateReplacing||!storageHealthy)return;
+    const err=byId('error'),button=byId('save'),ref=draft,sel=ref.selection;
+    const stale=()=>ref!==draft||scheduleLoanId!==ref.loan||ref.rev!==savedRevision||ref.epoch!==stateEpoch||
+      JSON.stringify(ST)!==sel.basis||!button.isConnected||!storageHealthy||stateReplacing||__appLocked;
+    loanBusy=true;button.disabled=true;
+    try{
+      await saveQueue;
+      if(stale())throw Error('دفتر تغییر کرده است. به برنامهٔ وام برگردید و دوباره انتخاب کنید.');
+      validateLoanSchedules(ST);
+      const loan=ST.loans.find(l=>l.id===ref.loan);
+      const item=options(loan).find(x=>x.s.id===sel.due&&x.extra.id===sel.extra);
+      const keep=item?.choices.find(t=>t.id===sel.real);
+      if(!keep||new Set(ST.tx.map(t=>t.id)).size!==ST.tx.length)throw Error('شناسهٔ پرداخت معتبر نیست.');
+      const {s,i,extra}=item,change=!!byId('date')?.checked;
+      const plan=loanPlan(loan);
+      if(change&&((i&&day(plan[i-1])>=day(keep))||(plan[i+1]&&day(plan[i+1])<=day(keep))))
+        throw Error('تاریخ انتخابی با ترتیب اقساط سازگار نیست. برنامهٔ بانک را بررسی کنید.');
+      if(!confirm(`آیا مطمئنید این برداشت انجام نشده است؟\nحذف از دفتر: ${label(extra)}\nپرداخت واقعی: ${label(keep)}\nسررسید نهایی: ${date(change?keep:s)}\nماندهٔ دفتر حساب ثبت اضافی ${money(extra.a)} بیشتر می‌شود.`))return;
+      if(stale())throw Error('دفتر تغییر کرده است. دوباره بررسی کنید.');
+      const before=ST,next=JSON.parse(sel.basis);
+      next.tx=next.tx.filter(t=>t.id!==extra.id);
+      next.tx.find(t=>t.id===keep.id).dueAllocations=[{dueId:s.id,a:s.a}];
+      if(change)Object.assign(next.loans.find(l=>l.id===loan.id).schedule[i],{day:keep.day,m:keep.m,y:keep.y});
+      const bank=next.bankBal?.[extra.accId];
+      if(bank){
+        if(!bank.d||!validLoanDate(bank.d.y,bank.d.m,bank.d.d))throw Error('تاریخ آخرین ماندهٔ بانک معتبر نیست. ابتدا مانده را بررسی کنید.');
+        bank.ok=false;
+      }
+      validateLoanSchedules(next);
+      ST=next;
+      try{syncLoanNoticeFlags();await sv();}catch{ST=before;throw Error('اصلاح ذخیره نشد. دفتر را دوباره بررسی کنید.');}
+      draft=null;loanSelectedDues.clear();
+      // Rendering an unrelated dashboard widget must not hide a successful save.
+      let redraw=true;
+      try{rDash();rTx();refreshSmsLoanPlan();chkNotifBadge();}catch{redraw=false;}
+      undo={before,rev:savedRevision,epoch:stateEpoch,after:JSON.stringify(ST)};
+      pane(`<h3>جایگزینی ذخیره شد</h3>${uxRow('پرداخت واقعی',label(keep))}
+        ${uxRow('سررسید',date(change?keep:s))}${uxRow('ماندهٔ جدید دفتر',money(calcAccBalance(extra.accId)))}
+        <p class="ux-note">ماندهٔ دفتر را با بانک مقایسه کنید. تا قبل از تغییر بعدی، اینجا می‌توانید اصلاح را برگردانید.</p>
+        <button class="btn btnp" onclick="renderLoanSchedule()">بازگشت به برنامهٔ اقساط</button>
+        <button class="btn btns" id="relink-undo">برگرداندن این اصلاح</button><p id="relink-error" role="alert"></p>`);
+      byId('undo').onclick=restore;
+      if(!redraw)byId('error').textContent='ذخیره انجام شد. برای تازه‌سازی گزارش‌ها برنامه را دوباره باز کنید.';
+    }catch(e){err.textContent=e.message;}finally{button.disabled=false;loanBusy=false;}
+  }
+  async function restore(){
+    if(!undo||loanBusy||!storageHealthy||stateReplacing||__appLocked)return;
+    const ref=undo,err=byId('error');loanBusy=true;
+    try{
+      await saveQueue;
+      if(ref!==undo||__appLocked||stateReplacing||!storageHealthy||ref.rev!==savedRevision||ref.epoch!==stateEpoch||ref.after!==JSON.stringify(ST))
+        throw Error('دفتر تغییر کرده و بازگشت مستقیم ممکن نیست.');
+      if(!confirm('ثبت اضافی، تخصیص و سررسید را به وضعیت قبل از اصلاح برگردانید؟'))return;
+      const current=ST;ST=ref.before;
+      try{await sv();}catch{ST=current;throw Error('بازگشت ذخیره نشد.');}
+      undo=null;renderLoanSchedule();rDash();rTx();refreshSmsLoanPlan();chkNotifBadge();ntf('اصلاح برگردانده شد');
+    }catch(e){err.textContent=e.message;}finally{loanBusy=false;}
+  }
+  window.addEventListener('sarmaye-pause',()=>{if(draft||undo)cls('loanschedulem');draft=null;undo=null;});
+  return {entry,open};
+})();
+
 function openLoanSchedule(id){
   const l=(ST.loans||[]).find(l=>l.id===id);if(!l)return;scheduleLoanId=id;scheduleEditingDueId=null;loanSelectedDues.clear();loanViewFilter=loanDueItems(l).some(s=>s.left>0)?'open':'paid';loanViewLimit=24;
   document.getElementById('loan-schedule-title').textContent='برنامه اقساط '+l.n;renderLoanSchedule();cls('loanm');document.getElementById('loanschedulem').classList.add('on');
@@ -8215,7 +8362,7 @@ function renderLoanSchedule(){
   const shownTracked=loanViewFilter==='paid'?Math.min(loanViewLimit,trackedVisible.length):Math.max(0,loanViewLimit-Math.min(historyTotal,loanViewLimit));
   const historyShown=includeHistory?loanHistoricalCardsHtml(l,Math.max(0,loanViewLimit-shownTracked),loanViewFilter==='paid'):'';
   const trackedHtml=trackedVisible.slice(0,shownTracked).map(s=>loanDueCardHtml(l,s)).join('');
-  box.innerHTML=loanOverviewHtml(l)+`<div class="ux-actions"><button class="btn btns" data-loan="${esc(l.id)}" onclick="cls('loanschedulem');openLoanForm(this.dataset.loan)">ویرایش مشخصات وام</button>${isSimpleLoan(l)?'<button class="btn btns" onclick="openLoanHistoricalSetup()">سابقه قبل از شروع پیگیری</button>':''}</div>`+filter+
+  box.innerHTML=loanOverviewHtml(l)+LoanRelink.entry(l)+`<div class="ux-actions"><button class="btn btns" data-loan="${esc(l.id)}" onclick="cls('loanschedulem');openLoanForm(this.dataset.loan)">ویرایش مشخصات وام</button>${isSimpleLoan(l)?'<button class="btn btns" onclick="openLoanHistoricalSetup()">سابقه قبل از شروع پیگیری</button>':''}</div>`+filter+
     (historyCount?`<p class="ux-note">${toFa(historyCount)} قسط پیش از شروع پیگیری، با سابقه اعلام‌شده و بدون تراکنش متصل.${historyPending?' '+toFa(historyPending)+' مورد نیازمند بررسی سابقه است.':''}</p>`:'')+
     `<p class="ux-note">${toFa(historyTotal+trackedVisible.length)} قسط در این فهرست</p><div class="loan-due-list">${historyTotal+trackedVisible.length?(loanViewFilter==='paid'?trackedHtml+historyShown:historyShown+trackedHtml):'<p class="ux-note">قسطی با این وضعیت وجود ندارد.</p>'}</div>`+
     (trackedVisible.length+historyTotal>loanViewLimit?'<button class="btn btns" onclick="loanViewLimit+=24;renderLoanSchedule()">نمایش اقساط بیشتر</button>':'')+
@@ -9181,9 +9328,9 @@ window.addEventListener('sarmaye-saved',Suite.schedule);
 
 init();
 </script>
-<script defer src="./ai-model.js?v=24.68.0"></script>
-<script defer src="./wealth.js?v=24.68.0"></script>
-<script defer src="./ai-drive.js?v=24.68.0"></script>
-<script defer src="./ai-ui.js?v=24.68.0"></script>
+<script defer src="./ai-model.js?v=24.69.0"></script>
+<script defer src="./wealth.js?v=24.69.0"></script>
+<script defer src="./ai-drive.js?v=24.69.0"></script>
+<script defer src="./ai-ui.js?v=24.69.0"></script>
 </body>
 </html>
