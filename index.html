@@ -2178,7 +2178,7 @@ const BANK_STYLE={
 };
 // Fixed id for the auto-created savings account (savings modeled as a transfer, not an expense)
 const SAVINGS_ACC_ID='sav_main';
-const APP_VERSION='v24.64.0';
+const APP_VERSION='v24.65.0';
 const SCHEMA_VERSION=2;
 const BANK_LOGO={
   'بانک ملی':'bank-meli.png',
@@ -4511,7 +4511,7 @@ function ghFetch(path,opt){
   const c=ghCfg();opt=opt||{};
   const h={'Authorization':'Bearer '+c.token,'Accept':opt.accept||'application/vnd.github+json','X-GitHub-Api-Version':'2022-11-28'};
   if(opt.body)h['Content-Type']='application/json';
-  return fetch('https://api.github.com/repos/'+encodeURIComponent(c.owner)+'/'+encodeURIComponent(c.repo)+path,{signal:opt.signal,method:opt.method||'GET',cache:'no-store',headers:h,body:opt.body});
+  return fetch('https://api.github.com/repos/'+encodeURIComponent(c.owner)+'/'+encodeURIComponent(c.repo)+path,{signal:opt.signal,method:opt.method||'GET',cache:'no-store',headers:h,body:opt.body,...(opt.costLink?{redirect:'error',credentials:'omit'}:{})});
 }
 function ghErr(r){return r.status===401?'توکن نامعتبر یا منقضی است':r.status===403?'توکن اجازهٔ نوشتن در این ریپو را ندارد':r.status===404?'ریپو پیدا نشد یا توکن به آن دسترسی ندارد':r.status===409?'تداخل همزمانی؛ دوباره تلاش کنید':'خطای GitHub ('+r.status+')';}
 const GH_PROOF='srm_gh_revision',GH_ISSUE='srm_gh_issue';
@@ -5558,7 +5558,7 @@ async function undoRestore(){
 // ============================================================
 const __modalParentMap={accm:'acclist',mergem:'accm',loanfm:'loanm',recm:'reclistm'};
 const __modalParentActive={};
-function cls(id){const e=document.getElementById(id);if(e)e.classList.remove('on');delete __modalParentActive[id];}
+function cls(id){if(id==='txdetailm')document.getElementById('bc-code')?.remove();const e=document.getElementById(id);if(e)e.classList.remove('on');delete __modalParentActive[id];}
 function dismissModal(id){
   if(id==='passpromptm'){resolveSecretModal(false);return;}
   if(id==='catm'){cancelCatEditor();return;}
@@ -7208,7 +7208,7 @@ async function init(){
   setTimeout(chkRecurring, 3000);
   // v24.2: Firebase is optional and loaded in the background; the app never waits for Google.
   setTimeout(()=>{initFirebaseLazy().then(ok=>{if(ok)attachCloudListener();});},1500);
-  setTimeout(()=>{resumeGhBackup();if(ghOn()){flushAmlakOutbox();flushSarafiOutbox();sarafiSync();amlakDepSync();}},6000);
+  setTimeout(()=>{resumeGhBackup();BuildingCosts.schedule();if(ghOn()){flushAmlakOutbox();flushSarafiOutbox();sarafiSync();amlakDepSync();}},6000);
   setTimeout(()=>{if(ghOn())smsInboxPull(false);},2000);
   setTimeout(chkLoansDue, 3500);
   // Auto-request notification permission on first launch
@@ -7345,7 +7345,7 @@ function openTxDetails(id){
   const txTags=extractTags(t.dsc);
   if(txTags.length)rows.push('<div class="ux-chips" style="margin:6px 0">'+txTags.map(tg=>`<button type="button" class="qchip" data-tag="${esc(tg.key)}" onclick="filterByTagFromModal(this.dataset.tag)">#${esc(tg.label)} · مشاهده همه</button>`).join('')+'</div>');
   rows.push(`<p class="ux-note">${nat==='loanUnsplit'?'کل مبلغ از موجودی کم شده است؛ چون اصل و سود مشخص نیست در هزینه‌های معمول نیامده و جداگانه در گزارش اقساط نمایش داده می‌شود.':isPnL(t)?'در جمع درآمد یا هزینه حساب می‌شود.':'درآمد یا هزینه روزمره نیست؛ اثر آن در موجودی و بدهی مربوط دیده می‌شود.'}</p>`);
-  document.getElementById('txdetail-body').innerHTML=rows.join('')+(pair?[t,pair].filter(x=>x.src).map(x=>uxRow('رسید',getAccName(x.accId))+srcHtml(x)).join(''):srcHtml(t))+bridgeStateForTx(t);
+  document.getElementById('txdetail-body').innerHTML=rows.join('')+(pair?[t,pair].filter(x=>x.src).map(x=>uxRow('رسید',getAccName(x.accId))+srcHtml(x)).join(''):srcHtml(t))+bridgeStateForTx(t)+BuildingCosts.entry(t);
   const regular=isPnL(t)&&!t.transferFeeFor&&!t.isRent&&!t.loanId&&!t.sfSpend&&!t.isTransfer&&!t.isOpening;
   document.getElementById('txdetail-repeat').hidden=!regular;
   document.getElementById('txdetail-edit').textContent=t.sfSpend?'اصلاح در صرافی':t.loanId?'مشاهده در وام':t.fxId?'مشاهده حواله':'ویرایش';
@@ -7720,7 +7720,8 @@ function openBridgeStatus(target=null){
       ${history.map(x=>uxRow('ارسال به صندوق · '+new Date(x.at).toLocaleString('fa-IR'),money(x.a))).join('')}
       ${!history.length?'<p class="ux-note">هنوز ارسال تأییدشده‌ای در این نسخه ثبت نشده است.</p>':''}
       <button class="btn btns" onclick="retryBridge('${target}')">تلاش برای ارسال صف ${name}</button>${target==='amlak'&&(ST.amlakDep||depositLiability()>0)?`<button type="button" class="btn btns" onclick="cls('bridgem');openDepCompare()">مقایسهٔ ودیعه‌ها با «املاک»</button>`:''}${target==='amlak'&&(ST.rentalContracts||[]).length?`<button type="button" class="btn btns" onclick="exportRentForAmlak()">📤 خروجی قراردادهای قدیمی برای انتقال به «املاک»</button>`:''}</div>`;
-  }).join('');document.getElementById('bridgem').classList.add('on');checkBridgeAccess(bridgeView);
+  }).join('');if(bridgeView!=='sarafi'){box.insertAdjacentHTML('beforeend','<div class="ux-section" id="bc-status"></div>');BuildingCosts.status().catch(()=>{});}
+  document.getElementById('bridgem').classList.add('on');checkBridgeAccess(bridgeView);
 }
 async function retryBridge(target){if(target==='amlak')await flushAmlakOutbox();else await flushSarafiOutbox();openBridgeStatus(bridgeView);}
 function openProtection(){
@@ -8402,11 +8403,166 @@ async function checkBridgeAccess(target){
  finally{clearTimeout(timer);}
 }
 
+// Expense link. One independent AES key per property, kept outside the book.
+// A new pairing creates a new file. File names never contain a property name or ID.
+const CostLink=(()=>{
+ const encoder={encode:s=>new TextEncoder().encode(s)},decoder={decode:b=>new TextDecoder().decode(b)};
+ const b64=a=>btoa(Array.from(new Uint8Array(a),v=>String.fromCharCode(v)).join(''));
+ const bytes=t=>Uint8Array.from(atob(t),c=>c.charCodeAt(0));
+ const encode=a=>b64(a).replace(/\+/g,'-').replace(/\//g,'_').replace(/=+$/,'');
+ async function derive(code){
+   if(!/^P1-[A-Za-z0-9_-]{43}$/.test(code))throw Error('کد اتصال را کامل وارد کنید');
+   const raw=bytes(code.slice(3).replace(/-/g,'+').replace(/_/g,'/')+'=');
+   if(encode(raw)!==code.slice(3))throw Error('کد اتصال نامعتبر است');
+   const ref=encode(await crypto.subtle.digest('SHA-256',raw)).slice(0,22);
+   const key=await crypto.subtle.importKey('raw',raw,'AES-GCM',false,['encrypt','decrypt']);
+   return {ref,key};
+ }
+ function destination(){
+   const c=ghCfg();
+   if(!c.token||!c.owner||!c.repo)return '';
+   return (c.owner+'/'+c.repo).toLowerCase();
+ }
+ async function request(dest,path,body){
+   if(!dest||dest!==destination())throw Error('اتصال خصوصی GitHub را بررسی کنید');
+   const ctl=new AbortController(),timer=setTimeout(()=>ctl.abort(),16000);
+   try{
+     const r=await ghFetch(path,{costLink:true,signal:ctl.signal,...(body?{method:'PUT',body:JSON.stringify(body)}:{})});
+     if(dest!==destination())throw Error('مقصد تغییر کرد');
+     if(!r.ok){
+       if(!body&&path&&r.status===404)return null;
+       throw Error(ghErr(r));
+     }
+     return await r.json();
+   }finally{clearTimeout(timer);}
+ }
+ const file=link=>'/contents/amlak-cost-'+link.ref+'.json';
+ async function read(link){
+   const repo=await request(link.dest,'');
+   if(repo.private!==true||repo.full_name?.toLowerCase()!==link.dest)throw Error('مخزن خصوصی تأیید نشد');
+   const f=await request(link.dest,file(link));
+   if(!f)return null;
+   if(!f.sha||!f.content||f.content.length>1200000)throw Error('فایل هزینه‌ها معتبر نیست');
+   const env=JSON.parse(decoder.decode(bytes(f.content)));
+   if(env.v!==1)throw Error('نسخهٔ فایل هزینه پشتیبانی نمی‌شود');
+   const plain=await crypto.subtle.decrypt({name:'AES-GCM',iv:bytes(env.iv),additionalData:encoder.encode(link.ref)},link.key,bytes(env.data));
+   const obj=JSON.parse(decoder.decode(plain));
+   if(!Array.isArray(obj.rows)||!Number.isSafeInteger(obj.at)||obj.at<1||obj.at>Date.now()+300000||obj.unit!=='IRT')throw Error('زمان یا واحد هزینه نامعتبر است');
+   return {sha:f.sha,rows:obj.rows,at:obj.at};
+ }
+ async function seal(link,rows,at){
+   const iv=crypto.getRandomValues(new Uint8Array(12));
+   const data=await crypto.subtle.encrypt({name:'AES-GCM',iv,additionalData:encoder.encode(link.ref)},link.key,encoder.encode(JSON.stringify({unit:'IRT',at,rows})));
+   if(data.byteLength>480000)throw Error('حجم هزینه‌ها بیش از حد است');
+   return b64(encoder.encode(JSON.stringify({v:1,iv:b64(iv),data:b64(data)})));
+ }
+ return {derive,destination,request,file,read,seal,generate:()=> 'P1-'+encode(crypto.getRandomValues(new Uint8Array(32)))};
+})();
+
+const BuildingCosts=(()=>{
+ const store='property-cost-links-v1',pending=new Set();
+ let timer;
+ const allowed=t=>t?.tp==='expense'&&isPnL(t)&&!t.isOpening&&!t.isTransfer&&!t.transferFeeFor&&!t.loanId&&!t.fxId&&!t.isRent&&!t.sfSpend&&!t.contractId;
+ const links=async()=>await dbGet(store)||[];
+ const live=()=>storageHealthy&&!stateReplacing&&!__appLocked&&ghOn()&&!!stateRevision(ST);
+ const el=id=>document.getElementById(id);
+ function collect(ref){
+   return ST.tx.filter(t=>allowed(t)&&t.building?.ref===ref&&reportRecorded(t)).map(t=>{
+     if(!Number.isSafeInteger(t.a)||t.a<=0||![t.y,t.m,t.day].every(Number.isInteger)||!['op','cap'].includes(t.building.kind))throw Error('مبلغ یا تاریخ هزینه را بررسی کنید');
+     return [t.y,t.m,t.day,t.a,t.building.kind];
+   }).sort((a,b)=>a[0]-b[0]||a[1]-b[1]||a[2]-b[2]||a[3]-b[3]||a[4].localeCompare(b[4]));
+ }
+ const mark=link=>'sr-cost-v1:'+link.ref;
+ const stamp=link=>{try{return JSON.parse(localStorage.getItem(mark(link)))||{};}catch{return {};}};
+ async function send(link,manual=false){
+   if(!live()||link.dest!==CostLink.destination())return;
+   if(pending.has(link.ref)){schedule();return;}
+   pending.add(link.ref);
+   try{
+     await saveQueue;
+     if(!live())return;
+     const ver=stateRevision(ST),rows=collect(link.ref),last=stamp(link);
+     const hash=ghB64(Array.from(new Uint8Array(await crypto.subtle.digest('SHA-256',new TextEncoder().encode(JSON.stringify(rows))))).join(','));
+     if(!manual&&last.hash===hash&&!last.error&&Date.now()-last.at<86400000)return;
+     const remote=await CostLink.read(link);
+     if(remote&&remote.sha!==last.sha||!remote&&last.sha){
+       if(!manual||!confirm('نسخهٔ هزینه‌ها در مخزن متفاوت است. پس از بررسی، نسخهٔ این دستگاه جایگزین شود؟'))throw Error('تعارض نسخه‌ها، ابتدا دفتر را بررسی کنید');
+     }
+     const at=Date.now(),content=await CostLink.seal(link,rows,at);
+     const current=newerState(await dbGet('state'),readFallback());
+     if(!live()||ver!==stateRevision(ST)||ver!==stateRevision(current)||!(await links()).some(l=>l.ref===link.ref))throw Error('دفتر یا اتصال تغییر کرد');
+     const result=await CostLink.request(link.dest,CostLink.file(link),{message:'Update private property costs',content,sha:remote?.sha});
+     if(!result.content?.sha)throw Error('ارسال تأیید نشد');
+     localStorage.setItem(mark(link),JSON.stringify({sha:result.content.sha,hash,at}));
+   }catch(e){
+     localStorage.setItem(mark(link),JSON.stringify({...stamp(link),error:e.message||'خطای ارتباط'}));
+   }finally{pending.delete(link.ref);}
+ }
+ async function flush(manual=false){
+   if(!live())return;
+   for(const link of await links())await send(link,manual);
+ }
+ function schedule(){
+   clearTimeout(timer);
+   timer=setTimeout(()=>flush().catch(()=>{}),5000);
+ }
+ function entry(t){
+   return allowed(t)?`<button type="button" class="btn btns" onclick="BuildingCosts.edit()">${t.building?'هزینهٔ ملک · ویرایش اتصال':'انتساب هزینه به ملک'}</button><div id="bc-edit" class="fg"></div>`:'';
+ }
+ async function edit(){
+   const t=ST.tx.find(x=>x.id===detailTxId),box=el('bc-edit'),all=await links();
+   if(!allowed(t)||!box||__appLocked)return;
+   box.innerHTML=`<p class="ux-note">مبلغ کامل این تراکنش، هزینهٔ سهم شما محسوب می‌شود. فقط هزینه‌ای را انتخاب کنید که تماماً سهم شماست.</p>
+     <label>ملک<select id="bc-property"><option value="">بدون اتصال</option>${all.map(l=>`<option value="${l.ref}" ${t.building?.ref===l.ref?'selected':''}>${esc(l.name)}</option>`).join('')}</select></label>
+     <label>نوع هزینه<select id="bc-kind"><option value="op">جاری و نگهداری</option><option value="cap" ${t.building?.kind==='cap'?'selected':''}>بهسازی و بازسازی</option></select></label>
+     <button class="btn btnp" onclick="BuildingCosts.apply()">ذخیرهٔ ارتباط</button>
+     <details style="margin-top:12px" ${all.length?'':'open'}><summary>اتصال ملک جدید</summary>
+     <p class="ux-note">از گزارش ملک در املاک کد بگیرید. دو اپ باید به یک مخزن خصوصی متصل باشند. نام کوتاه فقط روی همین دستگاه می‌ماند.</p>
+     <input id="bc-name" placeholder="نام کوتاه ملک" maxlength="40"><input id="bc-code" dir="ltr" type="password" autocomplete="off" placeholder="P1-…">
+     <button class="btn btns" onclick="BuildingCosts.add()">اتصال با کد</button></details>`;
+ }
+ async function add(){
+   try{
+     const name=el('bc-name').value.trim(),dest=CostLink.destination(),link=await CostLink.derive(el('bc-code').value.trim());
+     if(!name||!dest||!live())return ntf('نام ملک و اتصال GitHub را بررسی کنید');
+     const all=await links();
+     if(all.some(l=>l.ref===link.ref||l.name===name))return ntf('این نام یا کد قبلاً استفاده شده است');
+     if(!confirm('تاریخ، مبلغ و نوع هزینه‌های منتخب و تغییرات بعدی آن‌ها رمزگذاری و در مخزن خصوصی '+dest+' به‌روز شود؟ سابقهٔ فایل در GitHub باقی می‌ماند.'))return;
+     await dbSet(store,[...all,{...link,dest,name}]);await edit();el('bc-property').value=link.ref;
+     ntf('ملک متصل شد. نوع هزینه را انتخاب و ارتباط را ذخیره کنید');
+   }catch(e){ntf(e.message);}
+ }
+ async function apply(){
+   try{
+     const t=ST.tx.find(x=>x.id===detailTxId),ref=el('bc-property').value,kind=el('bc-kind').value;
+     if(!allowed(t)||__appLocked)return;
+     if(ref){if(!(await links()).some(l=>l.ref===ref))return;t.building={ref,kind};}else delete t.building;
+     await sv();openTxDetails(t.id);ntf('ذخیره شد. وضعیت ارسال در ارتباط با املاک');
+   }catch(e){ntf(e.message);}
+ }
+ async function status(){
+   const box=el('bc-status');if(!box||__appLocked)return;
+   const all=await links();
+   box.innerHTML=all.length?`<h3>هزینهٔ املاک</h3>${all.map(l=>{
+     const x=stamp(l);
+     return `<p class="ux-note">${esc(l.name)} · ${collect(l.ref).length} هزینه · ${l.dest!==CostLink.destination()?'مخزن متفاوت':x.error?esc(x.error):x.at?'آخرین ارسال '+new Date(x.at).toLocaleString('fa-IR'):'در انتظار ارسال'}</p><button class="btn btns" onclick="BuildingCosts.off('${l.ref}')">قطع ارسال ${esc(l.name)}</button>`;
+   }).join('')}<button class="btn btns" onclick="BuildingCosts.retry()">ارسال هزینه‌ها اکنون</button>`:'<p class="ux-note">برای اتصال هزینه، در جزئیات تراکنش «انتساب هزینه به ملک» را بزنید.</p>';
+ }
+ async function off(ref){
+   if(!confirm('ارسال روی این دستگاه قطع شود؟ فایل رمزدار قبلی و سوابق GitHub باقی می‌مانند.'))return;
+   await dbSet(store,(await links()).filter(l=>l.ref!==ref));await status();
+ }
+ window.addEventListener('sarmaye-saved',schedule);
+ window.addEventListener('online',schedule);
+ document.addEventListener('visibilitychange',()=>{if(!document.hidden)schedule();});
+ return {entry,edit,add,apply,status,off,schedule,flush,collect,retry:async()=>{await flush(true);await status();}};
+})();
+
 init();
 </script>
-<script defer src="./ai-model.js?v=24.64.0"></script>
-<script defer src="./wealth.js?v=24.64.0"></script>
-<script defer src="./ai-drive.js?v=24.64.0"></script>
-<script defer src="./ai-ui.js?v=24.64.0"></script>
+<script defer src="./ai-model.js?v=24.65.0"></script>
+<script defer src="./wealth.js?v=24.65.0"></script>
+<script defer src="./ai-drive.js?v=24.65.0"></script>
+<script defer src="./ai-ui.js?v=24.65.0"></script>
 </body>
 </html>
