@@ -6,7 +6,7 @@ const opts={cwd:dir,stdio:'inherit'};
 const a=path.join(dir,'Amlak-APP');
 cmd('npm',['install','--ignore-scripts','--no-save','--no-audit','--prefix',dir,'playwright@1.56.1'],opts);
 cmd('git',['init','-q',a],opts);
-cmd('git',['-C',a,'fetch','--depth=1','https://github.com/ahmadr59-ops/Amlak-APP.git','0d690d89bea41adb48df4bcd86e0a0c13a6876d2'],opts);
+cmd('git',['-C',a,'fetch','--depth=1','https://github.com/ahmadr59-ops/Amlak-APP.git','33b7418a09a7796495ae7bd73950d4286d23176e'],opts);
 cmd('git',['-C',a,'checkout','-q','FETCH_HEAD'],opts);
 fs.symlinkSync(process.cwd(),path.join(dir,'Sarmaye-APP'));
 const server=spawn('python3',['-m','http.server','8250','--bind','127.0.0.1'],{cwd:dir,stdio:'ignore'});
@@ -16,4 +16,6 @@ try{
  for (const test of ['regression','investment','portfolio']){
    if(fs.existsSync(path.join(a,'tests',test+'.cjs')))cmd(process.execPath,['tests/'+test+'.cjs'],{cwd:a,env,stdio:'inherit',timeout:110000});
  }
+ cmd(path.join(dir,'node_modules','.bin','playwright'),['install','--with-deps','webkit'],opts);
+ cmd(process.execPath,['tests/portfolio.cjs'],{cwd:a,env:{...env,WEBKIT:'1'},stdio:'inherit',timeout:110000});
 }finally{server.kill();}

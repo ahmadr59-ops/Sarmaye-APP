@@ -8729,6 +8729,7 @@ const Suite=(()=>{
  const channel=(l,k)=>({...l,ref:'v2-'+k+'-'+l.ref});
  const equal=(a,b)=>JSON.stringify(a)===JSON.stringify(b);
  let link=null,error='',busy=false,timer,again=false,code='',loaded=false;
+ const waiters=[];
  async function load(){
    try{link=await dbGet(storeKey)||null;loaded=true;}
    catch{error='حافظهٔ اتصال در دسترس نیست';}
@@ -8779,7 +8780,7 @@ const Suite=(()=>{
      await dbSet(storeKey,next);link=next;error='';if(owner)code=token;
    }catch(e){error=e.message||'اتصال برقرار نشد';}
    finally{busy=false;paint();}
-   if(link)await sync(true);
+   if(link)await sync(true);else waiters.splice(0).forEach(resolve=>resolve(false));
  }
  async function off(){
    if(!link||busy||!confirm('کلید این دستگاه حذف شود؟ اپ دیگر را هم جداگانه قطع کنید. سابقهٔ رمزدار مخزن و ثبت‌های دفتر باقی می‌مانند.'))return;
@@ -8787,7 +8788,10 @@ const Suite=(()=>{
  }
  async function sync(manual=false){
    if(!link)return false;
-   if(busy){again=true;return false;}
+   if(busy){
+     if(manual)return new Promise(resolve=>waiters.push(resolve));
+     again=true;return false;
+   }
    if(!manual&&(document.hidden||!BookPort.live()))return false;
    busy=true;paint();
    const l=link,guard=()=>{if(!BookPort.live()||CostLink.destination()!==l.dest||l!==link)throw Error('اتصال یا دفتر تغییر کرده است');};
@@ -8820,7 +8824,13 @@ const Suite=(()=>{
      await dbSet(storeKey,next);link=next;error='';
      await BookPort.sent(payload);BookPort.repaint();return true;
    }catch(e){error=(e.name==='Error'?e.message:'ارتباط یا رمزگشایی ناموفق بود')+' · اطلاعات تازه تأیید نشد';return false;}
-   finally{busy=false;paint();if(again){again=false;schedule();}}
+   finally{
+     busy=false;paint();
+     if(waiters.length){
+       const pending=waiters.splice(0);again=false;
+       sync(true).then(ok=>pending.forEach(resolve=>resolve(ok)),()=>pending.forEach(resolve=>resolve(false)));
+     }else if(again){again=false;schedule();}
+   }
  }
  window.addEventListener('online',schedule);
  document.addEventListener('visibilitychange',()=>{if(!document.hidden)schedule();else{code='';paint();}});
