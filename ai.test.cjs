@@ -502,3 +502,96 @@ test('Emami coin requires a fresh direct feed and a whole quantity, preserving b
   assert.equal(run('ST.wealth.positions[0].qty=2.5;Wealth.plan(cache).accounts[1].live'),null);
   assert.equal(run('assetsTotal()'),10740);
 });
+
+function wealthPanel(t){
+  const {w,run}=fixture(t),el=id=>w.document.getElementById(id);
+  el('wealth-open').click();
+  el('w-hold').open=true;
+  const button=()=>el('w-property-refresh'),note=()=>el('w-property-status').textContent;
+  async function tap(){
+    button().click();
+    for(let i=0;i<60&&button().disabled;i++)await new Promise(r=>setTimeout(r,5));
+    assert.equal(button().disabled,false);
+    assert.ok(el('w-hold').open);
+    assert.equal(el('w-property-status').previousElementSibling,button());
+    return note();
+  }
+  return {w,run,el,button,note,tap};
+}
+test('property refresh shows actionable setup and draft feedback at the tap location',async t=>{
+  const {run,w,el,tap}=wealthPanel(t);
+  run("ghOn=()=>false");
+  assert.match(await tap(),/GitHub/);
+  run("ghOn=()=>true;dbGet=async()=>null");
+  assert.match(await tap(),/سبد املاک را وصل/);
+  el('w-monthly').value='777';
+  el('w-monthly').dispatchEvent(new w.Event('input',{bubbles:true}));
+  assert.match(await tap(),/تغییرات فرم/);
+  assert.equal(el('w-monthly').value,'777');
+});
+test('property refresh distinguishes missing consent, unreviewed deposits and errors and releases busy state',async t=>{
+  const {run,w,button,note,tap}=wealthPanel(t);
+  let release,calls=0;
+  run('Suite').readStatus=()=>new Promise(resolve=>{calls++;release=resolve});
+  button().click();button().click();
+  assert.ok(button().disabled);assert.equal(calls,1);assert.match(note(),/در حال بررسی/);
+  release({status:null});
+  await new Promise(r=>setImmediate(r));
+  assert.match(note(),/گردش ودیعه/);
+  w.stamp=Date.now();
+  run('ST.amlakDep={at:stamp,total:0,portfolio:null};Suite.readStatus=async()=>({at:stamp,status:{portfolio:null}})');
+  assert.match(await tap(),/اتصال جمع ارزش سهم/);
+  run("Suite.readStatus=async()=>({error:'مخزن خصوصی تأیید نشد'})");
+  assert.match(await tap(),/مخزن خصوصی/);
+  run("Suite.readStatus=async()=>{throw Error('private-detail')}");
+  assert.match(await tap(),/دریافت تأیید نشد/);
+  assert.doesNotMatch(note(),/private-detail/);
+});
+test('a received valuation shows coverage and amount before mapping, without changing book balances',async t=>{
+  const {run,w,el,tap}=wealthPanel(t);
+  const a={count:2,covered:2,value:9000,oldest:'2026-12-10',stale:0};
+  w.report={at:Date.now(),total:0,portfolio:a};
+  run('Suite.readStatus=async()=>{ST.amlakDep=report;return {at:report.at,status:report}}');
+  const before=run('JSON.stringify([ST.accounts,ST.tx])');
+  assert.match(await tap(),/گزارش دریافت شد.*۲ از ۲ ملک.*حساب مخصوص/);
+  assert.match(el('w-hold').textContent,/۹٬۰۰۰.*حساب تعیین نشده/s);
+  assert.equal(run('Wealth.plan().property.value'),null);
+  assert.match(await tap(),/تغییری نکرده/);
+  run("ST.wealth={positions:[{id:'secret-B',code:'PROPERTY',band:31}]}");
+  assert.match(await tap(),/اعمال شد/);
+  assert.equal(run('Wealth.plan().property.value'),9000);
+  a.count=3;
+  assert.match(await tap(),/۲ از ۳ ملک.*به‌روز/);
+  assert.equal(run('Wealth.plan().property.value'),null);
+  a.count=2;w.report.at-=86401000;
+  assert.match(await tap(),/بیش از یک روز/);
+  assert.equal(run('Wealth.plan().property.value'),null);
+  assert.equal(run('JSON.stringify([ST.accounts,ST.tx])'),before);
+});
+
+test('refresh waits for a concurrent catalog read and rechecks without writing or acknowledging outbox items',async t=>{
+  const {run,w,tap}=wealthPanel(t);
+  const old=Date.now()-4000;
+  let unblock,reads=0,acks=0;
+  const data={side:'catalog',v:2,props:[],ack:[],status:{deposits:0,portfolio:null}};
+  w.record={dest:'mock/private',ref:'x',data,remoteAt:old};
+  run("ghOn=()=>true;dbGet=async()=>record;dbSet=async()=>{};BookPort.ready=async()=>{};CostLink.destination=()=>record.dest;sv=async()=>{};rDash=()=>{}");
+  const suite=run('Suite');
+  await suite.load();
+  run('BookPort').sent=async()=>{acks++};
+  run('CostLink').read=async l=>{
+    assert.match(l.ref,/v2-catalog/);
+    if(++reads===1)await new Promise(r=>{unblock=r});
+    return {rows:[data],at:old+reads};
+  };
+  const existing=suite.readStatus();
+  await new Promise(r=>setImmediate(r));
+  const pending=tap();
+  await new Promise(r=>setImmediate(r));
+  assert.equal(reads,1);
+  unblock();
+  assert.equal((await existing).at,old+1);
+  assert.match(await pending,/ارزش ملک‌ها ارسال نشده/);
+  assert.equal(reads,2);assert.equal(acks,0);
+  assert.equal(run('ST.amlakDep.at'),old+2);
+});
