@@ -381,6 +381,15 @@ button:active:not(:disabled){filter:brightness(.9)}button:disabled{cursor:wait}
 html[data-theme="dark"] #bch .part-durable,html[data-theme="dark"] #trend-legend .sw-durable:before{background-image:repeating-linear-gradient(-45deg,rgba(13,27,54,0.36) 0 2px,transparent 2px 4px)}
 #bch .part-current+.part-durable{border-bottom:1.5px solid var(--card)}
 #trend-legend .sw-inv:before{background:var(--pr)}#report-trend #trend-legend,#wealth-invest-trend .wealth-legend{display:flex;flex-wrap:wrap;column-gap:10px;row-gap:4px;font-size:12.5px;color:var(--t2)}.wealth-legend span:before{content:"";display:inline-block;width:9px;height:9px;border-radius:2px;margin-inline-end:5px;background:var(--series-a)}.wealth-legend span+span:before{background:var(--series-b)}#trend-readout>button{width:100%;min-height:44px}
+#book-connect{margin:12px 0 16px;padding:14px 12px;font-size:13px;line-height:1.85;overflow-wrap:anywhere;border:1px solid var(--border);border-radius:16px;background:var(--card)}
+#book-connect strong{font-size:15px}
+#book-connect label{display:block;font-weight:700;margin:10px 0 5px}
+#book-key{display:block;width:100%;min-height:46px;font:inherit;font-size:16px;letter-spacing:.06em;color:var(--t1);background:var(--inp-bg);padding:8px 10px;border:1px solid var(--border);border-radius:12px}
+#book-key:focus{outline:2px solid var(--pr)}
+#book-progress:not(:empty),#book-error:not([hidden]){margin:10px 0 0}
+#book-progress{color:var(--pr);font-weight:700}
+#book-pair{margin:12px 0 0}
+#book-pair:disabled{opacity:.75}
 #aim .mdl{font-size:13px;line-height:1.9;color:var(--t2)}
 #aim [hidden]{display:none!important}
 #aim .ai-row{display:flex;align-items:center;justify-content:space-between;gap:12px;margin:12px 0}
@@ -2178,7 +2187,7 @@ const BANK_STYLE={
 };
 // Fixed id for the auto-created savings account (savings modeled as a transfer, not an expense)
 const SAVINGS_ACC_ID='sav_main';
-const APP_VERSION='v24.66.0';
+const APP_VERSION='v24.66.1';
 const SCHEMA_VERSION=2;
 const BANK_LOGO={
   'بانک ملی':'bank-meli.png',
@@ -5562,7 +5571,7 @@ async function undoRestore(){
 // ============================================================
 const __modalParentMap={accm:'acclist',mergem:'accm',loanfm:'loanm',recm:'reclistm'};
 const __modalParentActive={};
-function cls(id){if(id==='txdetailm')document.getElementById('bc-code')?.remove();const e=document.getElementById(id);if(e)e.classList.remove('on');delete __modalParentActive[id];}
+function cls(id){if(id==='bridgem')Suite.clearInput();if(id==='txdetailm')document.getElementById('bc-code')?.remove();const e=document.getElementById(id);if(e)e.classList.remove('on');delete __modalParentActive[id];}
 function dismissModal(id){
   if(id==='passpromptm'){resolveSecretModal(false);return;}
   if(id==='catm'){cancelCatEditor();return;}
@@ -8724,67 +8733,119 @@ const BookPort=(()=>{
 
 // One local key per portfolio. Separate authenticated snapshots and a single writer per direction.
 const Suite=(()=>{
- const side=BookPort.side,owner=side==='catalog',peer=owner?'flows':'catalog',storeKey='portfolio-v1-'+side;
+ const side=BookPort.side,peer='catalog',storeKey='portfolio-v1-'+side;
  const el=id=>document.getElementById(id),fmt=t=>t?new Date(t).toLocaleString('fa-IR'):'هنوز تأیید نشده';
  const channel=(l,k)=>({...l,ref:'v2-'+k+'-'+l.ref});
  const equal=(a,b)=>JSON.stringify(a)===JSON.stringify(b);
- let link=null,error='',busy=false,timer,again=false,code='',loaded=false;
+ let link=null,error='',busy=false,timer,again=false,loaded=false;
  const waiters=[];
- async function load(){
-   try{link=await dbGet(storeKey)||null;loaded=true;}
-   catch{error='حافظهٔ اتصال در دسترس نیست';}
-   paint();
+
+ let loading=null,stage='';
+ const storageMessage='حافظهٔ اتصال در دسترس نیست. برنامه را کامل ببندید و باز کنید. داده‌های برنامه را پاک نکنید.';
+ function load(){
+   if(loaded)return Promise.resolve();
+   if(loading)return loading;
+   loading=(async()=>{
+     let deadline;
+     try{
+       const timeout=new Promise((_,reject)=>{deadline=setTimeout(()=>reject(Error('storage')),8000);});
+       link=await Promise.race([dbGet(storeKey),timeout])||null;
+       loaded=true;error='';
+     }catch{error=storageMessage;}
+     finally{clearTimeout(deadline);loading=null;paint();}
+   })();
+   return loading;
+ }
+ function message(e){
+   if(['DataCloneError','QuotaExceededError','InvalidStateError','TransactionInactiveError'].includes(e?.name))return storageMessage;
+   if(e?.name==='AbortError'||e?.name==='TimeoutError')return 'زمان پاسخ GitHub تمام شد. اینترنت را بررسی کنید و دوباره بزنید.';
+   if(e?.name==='TypeError')return 'ارتباط با GitHub برقرار نشد. اینترنت و دسترسی به GitHub را بررسی کنید و دوباره بزنید.';
+   if(e?.name==='OperationError'||e?.name==='DataError')return 'باز کردن فایل رمزدار ممکن نشد. کد سبد و مخزن را بررسی کنید.';
+   return e?.name==='Error'&&/[\u0600-\u06ff]/.test(e.message)?e.message:'اتصال تأیید نشد. تنظیمات GitHub و کد سبد را بررسی کنید.';
  }
  function panel(){
-   const ok=link&&link.dest===CostLink.destination(),past=link?.remoteAt&&Date.now()-link.remoteAt>86400000;
-   return `<section class="note" style="line-height:1.85;overflow-wrap:anywhere" id="book-connect">
-    <strong>اتصال یک‌بارهٔ سبد املاک</strong>
-    <div role="status">${busy?'در حال بررسی…':link?(ok?'مخزن انتخاب شده':'مخزن یا دسترسی تغییر کرده'):'غیرفعال'}</div>
-    ${error?`<p class="owe" role="alert">${esc(error)}</p>`:''}
-    ${link?`<small>آخرین ارسال ${owner?'فهرست و وضعیت':'هزینه و واریز'} · ${fmt(link.sent)}<br>
-    آخرین خواندن ${owner?'گردش‌ها':'فهرست املاک'} · ${fmt(link.read)}<br>
-    زمان دادهٔ مقابل · ${fmt(link.remoteAt)} ${past?' · قدیمی':''}</small>
-    <div>${BookPort.summary(link)}</div>
-    <button type="button" class="btn btns" onclick="Suite.sync(true)" ${busy?'disabled':''}>به‌روزرسانی دوطرفه</button>
-    <button type="button" class="btn btns" onclick="Suite.off()" ${busy?'disabled':''}>قطع اتصال سبد در این دستگاه</button>`:
-    `<p>یک مخزن خصوصی GitHub در هر دو اپ تنظیم کنید. با اجازهٔ شما، نام کوتاه یا در نبود آن نام ملک، سهم و تغییرات ملک‌ها، جمع ودیعه، وضعیت تطبیق و تراکنش‌های انتخابی رمزگذاری می‌شوند. نام مستأجر، نشانی، حساب و پیامک منتقل نمی‌شوند. از نام غیرحساس استفاده کنید.</p>
-    ${owner?'':'<input id="book-key" aria-label="کد سبد از املاک" placeholder="C1-…" type="password" autocomplete="off" dir="ltr">'}
-    <button type="button" class="btn btns" onclick="Suite.pair()" ${busy?'disabled':''}>${owner?'ساخت کد سبد برای سرمایه':'اتصال با کد سبد از املاک'}</button>`}
-    ${code?`<p>کد محرمانه را اکنون در سرمایه ← بیشتر ← املاک وارد کنید. بعد از بستن، دوباره نشان داده نمی‌شود.</p>
-    <input id="book-copy" dir="ltr" readonly value="${code}" onclick="this.select()"><button class="btn" onclick="Suite.copy()">کپی کد</button><button class="btn" onclick="Suite.hide()">پنهان کردن کد</button>`:''}
-    </section>`;
+   const dest=CostLink.destination(),ok=link&&link.dest===dest,past=link?.remoteAt&&Date.now()-link.remoteAt>86400000;
+   const state=busy?stage||'در حال بررسی…':link?(!ok?'مخزن یا دسترسی تغییر کرده':error?'اتصال ذخیره شده · نیاز به بررسی':link.read&&link.sent?'متصل · تبادل تأیید شد':'اتصال ذخیره شده · در انتظار تبادل'):'';
+   const alert=`<div id="book-error" class="review-error" role="alert" ${error?'':'hidden'}>${esc(error)}</div>`;
+   return `<section id="book-connect" aria-busy="${busy}">
+     <strong>اتصال یک‌بارهٔ سبد املاک</strong>
+     ${link?`<p role="status">${state}</p>${alert}
+       <small>آخرین ارسال هزینه و واریز · ${fmt(link.sent)}<br>آخرین خواندن فهرست املاک · ${fmt(link.read)}<br>زمان دادهٔ مقابل · ${fmt(link.remoteAt)} ${past?' · قدیمی':''}</small>
+       <div>${BookPort.summary(link)}</div>
+       <button type="button" class="btn btns" onclick="Suite.sync(true)" ${busy?'disabled':''}>به‌روزرسانی دوطرفه</button>
+       <button type="button" class="btn btns" onclick="Suite.off()" ${busy?'disabled':''}>قطع اتصال سبد در این دستگاه</button>`:
+       `<p class="ux-note">با تأیید شما، فهرست و سهم ملک‌های فعلی و آینده، جمع ودیعه، وضعیت تطبیق و گردش‌های انتخابی هنگام باز بودن اپ به‌صورت رمزدار مبادله می‌شوند. سابقه در مخزن می‌ماند. برای هر اپ یک دستگاه فرستنده انتخاب کنید.</p>
+       <div class="ux-note">${dest?`مخزن انتخابی <bdi dir="ltr">${esc(dest)}</bdi>`:'ابتدا همان مخزن خصوصی املاک را از «تنظیم اتصال GitHub» انتخاب کنید.'}</div>
+       <label for="book-key">کد سبد از املاک</label>
+       <input id="book-key" placeholder="C1-…" type="password" autocomplete="off" dir="ltr" autocapitalize="none" autocorrect="off" spellcheck="false" aria-describedby="book-error book-progress" ${busy?'readonly':''}>
+       <div role="status" id="book-progress">${busy?state:''}</div>
+       ${alert}
+       <button type="button" id="book-pair" class="btn btnp" data-dest="${esc(dest)}" onclick="Suite.pair()" ${busy?'disabled':''}>${busy?'در حال اتصال…':'تأیید و اتصال رمزدار به املاک'}</button>`}
+   </section>`;
  }
  function paint(){
-   const box=el('book-connect');
-   if(box&&!(!link&&el('book-key')?.value&&!busy&&!error))box.outerHTML=panel();
+   const box=el('book-connect');if(!box)return;
+   const field=el('book-key');
+   if(!link&&field){
+     const btn=el('book-pair'),note=el('book-error');
+     btn.disabled=busy;field.readOnly=busy;
+     btn.textContent=busy?'در حال اتصال…':'تأیید و اتصال رمزدار به املاک';
+     box.setAttribute('aria-busy',String(busy));
+     note.textContent=error;note.hidden=!error;
+     el('book-progress').textContent=busy?stage||'در حال بررسی…':'';
+   }else box.outerHTML=panel();
+ }
+ function progress(text){stage=text;paint();}
+ function clearInput(){
+   const field=el('book-key');if(field)field.value='';
+ }
+ function feedback(){
+   const node=el('book-error')?.hidden?el('book-progress'):el('book-error');
+   node?.scrollIntoView?.({block:'nearest'});
  }
  function schedule(){
    if(!link)return;
    clearTimeout(timer);timer=setTimeout(()=>sync(),2400);
  }
  async function pair(){
-   if(link||busy||!loaded)return;
+   if(link||busy)return;
+   const input=el('book-key'),btn=el('book-pair');
+   if(!input||!btn)return;
    const dest=CostLink.destination();
-   if(!dest||!BookPort.live())return ntf('ابتدا مخزن خصوصی GitHub را متصل و دفتر را باز کنید');
-   const token=owner?CostLink.generate().replace(/^P1-/,'C1-'):el('book-key').value.trim();
-   if(!/^C1-[A-Za-z0-9_-]{43}$/.test(token))return ntf('کد کامل سبد را از املاک بگیرید');
-   if(!confirm('اتصال رمزدار به '+dest+' و به‌روزرسانی خودکار هنگام باز بودن اپ فعال شود؟ فهرست ملک‌های فعلی و آینده، سهم، ودیعه و گردش‌های انتخابی مبادله می‌شوند. تاریخچهٔ GitHub باقی می‌ماند. فقط یک دستگاه برای هر اپ ارسال کند.'))return;
-   busy=true;paint();
+   // A pasted code may contain direction marks from an RTL keyboard.
+   const token=input.value.replace(/[\s\u061c\u200b-\u200f\u202a-\u202e\u2066-\u2069\ufeff]/g,'');
+   input.blur();busy=true;error='';progress('در حال بررسی کد و تنظیمات…');feedback();
    try{
+     if(!token)throw Error('کد سبد را از اپ املاک کپی و اینجا وارد کنید.');
+     if(!/^C1-[A-Za-z0-9_-]{43}$/.test(token))throw Error('کد کامل نیست یا قالب آن درست نیست. کد سبد ۴۶ نویسه دارد و با C1- شروع می‌شود.');
+     if(!dest)throw Error('در «تنظیم اتصال GitHub»، همان مخزن خصوصی اپ املاک را تنظیم کنید.');
+     if(btn.dataset.dest!==dest)throw Error('مخزن تغییر کرده است. این پنجره را ببندید و دوباره باز کنید.');
+     if(!BookPort.live())throw Error('دفتر آماده نیست. قفل و وضعیت ذخیره‌سازی سرمایه را بررسی کنید.');
+     if(!crypto?.subtle)throw Error('رمزگذاری در این صفحه در دسترس نیست. اپ نصب‌شده را باز کنید.');
+     if(!loaded){progress('بررسی حافظهٔ دستگاه…');await load();}
+     if(link)return;
+     if(!loaded)throw Error(storageMessage);
      const next={...await CostLink.derive('P1-'+token.slice(3)),dest};
+     progress('بررسی مخزن خصوصی و دریافت فهرست املاک…');
      const first=await CostLink.read(channel(next,peer));
-     if(!owner&&first&&(first.rows?.[0]?.side!=='catalog'||first.rows[0].v!==2))throw Error('کد یا نسخهٔ فهرست معتبر نیست');
-     if(!owner&&!first)throw Error('فهرست پیدا نشد. مخزن و کد را بررسی کنید');
-     if(await CostLink.read(channel(next,side)))throw Error('این کد دستگاه فرستنده دارد. برای تغییر دستگاه ابتدا ارتباط قبلی را قطع و کد جدید بسازید');
+     if(!first)throw Error('فهرست پیدا نشد. در املاک «آخرین ارسال فهرست و وضعیت» را بررسی کنید. هر دو اپ باید به یک مخزن وصل باشند.');
+     if(first.rows?.[0]?.side!=='catalog'||first.rows[0].v!==2)throw Error('نسخهٔ فهرست معتبر نیست');
+     progress('بررسی اتصال قبلی این سبد…');
+     if(await CostLink.read(channel(next,side)))throw Error('این سبد قبلاً فرستنده دارد. ابتدا وضعیت دستگاه قبلی را بررسی کنید.');
      if(!BookPort.live()||dest!==CostLink.destination())throw Error('اتصال تغییر کرد');
-     await dbSet(storeKey,next);link=next;error='';if(owner)code=token;
-   }catch(e){error=e.message||'اتصال برقرار نشد';}
-   finally{busy=false;paint();}
-   if(link)await sync(true);else waiters.splice(0).forEach(resolve=>resolve(false));
+     progress('ذخیرهٔ اتصال روی دستگاه…');
+     try{await dbSet(storeKey,next);}catch{throw Error(storageMessage);}
+     clearInput();link=next;error='';
+   }catch(e){error=message(e);}
+   finally{
+     busy=false;stage='';paint();feedback();
+     if(!link)waiters.splice(0).forEach(resolve=>resolve(false));
+   }
+   if(link)await sync(true);
  }
  async function off(){
    if(!link||busy||!confirm('کلید این دستگاه حذف شود؟ اپ دیگر را هم جداگانه قطع کنید. سابقهٔ رمزدار مخزن و ثبت‌های دفتر باقی می‌مانند.'))return;
-   await dbSet(storeKey,null);clearTimeout(timer);link=null;code=error='';paint();BookPort.repaint();
+   await dbSet(storeKey,null);clearTimeout(timer);link=null;error='';paint();BookPort.repaint();
  }
  async function sync(manual=false){
    if(!link)return false;
@@ -8793,17 +8854,18 @@ const Suite=(()=>{
      again=true;return false;
    }
    if(!manual&&(document.hidden||!BookPort.live()))return false;
-   busy=true;paint();
+   busy=true;error='';progress('خواندن فهرست به‌روز از املاک…');
    const l=link,guard=()=>{if(!BookPort.live()||CostLink.destination()!==l.dest||l!==link)throw Error('اتصال یا دفتر تغییر کرده است');};
    try{
      guard();await BookPort.ready();guard();
      const incoming=await CostLink.read(channel(l,peer));guard();
-     if(!incoming&&(l.remoteAt||!owner))throw Error('فایل مقصد در دسترس نیست. آخرین اطلاعات حفظ شد');
+     if(!incoming)throw Error('فایل مقصد در دسترس نیست. آخرین اطلاعات حفظ شد');
      const data=incoming?.rows[0];
      if(incoming){
        if(data?.v!==2||data.side!==peer||incoming.at<(l.remoteAt||0)||incoming.at===l.remoteAt&&!equal(data,l.data))throw Error('نسخهٔ دریافتی قدیمی یا ناسازگار است');
        await BookPort.receive(data,incoming.at);guard();
      }
+     progress('بررسی گردش‌های سبد…');
      const out=channel(l,side),last=await CostLink.read(out);guard();
      const payload={v:2,side,...BookPort.send(data)};
      const same=equal(last?.rows[0],payload);
@@ -8811,6 +8873,7 @@ const Suite=(()=>{
      let sha=last?.sha,sent=last?.at;
      if(!same||manual||Date.now()-sent>43200000){
        sent=Math.max(Date.now(),(sent||0)+1);
+       progress('ارسال رمزدار گردش‌های انتخابی…');
        const content=await CostLink.seal(out,[payload],sent);
        await BookPort.ready();guard();
        if(!equal(payload,{v:2,side,...BookPort.send(data)})){again=true;throw Error('تغییر جدید در انتظار ارسال');}
@@ -8823,9 +8886,9 @@ const Suite=(()=>{
      const next={...l,sha,sent,data,remoteAt:incoming?.at,read:incoming?Date.now():null};
      await dbSet(storeKey,next);link=next;error='';
      await BookPort.sent(payload);BookPort.repaint();return true;
-   }catch(e){error=(e.name==='Error'?e.message:'ارتباط یا رمزگشایی ناموفق بود')+' · اطلاعات تازه تأیید نشد';return false;}
+   }catch(e){error=message(e)+' · اطلاعات تازه تأیید نشد';return false;}
    finally{
-     busy=false;paint();
+     busy=false;stage='';paint();
      if(waiters.length){
        const pending=waiters.splice(0);again=false;
        sync(true).then(ok=>pending.forEach(resolve=>resolve(ok)),()=>pending.forEach(resolve=>resolve(false)));
@@ -8833,19 +8896,19 @@ const Suite=(()=>{
    }
  }
  window.addEventListener('online',schedule);
- document.addEventListener('visibilitychange',()=>{if(!document.hidden)schedule();else{code='';paint();}});
+ document.addEventListener('visibilitychange',()=>{if(!document.hidden)schedule();else if(link)paint();});
  setInterval(()=>{if(!document.hidden&&link&&BookPort.live())schedule();},300000);
- return {panel,load,pair,schedule,sync,off,paint,current:()=>link,failed:()=>!!error,
-   hide(){code='';paint();},async copy(){try{await navigator.clipboard.writeText(code);ntf('کپی شد');}catch{el('book-copy')?.select();}}};
+ window.addEventListener('sarmaye-pause',clearInput);
+ return {panel,load,pair,schedule,sync,off,paint,clearInput,current:()=>link,failed:()=>!!error};
 })();
 
 window.addEventListener('sarmaye-saved',Suite.schedule);
 
 init();
 </script>
-<script defer src="./ai-model.js?v=24.66.0"></script>
-<script defer src="./wealth.js?v=24.66.0"></script>
-<script defer src="./ai-drive.js?v=24.66.0"></script>
-<script defer src="./ai-ui.js?v=24.66.0"></script>
+<script defer src="./ai-model.js?v=24.66.1"></script>
+<script defer src="./wealth.js?v=24.66.1"></script>
+<script defer src="./ai-drive.js?v=24.66.1"></script>
+<script defer src="./ai-ui.js?v=24.66.1"></script>
 </body>
 </html>
