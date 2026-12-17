@@ -8628,7 +8628,7 @@ const BookPort=(()=>{
    ${pending.length?'<p>برای ارسال صف قبلی، تراکنش را ویرایش و ملک را انتخاب کنید.</p>':''}`;
  }
  function mount(id,tp,orig){
-   el(id+'-house')?.remove();
+   el(id+'-house')?.remove?.();
    const dep=tp==='deposit'||orig?.nature==='deposit';
    const anchor=el(id==='t'?'tamlakw':id+'-amlakw');
    if(!anchor||!Suite.current()||!['income','expense','deposit'].includes(tp)||orig&&(orig.contractId||orig.sfSpend||orig.isOpening||orig.loanId||orig.isTransfer||orig.transferFeeFor))return;
