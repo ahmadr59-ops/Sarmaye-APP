@@ -92,7 +92,7 @@ test('linked deposit cannot become ordinary income and date edit stays linked',a
   assert.equal(f.run('ST.rentalContracts[0].depositReceivedDate.d'),2);
 });
 
-for(const kind of ['Amlak','Sarafi'])test(`${kind} outbox retains new items during upload and retries idempotently`,async t=>{
+for(const kind of ['Sarafi'])test(`${kind} outbox retains new items during upload and retries idempotently`,async t=>{
   const f=setup(t);await f.boot();const field=kind==='Amlak'?'amlakOutbox':'sarafiOutbox';
   f.run(`ghOn=()=>true;ghSchedule=()=>{};ST.${field}=[{id:'first',a:1,date:{y:1405,m:0,d:1}}]`);await f.run('sv()');
   let release;const uploaded=[];
@@ -106,7 +106,11 @@ for(const kind of ['Amlak','Sarafi'])test(`${kind} outbox retains new items duri
   f.w.__fail=async()=>{throw Error('offline')};f.run('ghInboxUpdate=__fail');assert.equal(await f.run(`flush${kind}Outbox()`),0);
   assert.equal(f.run(`ST.${field}.length`),1);
 });
-
+test('Unpaired rent stays queued and never uses a plaintext inbox',async t=>{
+  const f=setup(t);await f.boot();
+  f.run("ghOn=()=>true;ST.amlakOutbox=[{id:'first',a:1}];ghFetch=()=>{throw Error('forbidden')};ghInboxUpdate=ghFetch");
+  assert.equal(await f.run('flushAmlakOutbox()'),0);assert.equal(f.run('ST.amlakOutbox.length'),1);
+});
 test('HTML-like contract and deposit descriptions are rendered as text in Amlak deposit comparison',async t=>{
   const f=setup(t);await f.boot();
   f.run(`ST.accounts=[{id:'a',bank:'x',initBalance:0}];ST.amlakDep={at:1,total:100,list:[{n:'<img src=x onerror=alert(1)>',dep:100}]};ST.tx=[{id:'d1',tp:'income',cat:'deposit',a:100,nature:'deposit',depositRole:'received',dsc:'<script>alert(1)</script>',accId:'a',day:1,m:0,y:1405}];openDepCompare()`);
@@ -161,13 +165,13 @@ test('manual cloud backup preserves previous copy, encryption and unrelated fiel
 test('manual cloud backup refuses a concurrent remote change',async t=>{
   const f=setup(t);await f.boot();let writes=0;
   f.w.__auth={currentUser:{uid:'test'}};f.w.__db={collection:()=>({doc:()=>({get:async()=>({exists:true,data:()=>({data:'old'})})})}),runTransaction:async fn=>fn({get:async()=>({exists:true,data:()=>({data:'new'})}),set:()=>writes++})};
-  f.w.prompt=()=>'';f.run('fbReady=true;fbAuth=__auth;fbDb=__db');assert.equal(await f.run('cloudBackupManual()'),false);assert.equal(writes,0);
+  f.w.prompt=()=>'test-password';f.run('fbReady=true;fbAuth=__auth;fbDb=__db');assert.equal(await f.run('cloudBackupManual()'),false);assert.equal(writes,0);
 });
 
 test('GitHub automatic backup refuses unknown remote, manual replacement needs confirmation',async t=>{
   const f=setup(t);await f.boot();const requests=[];
-  f.w.__gh=async(_path,opt)=>{requests.push(opt?.method||'GET');return opt?.method==='PUT'?{ok:true,json:async()=>({content:{sha:'next'}})}:{ok:true,json:async()=>({sha:'remote'})};};
-  f.run(`localStorage.setItem(GH_KEY,JSON.stringify({owner:'test',repo:'test',token:'fake'}));ghFetch=__gh;ST.tx=[{id:'t',tp:'income',a:1,cat:'s1',day:1,m:0,y:1405}]`);
+  f.w.__gh=async(_path,opt)=>{requests.push(opt?.method||'GET');if(!_path)return {ok:true,json:async()=>({private:true,full_name:'test/test'})};return opt?.method==='PUT'?{ok:true,json:async()=>({content:{sha:'next'}})}:{ok:true,json:async()=>({sha:'remote'})};};
+  f.run(`localStorage.setItem(GH_KEY,JSON.stringify({owner:'test',repo:'test',token:'fake',pass:'test-backup'}));ghFetch=__gh;ST.tx=[{id:'t',tp:'income',a:1,cat:'s1',day:1,m:0,y:1405}]`);
   assert.equal(await f.run('ghBackup(true)'),false);assert.equal(requests.includes('PUT'),false);
   f.w.confirm=()=>false;assert.equal(await f.run('ghBackup(false)'),false);assert.equal(requests.includes('PUT'),false);
   f.w.confirm=()=>true;assert.equal(await f.run('ghBackup(false)'),true);assert.equal(f.run('ghCfg().lastSha'),'next');
@@ -902,8 +906,8 @@ test('modal scroll lock persists through stacked sheets and restores previous pa
 });
 test('connection badge requires successful read and never claims destination import',async t=>{
  const f=setup(t);f.run(`ghOn=()=>true;ghFetch=async()=>({ok:true,json:async()=>({type:'file'})})`);
- f.w.document.getElementById('bridge-body').innerHTML='<div id="bridge-access"></div>';await f.run("checkBridgeAccess('amlak')");assert.ok(f.w.document.getElementById('bridge-access').classList.contains('ok'));
- f.run(`ghFetch=async()=>({ok:false,status:403})`);await f.run("checkBridgeAccess('amlak')");assert.equal(f.w.document.getElementById('bridge-access').classList.contains('ok'),false);
+ f.w.document.getElementById('bridge-body').innerHTML='<div id="bridge-access"></div>';await f.run("checkBridgeAccess('sarafi')");assert.ok(f.w.document.getElementById('bridge-access').classList.contains('ok'));
+ f.run(`ghFetch=async()=>({ok:false,status:403})`);await f.run("checkBridgeAccess('sarafi')");assert.equal(f.w.document.getElementById('bridge-access').classList.contains('ok'),false);
 });
 
 test('renamed category is primary in old rows; historical alias descriptions remain intact in data',async t=>{
@@ -1126,7 +1130,7 @@ test('gzip backup compression shrinks encrypted and cloud backups and splits Fir
  const mainRef={get:async()=>({exists:true,data:()=>copy(mainDoc)}),collection:name=>({doc:id=>{assert.equal(name,'history');assert.equal(id,'previous');return prevRef;}})};
  f.w.__db={collection:()=>({doc:()=>mainRef}),runTransaction:async fn=>fn({get:mainRef.get,set:(target,v)=>{if(target===prevRef)prevDoc=copy(v);else{mainDoc={...mainDoc,...copy(v)};if(mainDoc.sarmayePrevious==='__DEL__')delete mainDoc.sarmayePrevious;}}})};
  f.w.__auth={currentUser:{uid:'u1'}};f.w.firebase={firestore:{FieldValue:{serverTimestamp:()=>99,delete:()=>'__DEL__'}}};
- f.w.prompt=()=>'';f.run(`ST.appName='CUR_CLOUD';fbReady=true;fbAuth=__auth;fbDb=__db;renderCloudPanel=()=>{}`);
+ f.w.prompt=()=>'test-password';f.run(`ST.appName='CUR_CLOUD';fbReady=true;fbAuth=__auth;fbDb=__db;renderCloudPanel=()=>{}`);
  assert.equal(await f.run('cloudBackupManual()'),true);
  assert.equal(mainDoc.zip,'gzip');assert.equal(mainDoc.sarmayePrevious,undefined);assert.equal(mainDoc.sarmayePreviousSplit,true);assert.equal(mainDoc.amlak.keep,true);
  assert.ok(prevDoc&&prevDoc.data);
@@ -1153,7 +1157,7 @@ test('PIN lock encrypts GitHub secrets at rest, migrates legacy SHA-256 PINs, en
  f.run('resetPinFailures()');
  d.getElementById('lockpin').value='۱۲۳۴';await f.run('submitLockPin()');
  assert.equal(f.run('__appLocked'),false);assert.equal(f.run('ghCfg().token'),'ghp_secret_token');assert.equal(f.run('ghCfg().pass'),'bk_secret_pass');
- f.w.__ghPut=async(_p,opt)=>opt?.method==='PUT'?{ok:true,json:async()=>({content:{sha:'sha1'}})}:{ok:true,json:async()=>({sha:'sha0'})};
+ f.w.__ghPut=async(_p,opt)=>!_p?{ok:true,json:async()=>({private:true,full_name:'ahmad/bk'})}:opt?.method==='PUT'?{ok:true,json:async()=>({content:{sha:'sha1'}})}:{ok:true,json:async()=>({sha:'sha0'})};
  f.run(`ghFetch=__ghPut;ST.tx=[{id:'t1',tp:'income',cat:'s1',a:100,day:1,m:0,y:1405}]`);
  assert.equal(await f.run('ghBackup(true)'),true);
  assert.equal(f.run('ghCfg().lastSha'),'sha1');

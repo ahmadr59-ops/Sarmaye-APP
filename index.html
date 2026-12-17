@@ -798,7 +798,7 @@ html[data-theme="dark"] #bch .part-durable,html[data-theme="dark"] #trend-legend
   <div class="fg"><label>نام ریپو</label><input id="gh-repo" dir="ltr" autocomplete="off"></div>
   <div class="fg"><label>توکن دسترسی</label><input id="gh-token" type="password" dir="ltr" autocomplete="off">
     <button type="button" class="btn btns" style="margin:8px 0 0;font-size:12.5px" onclick="copyTok('gh-token')">📋 کپی توکن (برای اپ‌های «املاک» و «صرافی»)</button></div>
-  <div class="fg"><label>رمز رمزنگاری (اختیاری)</label><input id="gh-pass" type="password" dir="ltr" autocomplete="off" placeholder="خالی = بدون رمزنگاری"></div>
+  <div class="fg"><label>رمز پشتیبان GitHub (ضروری برای ارسال)</label><input id="gh-pass" type="password" dir="ltr" autocomplete="off" placeholder="رمز را بیرون از اپ نگه دارید"></div>
   <div style="font-size:12.5px;color:var(--t3);margin:-4px 2px 12px;line-height:1.7">اگر رمز بگذارید و فراموشش کنید، پشتیبان‌ها قابل بازیابی نیستند.</div>
   <button class="btn btnp" onclick="saveGhCfg()">ذخیره و آزمایش اتصال</button>
   <div style="display:grid;grid-template-columns:1fr 1fr;gap:8px">
@@ -2178,7 +2178,7 @@ const BANK_STYLE={
 };
 // Fixed id for the auto-created savings account (savings modeled as a transfer, not an expense)
 const SAVINGS_ACC_ID='sav_main';
-const APP_VERSION='v24.65.0';
+const APP_VERSION='v24.66.0';
 const SCHEMA_VERSION=2;
 const BANK_LOGO={
   'بانک ملی':'bank-meli.png',
@@ -2921,11 +2921,12 @@ function tAmlakUI(){
   w.style.display=isRent&&!done?'flex':'none';sent.style.display=isRent&&done?'block':'none';
   if(isRent&&done)sent.innerHTML=bridgeStateForTx(orig);
   if(isRent&&!done)document.getElementById('tamlak').checked=false;
+  BookPort.mount('t',txtp,orig);
 }
 function styp(tp){
   txtp=tp;const orig=etx&&ST.tx.find(x=>x.id===etx);
   document.getElementById('t-use-wrap').hidden=tp!=='expense'||!!(orig&&(!isPnL(orig)||orig.sfSpend));
-  setTimeout(tAmlakUI,40);
+  tAmlakUI();
   document.getElementById('bi').className='tb'+(tp==='income'?' ti':'');
   document.getElementById('be').className='tb'+(tp==='expense'?' te':'');
   fillCat('tcat',tp);
@@ -2981,6 +2982,7 @@ async function finishSaveTx(a,cat,dsc,day,m,y,accId){
   if(orig&&orig.isOpening){rec.isOpening=true;rec.tp=orig.tp;rec.cat='opening';}
   if(orig&&orig.sfSpend)Object.assign(rec,{tp:orig.tp,a:orig.a,dsc:orig.dsc,day:orig.day,m:orig.m,y:orig.y,accId:orig.accId}); // v24.29: owned by «صرافی»
   if(!orig?.sfSpend)applyExpenseUse(rec,'t-use');
+  if(!BookPort.apply(rec,'t',orig))return;
   if(etx){const idx=ST.tx.findIndex(t=>t.id===etx);if(idx>=0)ST.tx[idx]=rec;else ST.tx.push(rec);}
   else ST.tx.push(rec);
   // Keep the tenant payment record's amount in sync if this tx is linked to a rent payment
@@ -2992,8 +2994,8 @@ async function finishSaveTx(a,cat,dsc,day,m,y,accId){
   }
   if(txtp==='expense') budgetWarn(cat,m,y);
   {const box=document.getElementById('tamlak');const w=document.getElementById('tamlakw');
-   if(box&&w&&w.style.display!=='none'&&box.checked&&!rec.amlakSent){if(!ST.amlakOutbox)ST.amlakOutbox=[];
-     const ac=(ST.accounts||[]).find(x=>x.id===accId);ST.amlakOutbox.push({id:uid(),sourceTxId:rec.id,kind:'rent',dir:'in',a,date:{y,m,d:day},bank:ac?ac.bank:'',acc:accId?getAccName(accId):'',createdAt:Date.now()});
+   if(!Suite.current()&&box&&w&&w.style.display!=='none'&&box.checked&&!rec.amlakSent){if(!ST.amlakOutbox)ST.amlakOutbox=[];
+     const ac=(ST.accounts||[]).find(x=>x.id===accId);ST.amlakOutbox.push({id:uid(),sourceTxId:rec.id,kind:'rent',dir:'in',a,date:{y,m,d:day},createdAt:Date.now()});
      rec.amlakSent=1;setTimeout(()=>flushAmlakOutbox(),300);}
    else if(orig&&orig.amlakSent&&(orig.a!==a||orig.day!==day||orig.m!==m||orig.y!==y))setTimeout(()=>ntf('ℹ️ این واریز به ارتباط املاک متصل است؛ وضعیت ارسال و مبلغ مقصد را بررسی کنید'),1600);}
   await sv();
@@ -4001,7 +4003,7 @@ function renderSmsQueue(){
   </div>
   <div class="fg" id="smsq-use-wrap"><label for="smsq-use">نوع هزینه</label><select id="smsq-use"><option value="current">هزینهٔ جاری</option><option value="durable">خرید بادوام (مثل لپ‌تاپ یا یخچال)</option></select></div><div class="fg"><label>توضیحات (اختیاری)</label><input id="smsq-dsc" type="text" value="${esc(p.party||'')}" oninput="renderInputTagChips('smsq-tag-chips','smsq-dsc')"><div id="smsq-tag-chips" class="ux-chips" style="margin-top:6px"></div></div>
   </details><label id="smsq-amlakw" style="display:none;align-items:center;gap:8px;font-size:13px;margin:4px 0 10px"><input type="checkbox" id="smsq-amlak" style="width:18px;height:18px"> این واریز، اجارهٔ یک ملک است (ارسال به «املاک»)</label>
-  <label id="smsq-depw" style="display:none;align-items:center;gap:8px;font-size:13px;margin:4px 0 10px"><input type="checkbox" id="smsq-dep-amlak" checked style="width:18px;height:18px"> در «املاک» هم ثبت شود (برای قرارداد مستأجر)</label>
+  <label id="smsq-depw" style="display:none;align-items:center;gap:8px;font-size:13px;margin:4px 0 10px"><input type="checkbox" id="smsq-dep-amlak" style="width:18px;height:18px"> به صف تطبیق املاک اضافه شود (برای قرارداد مستأجر)</label>
   <div style="display:none" id="smsq-depnote"></div>
   <div id="smsq-dupe" style="font-size:12.5px;margin:2px 0 8px"></div>
   <div id="smsq-bal" style="font-size:12px;margin:2px 0 10px"></div>
@@ -4020,6 +4022,7 @@ function smsqSetTp(k){
   {const lw=document.getElementById('smsq-loanw');if(lw)lw.style.display=k==='loan'?'':'none';}
   {const dw=document.getElementById('smsq-depw');if(dw)dw.style.display=k==='deposit'?'flex':'none';}
   document.getElementById('smsq-amlakw').style.display=k==='income'?'flex':'none';
+  BookPort.mount('smsq',k);
   if(isPL){
     fillCat('smsq-cat',k);
     applySmsCategorySuggestion();
@@ -4118,8 +4121,9 @@ async function smsqSaveImpl(){
   if(smsqTp==='deposit'){
     const inn=q.p.tp==='income';
     const r={id:uid(),tp:inn?'income':'expense',cat:'deposit',a,dsc:dsc||(inn?'دریافت پول پیش':'بازگرداندن پول پیش')+' (پیامک)',day,m,y,accId:acc,nature:'deposit',depositRole:inn?'received':'returned',smsHash:q.hash};
+    if(!BookPort.apply(r,'smsq'))return;
     ST.tx.push(r);
-    if(document.getElementById('smsq-dep-amlak').checked){if(!ST.amlakOutbox)ST.amlakOutbox=[];ST.amlakOutbox.push({id:uid(),sourceTxId:r.id,kind:'deposit',dir:inn?'in':'out',a,date:{y,m,d:day},bank:q.p.bank||'',acc:getAccName(acc),createdAt:Date.now()});r.amlakSent=1;}
+    if(!Suite.current()&&document.getElementById('smsq-dep-amlak').checked){if(!ST.amlakOutbox)ST.amlakOutbox=[];ST.amlakOutbox.push({id:uid(),sourceTxId:r.id,kind:'deposit',dir:inn?'in':'out',a,date:{y,m,d:day},createdAt:Date.now()});r.amlakSent=1;}
     ntf(inn?'✅ پول پیش دریافتی ثبت شد (بدهی به مستأجر)':'✅ بازگرداندن پول پیش ثبت شد');await done({act:'deposit',txId:r.id});flushAmlakOutbox();return;
   }
   if(smsqTp==='loan'){
@@ -4151,10 +4155,11 @@ async function smsqSaveImpl(){
   const dup=ST.tx.find(t=>!t.isTransfer&&!t.isOpening&&t.tp===smsqTp&&t.a===a&&t.day===day&&t.m===m&&t.y===y&&(t.accId||'')===acc);
   if(dup&&!confirm('تراکنشی با همین مبلغ، تاریخ و حساب قبلاً ثبت شده است. باز هم ثبت شود؟'))return;
   const rec={id:uid(),tp:smsqTp,cat,a,dsc:dsc||((q.p.bank||'پیامک')+' (پیامک)'),day,m,y,accId:acc,nature:'operating',smsHash:q.hash};applyExpenseUse(rec,'smsq-use');
+  if(!BookPort.apply(rec,'smsq'))return;
   ST.tx.push(rec);ST.smsCatHint[acc+'|'+smsqTp]=cat;
-  if(smsqTp==='income'&&document.getElementById('smsq-amlak').checked){
+  if(!Suite.current()&&smsqTp==='income'&&document.getElementById('smsq-amlak').checked){
     if(!ST.amlakOutbox)ST.amlakOutbox=[];
-    ST.amlakOutbox.push({id:uid(),sourceTxId:rec.id,a,date:{y,m,d:day},bank:q.p.bank||'',acc:getAccName(acc),createdAt:Date.now()});rec.amlakSent=1;
+    ST.amlakOutbox.push({id:uid(),sourceTxId:rec.id,a,date:{y,m,d:day},createdAt:Date.now()});rec.amlakSent=1;
   }
   ntf('✅ ثبت شد');await done({act:smsqTp,txId:rec.id});
   flushAmlakOutbox();
@@ -4162,12 +4167,13 @@ async function smsqSaveImpl(){
 // ---------- bridge to «املاک» (same Firebase account) ----------
 // v24.5: the inbox is a small JSON file in the same private repo (works without VPN)
 async function ghInboxUpdate(mut,file){
-  file=file||'amlak-inbox.json';
+  if(file!=='sarafi-inbox.json')throw Error('صندوق املاک فقط با اتصال رمزدار سبد فعال است');const dest=CostLink.destination();
   for(let i=0;i<3;i++){
     const g=await ghFetch('/contents/'+file);let sha,data={items:{}};
     if(g.ok){const j=await g.json();sha=j.sha;try{data=JSON.parse(new TextDecoder().decode(Uint8Array.from(atob(j.content.replace(/\n/g,'')),c=>c.charCodeAt(0))));}catch(e){}}
     else if(g.status!==404)throw new Error(ghErr(g));
     if(!data.items)data.items={};mut(data);
+    await verifyPrivate(dest);
     const p=await ghFetch('/contents/'+file,{method:'PUT',body:JSON.stringify({message:file.startsWith('sarafi')?'صندوق صرافی':'صندوق املاک',content:ghB64(JSON.stringify(data)),sha})});
     if(p.ok)return true;if(p.status!==409&&p.status!==422)throw new Error(ghErr(p));
   }
@@ -4179,29 +4185,13 @@ async function flushAmlakOutbox(){
   amlakFlushing=true;
   try{return await sendAmlakOutbox();}finally{amlakFlushing=false;}
 }
-function rentPayload(it){
-  return {id:it.id,kind:it.kind||'rent',dir:it.dir||'in',a:it.a,date:{y:it.date.y,m:it.date.m,d:it.date.d},bank:it.bank||'',acc:it.acc||'',createdAt:it.createdAt};
-}
 async function sendAmlakOutbox(){
-  await saveQueue;if(!storageHealthy)return 0;
-  const epoch=stateEpoch;const box=(ST.amlakOutbox||[]).slice();
-  if(box.length&&ghOn()){
-    try{const ok=await ghInboxUpdate(d=>{box.forEach(it=>{d.items[it.id]=rentPayload(it);});});
-      if(ok&&epoch===stateEpoch&&!stateReplacing){const n=box.length;const ids=new Set(box.map(x=>x.id));ST.amlakOutbox=ST.amlakOutbox.filter(x=>!ids.has(x.id));recordBridgeSuccess('amlak',box);await sv();ntf(`🏠 ${toFa(n)} واریز به «املاک» ارسال شد`);return n;}}catch(e){}
-    if(epoch===stateEpoch)await recordBridgeFailure('amlak');return 0;
-  }
-  if(!box.length||typeof fbAuth==='undefined'||!fbAuth||!fbAuth.currentUser)return 0;
-  let sent=0;
-  for(const it of box.slice()){
-    try{await fbDb.collection('backups').doc(fbAuth.currentUser.uid).set({amlakInbox:{[it.id]:rentPayload(it)}},{merge:true});
-      if(epoch!==stateEpoch||stateReplacing)return sent;
-      ST.amlakOutbox=ST.amlakOutbox.filter(x=>x.id!==it.id);recordBridgeSuccess('amlak',[it]);sent++;}
-    catch(e){break;}
-  }
-  if(sent<box.length&&epoch===stateEpoch)await recordBridgeFailure('amlak');
-  if(sent){await sv();ntf(`🏠 ${toFa(sent)} واریز به «املاک» ارسال شد`);}
-  return sent;
+  const box=ST.amlakOutbox.slice();
+  if(!box.length||!Suite.current())return 0;
+  const ok=await Suite.sync();
+  return ok?box.filter(b=>!ST.amlakOutbox.some(x=>x.id===b.id)).length:0;
 }
+
 function smsImportFile(input){
   const f=input.files&&input.files[0];if(!f)return;
   const r=new FileReader();
@@ -4270,6 +4260,7 @@ function openQuick(){resetFeeForm('qa');qaRecId=null;
 }
 function qaTp(k){
   qaType=k;qaCat='';document.getElementById('qa-use-wrap').hidden=k!=='expense';
+  BookPort.mount('qa',k);
   const tr=k==='transfer',dp=k==='deposit';
   document.getElementById('qa-depw').style.display=dp?'':'none';
   if(dp){document.getElementById('qa-trw').style.display='none';document.getElementById('qa-accw').style.display='';document.getElementById('qa-catw').style.display='none';
@@ -4283,7 +4274,7 @@ function qaTp(k){
   qaRentUI();quickCategories();
 }
 function qaCatPick(v){if(v==='__new__'){document.getElementById('qa-cat').value='';openCat(qaType);return;}qaCat=v;document.getElementById('qa-cat').value=v;qaRentUI();quickCategories();}
-function qaRentUI(){const isRent=qaType==='income'&&qaCat&&categoryRole(getCat('income',qaCat),'rent');document.getElementById('qa-amlakw').style.display=isRent?'flex':'none';}
+function qaRentUI(){const isRent=qaType==='income'&&qaCat&&categoryRole(getCat('income',qaCat),'rent');document.getElementById('qa-amlakw').style.display=isRent&&!Suite.current()?'flex':'none';}
 function normAmtExpr(raw){
   return normDigits(String(raw??'')).trim().replace(/[,،٬\s]/g,'').replace(/٫/g,'.').replace(/[＋]/g,'+').replace(/[−–—－]/g,'-');
 }
@@ -4394,9 +4385,9 @@ async function qaSave(){
   if(!(y>1380&&y<1500)||!(day>=1&&day<=jMaxDay(m,y))){qaErr(dateMsg(day,m,y));hiErr('qa-day');return;}
   const acc=document.getElementById('qa-acc').value;
   {const d=dupSameDay(qaType,a,acc,day,m,y);if(d&&!dupAsk(d))return;}
-  const rec={id:uid(),tp:qaType,cat:qaCat,a,dsc:document.getElementById('qa-dsc').value.trim(),day,m,y,accId:acc,nature:'operating',...(qaRecId?{recId:qaRecId}:{})};qaRecId=null;applyExpenseUse(rec,'qa-use');ST.tx.push(rec);
-  let toAmlak=false;if(document.getElementById('qa-amlakw').style.display!=='none'&&document.getElementById('qa-amlak').checked){if(!ST.amlakOutbox)ST.amlakOutbox=[];
-    const ac=(ST.accounts||[]).find(x=>x.id===acc);ST.amlakOutbox.push({id:uid(),sourceTxId:rec.id,kind:'rent',dir:'in',a,date:{y,m,d:day},bank:ac?ac.bank:'',acc:acc?getAccName(acc):'',createdAt:Date.now()});rec.amlakSent=1;toAmlak=true;}
+  const rec={id:uid(),tp:qaType,cat:qaCat,a,dsc:document.getElementById('qa-dsc').value.trim(),day,m,y,accId:acc,nature:'operating',...(qaRecId?{recId:qaRecId}:{})};applyExpenseUse(rec,'qa-use');if(!BookPort.apply(rec,'qa'))return;qaRecId=null;ST.tx.push(rec);
+  let toAmlak=false;if(!Suite.current()&&document.getElementById('qa-amlakw').style.display!=='none'&&document.getElementById('qa-amlak').checked){if(!ST.amlakOutbox)ST.amlakOutbox=[];
+    const ac=(ST.accounts||[]).find(x=>x.id===acc);ST.amlakOutbox.push({id:uid(),sourceTxId:rec.id,kind:'rent',dir:'in',a,date:{y,m,d:day},createdAt:Date.now()});rec.amlakSent=1;toAmlak=true;}
   if(acc)ST.lastAccId=acc;
   if(qaType==='expense')budgetWarn(qaCat,m,y);
   cls('qam');rDash();rTx();await sv();if(toAmlak)flushAmlakOutbox();
@@ -4410,9 +4401,9 @@ async function qaSaveDeposit(a){
   {const d=dupSameDay(tp,a,acc,day,m,y);if(d&&!dupAsk(d))return;}
   if(!inn&&a>depositLiability()+1&&!confirm(`مبلغ بازگشتی (${nf(a)}) از کل بدهی ودیعه در اپ (${nf(depositLiability())}) بیشتر است. ثبت شود؟`))return;
   const dsc=document.getElementById('qa-dsc').value.trim()||(inn?'دریافت پول پیش':'بازگرداندن پول پیش');
-  const rec={id:uid(),tp,cat:'deposit',a,dsc,day,m,y,accId:acc,nature:'deposit',depositRole:inn?'received':'returned'};ST.tx.push(rec);
-  let toAmlak=false;if(document.getElementById('qa-dep-amlak').checked){if(!ST.amlakOutbox)ST.amlakOutbox=[];const ac=(ST.accounts||[]).find(x=>x.id===acc);
-    ST.amlakOutbox.push({id:uid(),sourceTxId:rec.id,kind:'deposit',dir:inn?'in':'out',a,date:{y,m,d:day},bank:ac?ac.bank:'',acc:getAccName(acc),createdAt:Date.now()});rec.amlakSent=1;toAmlak=true;}
+  const rec={id:uid(),tp,cat:'deposit',a,dsc,day,m,y,accId:acc,nature:'deposit',depositRole:inn?'received':'returned'};if(!BookPort.apply(rec,'qa'))return;ST.tx.push(rec);
+  let toAmlak=false;if(!Suite.current()&&document.getElementById('qa-dep-amlak').checked){if(!ST.amlakOutbox)ST.amlakOutbox=[];const ac=(ST.accounts||[]).find(x=>x.id===acc);
+    ST.amlakOutbox.push({id:uid(),sourceTxId:rec.id,kind:'deposit',dir:inn?'in':'out',a,date:{y,m,d:day},createdAt:Date.now()});rec.amlakSent=1;toAmlak=true;}
   ST.lastAccId=acc;cls('qam');rDash();rTx();await sv();if(toAmlak)flushAmlakOutbox();
   ntf(inn?'✅ پول پیش دریافتی ثبت شد (بدهی به مستأجر)':'✅ بازگرداندن پول پیش ثبت شد');
 }
@@ -4511,9 +4502,13 @@ function ghFetch(path,opt){
   const c=ghCfg();opt=opt||{};
   const h={'Authorization':'Bearer '+c.token,'Accept':opt.accept||'application/vnd.github+json','X-GitHub-Api-Version':'2022-11-28'};
   if(opt.body)h['Content-Type']='application/json';
-  return fetch('https://api.github.com/repos/'+encodeURIComponent(c.owner)+'/'+encodeURIComponent(c.repo)+path,{signal:opt.signal,method:opt.method||'GET',cache:'no-store',headers:h,body:opt.body,...(opt.costLink?{redirect:'error',credentials:'omit'}:{})});
+  return fetch('https://api.github.com/repos/'+encodeURIComponent(c.owner)+'/'+encodeURIComponent(c.repo)+path,{signal:opt.signal,method:opt.method||'GET',cache:'no-store',headers:h,body:opt.body,redirect:'error',credentials:'omit'});
 }
 function ghErr(r){return r.status===401?'توکن نامعتبر یا منقضی است':r.status===403?'توکن اجازهٔ نوشتن در این ریپو را ندارد':r.status===404?'ریپو پیدا نشد یا توکن به آن دسترسی ندارد':r.status===409?'تداخل همزمانی؛ دوباره تلاش کنید':'خطای GitHub ('+r.status+')';}
+async function verifyPrivate(dest){
+  const repo=await CostLink.request(dest,'');
+  if(!dest||dest!==CostLink.destination()||repo.private!==true||repo.full_name?.toLowerCase()!==dest)throw Error('مخزن خصوصی تأیید نشد');
+}
 const GH_PROOF='srm_gh_revision',GH_ISSUE='srm_gh_issue';
 let ghFailures=0;
 function refreshBackupTasks(){rTodo();chkNotifBadge();}
@@ -4543,7 +4538,9 @@ async function ghBackup(silent){
   try{
     await saveQueue;if(!storageHealthy)return false;
     const snapshot=JSON.parse(JSON.stringify(ST));
-    const payload=c.pass?JSON.stringify(await encryptJSON(snapshot,c.pass)):JSON.stringify(snapshot);
+    if(!c.pass)throw Error('رمز پشتیبان GitHub را تعیین کنید');
+    const dest=CostLink.destination();
+    const payload=JSON.stringify(await encryptJSON(snapshot,c.pass));
     let sha;const g=await ghFetch('/contents/'+GH_FILE);
     if(g.ok){sha=(await g.json()).sha;
       if(c.lastSha!==sha){
@@ -4559,6 +4556,8 @@ async function ghBackup(silent){
       const current=newerState(await dbGet('state').catch(()=>null),readFallback());
       if(!current||stateRevision(current)!==stateRevision(snapshot)||!ghOn())return false;
     }
+    await verifyPrivate(dest);
+    if(__appLocked||!storageHealthy||stateReplacing||c.token!==ghCfg().token||c.pass!==ghCfg().pass)throw Error('اتصال تغییر کرد');
     const p=await ghFetch('/contents/'+GH_FILE,{method:'PUT',body:JSON.stringify({message:`پشتیبان ${t.y}/${t.m}/${t.d} ${hm} — ${APP_VERSION}`,content:ghB64(payload),sha})});
     if(!p.ok)throw Object.assign(new Error(ghErr(p)),{conflict:p.status===409});
     const result=await p.json();c.lastSha=result.content.sha;saveGhLastSha(c.lastSha);
@@ -4604,6 +4603,7 @@ function ghStatus(){
   const el=document.getElementById('gh-status');if(!el)return;
   if(!ghOn()){el.textContent='تنظیم نشده — مشخصات مخزن خودتان را وارد کنید؛ دسترسی شبکه برای اتصال لازم است';return;}
   const c=ghCfg(),raw=ghRawCfg();const last=+localStorage.getItem(GH_LAST)||0;
+  if(!c.pass){el.textContent='ارسال پشتیبان متوقف است. رمز پشتیبان GitHub را وارد کنید';return;}
   const prot=raw.enc?' · 🔒 توکن روی دستگاه رمزنگاری‌شده':(!ST?.security?.enabled?' · برای رمزنگاری توکن روی دستگاه، قفل ورود را فعال کنید':'');
   el.textContent=`خودکار؛ حدود ۱۵ ثانیه پس از آخرین تغییر، هنگام بازبودن اپ و دسترسی به اینترنت — ${c.owner}/${c.repo}${c.pass?' (پشتیبان رمزنگاری‌شده)':''}${prot}؛ `+(last?'آخرین پشتیبان: '+new Date(last).toLocaleString('fa-IR'):'هنوز پشتیبانی ثبت نشده');
  if(localStorage.getItem(GH_ISSUE)==='conflict')el.textContent+=' · نسخهٔ متفاوت پیدا شد. پیش از جایگزینی، تاریخچه را بررسی کنید.';
@@ -4622,6 +4622,7 @@ async function saveGhCfg(){
   const c={owner:document.getElementById('gh-owner').value.trim(),repo:document.getElementById('gh-repo').value.trim(),
     token:document.getElementById('gh-token').value.trim(),pass:document.getElementById('gh-pass').value};
   if(!c.owner||!c.repo||!c.token){ntf('⚠️ نام کاربری، ریپو و توکن را وارد کنید');return;}
+  if(!c.pass.trim())return ntf('برای پشتیبان تازه، رمز تعیین کنید');
   const old=ghCfg();if(['owner','repo','token','pass'].every(k=>old[k]===c[k]))c.lastSha=old.lastSha;
   await persistGhCfgObject(c);if(old.owner!==c.owner||old.repo!==c.repo)resetGhTracking();ghStatus();
   ntf('⏳ آزمایش اتصال و اولین پشتیبان…');
@@ -5057,14 +5058,12 @@ async function sendSarafiOutbox(){
     if(ok&&epoch===stateEpoch&&!stateReplacing){const n=box.length;const ids=new Set(box.map(x=>x.id));ST.sarafiOutbox=ST.sarafiOutbox.filter(x=>!ids.has(x.id));recordBridgeSuccess('sarafi',box);await sv();ntf(`💶 ${toFa(n)} مورد به «صرافی» ارسال شد`);return n;}}catch(e){}
   if(epoch===stateEpoch)await recordBridgeFailure('sarafi');return 0;
 }
-// v24.27: «املاک» publishes amlak-status.json = deposits held under its contracts. Sarmaye does NOT overwrite
-// its own number (it comes from the deposit records); it only shows a mismatch to review.
-async function amlakDepSync(){
+// No fallback to an unsigned legacy report after pairing.
+async function amlakDepSync(){return Suite.sync();}
+async function acceptPropertyStatus(st){
   if(!ghOn()||stateReplacing||!storageHealthy)return false;
-  const epoch=stateEpoch;
-  try{const g=await ghFetch('/contents/amlak-status.json');if(!g.ok)return false;const j=await g.json();
-    const st=JSON.parse(new TextDecoder().decode(Uint8Array.from(atob(j.content.replace(/\n/g,'')),c=>c.charCodeAt(0))));
-    if(epoch!==stateEpoch||stateReplacing)return false;
+  try{
+
     if(!st||(st.v!=null&&st.v!==1)||!Number.isFinite(st.deposits)||st.deposits<0||!Number.isSafeInteger(st.at)||st.at>Date.now()+300000||!(st.at>((ST.amlakDep||{}).at||0)))return false;
     const a=st.portfolio;
     const valid=a&&[a.count,a.covered,a.stale].every(x=>Number.isSafeInteger(x)&&x>=0)&&a.covered+a.stale<=a.count&&
@@ -5073,7 +5072,7 @@ async function amlakDepSync(){
       portfolio:valid?{count:a.count,covered:a.covered,stale:a.stale,oldest:a.oldest,value:a.value}:null};await sv();rDash();return true;
   }catch(e){return false;}
 }
-function depMismatch(){const A=ST.amlakDep;if(!A)return null;const s=depositLiability();const diff=Math.round(A.total-s);
+function depMismatch(){const A=ST.amlakDep;if(!A||A.incomplete)return null;const s=depositLiability();const diff=Math.round(A.total-s);
   if(Math.abs(diff)<1||ST.amlakDepOk===A.total+'|'+s)return null;return{amlak:A.total,sarmaye:s,diff};}
 function openDepCompare(){
   const A=ST.amlakDep||{list:[]};const s=depositLiability();
@@ -5081,7 +5080,7 @@ function openDepCompare(){
   const row=(l,r,c)=>`<div style="display:flex;justify-content:space-between;gap:8px;padding:6px 0;border-bottom:1px solid var(--border);font-size:12.5px"><span style="color:var(--t2);min-width:0">${l}</span><b style="white-space:nowrap;color:${c||'var(--t1)'}">${r}</b></div>`;
   const box=(t,inner,tot)=>`<div style="background:var(--bg);border-radius:12px;padding:10px 12px;margin-bottom:9px"><div style="font-size:13.5px;font-weight:800;color:var(--t1);margin-bottom:4px">${t}</div>${inner}<div style="display:flex;justify-content:space-between;padding-top:7px;font-size:13px;font-weight:800"><span>جمع</span><span>${nf(tot)} ت</span></div></div>`;
   const diff=Math.round((A.total||0)-s);
-  if(!A.at){ntf('هنوز گزارشی از املاک دریافت نشده است');return;}
+  if(!A.at||A.incomplete){ntf('هنوز گزارشی از املاک دریافت نشده است');return;}
   document.getElementById('depm-body').innerHTML=
     `<div style="font-size:13px;line-height:1.9;color:var(--t2);margin-bottom:9px">املاک: <b>${nf(A.total||0)}</b> · سرمایه: <b>${nf(s)}</b> · اختلاف: <b style="color:${Math.abs(diff)<1?'var(--gr)':'var(--rd)'}">${Math.abs(diff)<1?'ندارد ✅':(diff>0?'+':'−')+nf(Math.abs(diff))+' ت'}</b>${A.at?'<br>زمان گزارش املاک: '+new Date(A.at).toLocaleString('fa-IR'):''}</div>`+
     (Date.now()-A.at>86400000?'<p class="warn">گزارش املاک بیش از یک روز قدمت دارد. پیش از هر اصلاح، وضعیت را از املاک ارسال کنید.</p>':'')+
@@ -6899,8 +6898,8 @@ async function cloudAutoBackupIfSignedIn(){return false;}
 async function cloudBackupManual(){
   if(!fbReady||!fbAuth||!fbAuth.currentUser||!storageHealthy)return false;
   await saveQueue;if(!storageHealthy)return false;
-  const pass=await askSecretModal('رمزنگاری بکاپ ابری (اختیاری)','برای محافظت از نسخه ابری رمز بگذارید؛ یا خالی بگذارید تا بدون رمز ذخیره شود:',true);
-  if(pass===null)return false;
+  const pass=await askSecretModal('رمزنگاری بکاپ ابری','رمز پشتیبان را جداگانه نگه دارید. بدون آن بازیابی ممکن نیست.',false);if(!pass?.trim())return false;
+
   const snapshot=JSON.parse(JSON.stringify(ST));
   try{
     const ref=fbDb.collection('backups').doc(fbAuth.currentUser.uid),prevRef=cloudHistoryRef(ref);
@@ -7206,6 +7205,7 @@ async function init(){
     },1200);
   }
   setTimeout(chkRecurring, 3000);
+  Suite.load().then(Suite.schedule);
   // v24.2: Firebase is optional and loaded in the background; the app never waits for Google.
   setTimeout(()=>{initFirebaseLazy().then(ok=>{if(ok)attachCloudListener();});},1500);
   setTimeout(()=>{resumeGhBackup();BuildingCosts.schedule();if(ghOn()){flushAmlakOutbox();flushSarafiOutbox();sarafiSync();amlakDepSync();}},6000);
@@ -7702,6 +7702,7 @@ async function recordBridgeFailure(target){
   if(!ST.bridgeErrors)ST.bridgeErrors={};ST.bridgeErrors[target]=Date.now();await sv();
 }
 function bridgeStateForTx(t){
+  if(t.home)return BookPort.detail(t);
   if(!t.amlakSent&&!t.sfSpend&&!t.sarafiSent)return '';
   if(t.sfSpend)return '<p class="ux-note">مرجع این هزینه «صرافی» است؛ مبلغ، تاریخ و حذف را آنجا اصلاح کنید.</p>';
   const pending=[...(ST.amlakOutbox||[]),...(ST.sarafiOutbox||[])].some(x=>x.sourceTxId===t.id);
@@ -7720,7 +7721,7 @@ function openBridgeStatus(target=null){
       ${history.map(x=>uxRow('ارسال به صندوق · '+new Date(x.at).toLocaleString('fa-IR'),money(x.a))).join('')}
       ${!history.length?'<p class="ux-note">هنوز ارسال تأییدشده‌ای در این نسخه ثبت نشده است.</p>':''}
       <button class="btn btns" onclick="retryBridge('${target}')">تلاش برای ارسال صف ${name}</button>${target==='amlak'&&(ST.amlakDep||depositLiability()>0)?`<button type="button" class="btn btns" onclick="cls('bridgem');openDepCompare()">مقایسهٔ ودیعه‌ها با «املاک»</button>`:''}${target==='amlak'&&(ST.rentalContracts||[]).length?`<button type="button" class="btn btns" onclick="exportRentForAmlak()">📤 خروجی قراردادهای قدیمی برای انتقال به «املاک»</button>`:''}</div>`;
-  }).join('');if(bridgeView!=='sarafi'){box.insertAdjacentHTML('beforeend','<div class="ux-section" id="bc-status"></div>');BuildingCosts.status().catch(()=>{});}
+  }).join('');if(bridgeView!=='sarafi'){box.insertAdjacentHTML('afterbegin',Suite.panel());box.insertAdjacentHTML('beforeend','<div class="ux-section" id="bc-status"></div>');BuildingCosts.status().catch(()=>{});}
   document.getElementById('bridgem').classList.add('on');checkBridgeAccess(bridgeView);
 }
 async function retryBridge(target){if(target==='amlak')await flushAmlakOutbox();else await flushSarafiOutbox();openBridgeStatus(bridgeView);}
@@ -8393,7 +8394,12 @@ async function checkBridgeAccess(target){
  const controller=new AbortController(),timer=setTimeout(()=>controller.abort(),12000);
  try{
   if(!target){el.textContent='برای بررسی اتصال، املاک یا صرافی را انتخاب کنید';return;}
-  const file=target==='sarafi'?'sarafi-inbox.json':'amlak-inbox.json';
+   if(target==='amlak'){
+     const l=Suite.current();
+     el.textContent=!l?'اتصال سبد هنوز فعال نیست':Suite.failed()||l.dest!==CostLink.destination()?'نیاز به بررسی اتصال':l.read?'آخرین دریافت فهرست · '+new Date(l.read).toLocaleString('fa-IR'):'در انتظار فهرست';
+     return;
+   }
+   const file='sarafi-inbox.json';
   const r=await ghFetch('/contents/'+file,{signal:controller.signal});if(!r.ok)throw Error(r.status===404?'صندوق مقصد یافت نشد؛ اتصال نیازمند بررسی است':ghErr(r));
   const data=await r.json();if(data.type!=='file')throw Error('صندوق مقصد معتبر نیست');
   if(seq!==bridgeCheckSequence)return;
@@ -8491,6 +8497,7 @@ const BuildingCosts=(()=>{
      const at=Date.now(),content=await CostLink.seal(link,rows,at);
      const current=newerState(await dbGet('state'),readFallback());
      if(!live()||ver!==stateRevision(ST)||ver!==stateRevision(current)||!(await links()).some(l=>l.ref===link.ref))throw Error('دفتر یا اتصال تغییر کرد');
+     await verifyPrivate(link.dest);if(!live()||ver!==stateRevision(ST))throw Error('دفتر تغییر کرد');
      const result=await CostLink.request(link.dest,CostLink.file(link),{message:'Update private property costs',content,sha:remote?.sha});
      if(!result.content?.sha)throw Error('ارسال تأیید نشد');
      localStorage.setItem(mark(link),JSON.stringify({sha:result.content.sha,hash,at}));
@@ -8507,6 +8514,7 @@ const BuildingCosts=(()=>{
    timer=setTimeout(()=>flush().catch(()=>{}),5000);
  }
  function entry(t){
+   if(Suite.current()&&!t.building)return allowed(t)?'<p class="ux-note">برای تعیین ملک و سهم، ویرایش تراکنش را بزنید.</p>':'';
    return allowed(t)?`<button type="button" class="btn btns" onclick="BuildingCosts.edit()">${t.building?'هزینهٔ ملک · ویرایش اتصال':'انتساب هزینه به ملک'}</button><div id="bc-edit" class="fg"></div>`:'';
  }
  async function edit(){
@@ -8543,6 +8551,7 @@ const BuildingCosts=(()=>{
  async function status(){
    const box=el('bc-status');if(!box||__appLocked)return;
    const all=await links();
+   if(Suite.current()&&!all.length){box.innerHTML='';return;}
    box.innerHTML=all.length?`<h3>هزینهٔ املاک</h3>${all.map(l=>{
      const x=stamp(l);
      return `<p class="ux-note">${esc(l.name)} · ${collect(l.ref).length} هزینه · ${l.dest!==CostLink.destination()?'مخزن متفاوت':x.error?esc(x.error):x.at?'آخرین ارسال '+new Date(x.at).toLocaleString('fa-IR'):'در انتظار ارسال'}</p><button class="btn btns" onclick="BuildingCosts.off('${l.ref}')">قطع ارسال ${esc(l.name)}</button>`;
@@ -8558,11 +8567,259 @@ const BuildingCosts=(()=>{
  return {entry,edit,add,apply,status,off,schedule,flush,collect,retry:async()=>{await flush(true);await status();}};
 })();
 
+const BookPort=(()=>{
+ const el=id=>document.getElementById(id),props=()=>Suite.current()?.data?.props||[];
+ const safe=id=>typeof id==='string'&&/^[\w.:-]+$/.test(id)&&!Object.hasOwn(Object.prototype,id);
+ const live=()=>ghOn()&&!__appLocked&&storageHealthy&&!stateReplacing;
+ const day=(y,m,d)=>y*10000+m*100+d;
+ const costs=t=>t.tp==='expense'&&isPnL(t)&&!t.sfSpend&&!t.loanId&&!t.fxId&&!t.isTransfer&&!t.isOpening&&!t.transferFeeFor&&!t.contractId;
+ function part(t,p){
+   const b=t.home,when=day(t.y,t.m,t.day);
+   const share=p?.history?.filter(([date])=>!date||day(...date)<=when).at(-1)?.[1]??p?.share;
+   if(b.mode==='ratio'&&!(share>0&&share<=100))throw Error('سهم در تاریخ هزینه مشخص نیست');
+   const mine=b.mode==='mine'?t.a:b.mode==='ratio'?Math.round(t.a*share/100):b.mine;
+   if(!Number.isSafeInteger(mine)||mine<0||mine>t.a)throw Error('سهم من باید بین صفر و مبلغ پرداختی باشد');
+   return [mine,t.a-mine];
+ }
+ function send(data){
+   const charges=[],inbox=[];
+   if(!data)throw Error('فهرست املاک دریافت نشد');
+   for(const t of ST.tx){
+     const b=t.home;if(!b||!reportRecorded(t))continue;
+     const p=data.props.find(x=>x.id===b.pid);
+     if(!p)throw Error('ملک یک تراکنش حذف شده است. انتساب آن را بازبینی کنید');
+     if(!Number.isSafeInteger(t.a)||t.a<=0)throw Error('مبلغ گردش ملک نامعتبر است');
+     if(['op','cap'].includes(b.kind)){
+       if(!costs(t))throw Error('هزینهٔ ملک را بررسی کنید');
+       const [mine,rest]=part(t,p);
+       charges.push([p.id,t.y,t.m,t.day,mine,b.kind,rest]);
+     }else{
+       if(!safe(b.id)||!(b.kind==='rent'&&t.tp==='income'&&isPnL(t)||b.kind==='deposit'&&t.nature==='deposit'))throw Error('نوع واریز را بررسی کنید');
+       inbox.push({id:b.id,pid:p.id,kind:b.kind,dir:t.tp==='income'?'in':'out',a:t.a,date:{y:t.y,m:t.m,d:t.day}});
+     }
+   }
+   return {costs:charges,inbox};
+ }
+ async function ready(){
+   await saveQueue;
+   const current=newerState(await dbGet('state').catch(()=>null),readFallback());
+   if(current&&stateRevision(current)!==stateRevision(ST))throw Error('دفتر جدیدتری موجود است. اپ را بازگشایی کنید');
+ }
+ async function receive(d,at){
+   if(!Array.isArray(d.props)||new Set(d.props.map(p=>p.id)).size!==d.props.length||d.props.some(p=>!safe(p.id)||typeof p.name!=='string'||!(p.share>0&&p.share<=100)||!Array.isArray(p.history))||
+     !Array.isArray(d.ack)||d.ack.some(([id,k])=>!safe(id)||!['matched','ignored','conflict'].includes(k)))throw Error('فهرست ملک‌ها معتبر نیست');
+   if(d.status)await acceptPropertyStatus({...d.status,at,v:1});
+   else if(ST.amlakDep?.at&&!ST.amlakDep.incomplete){ST.amlakDep.incomplete=true;ST.amlakDep.portfolio=null;await sv();rDash();}
+ }
+ async function sent(out){
+   const ids=new Set(out.inbox.map(b=>b.id));
+   const done=ST.amlakOutbox.filter(b=>ids.has(b.id));
+   if(!done.length)return;
+   ST.amlakOutbox=ST.amlakOutbox.filter(b=>!ids.has(b.id));
+   recordBridgeSuccess('amlak',done);await sv();
+ }
+ function summary(l){
+   const d=l.data;if(!d)return 'در انتظار فهرست املاک';
+   const count=d.ack.filter(x=>x[1]==='conflict').length;
+   const pending=ST.amlakOutbox.filter(x=>!ST.tx.some(t=>t.home?.id===x.id));
+   return `${toFa(d.props.filter(p=>!p.archived).length)} ملک فعال · ${toFa(d.ack.filter(x=>x[1]==='matched').length)} تطبیق ثبت‌شده
+   ${d.status?'':' · گزارش ودیعه و ارزش ناقص است'}
+   ${count?`<p>${toFa(count)} مغایرت پس از تغییر یا حذف. در املاک، بخش ملک‌ها بررسی کنید.</p>`:''}
+   ${pending.length?'<p>برای ارسال صف قبلی، تراکنش را ویرایش و ملک را انتخاب کنید.</p>':''}`;
+ }
+ function mount(id,tp,orig){
+   el(id+'-house')?.remove();
+   const dep=tp==='deposit'||orig?.nature==='deposit';
+   const anchor=el(id==='t'?'tamlakw':id+'-amlakw');
+   if(!anchor||!Suite.current()||!['income','expense','deposit'].includes(tp)||orig&&(orig.contractId||orig.sfSpend||orig.isOpening||orig.loanId||orig.isTransfer||orig.transferFeeFor))return;
+   const cost=tp==='expense'&&!dep,box=dep&&id!=='t'?el(id+'-dep-amlak').closest('label'):anchor;
+   const b=orig?.home,old=ST.amlakOutbox.some(x=>x.sourceTxId===orig?.id&&orig);
+   if(!cost){
+     box.style.display='none';
+     if(orig?.amlakSent&&!b&&!old)return;
+   }
+   if(orig?.building)return;
+   const list=props().filter(x=>!x.archived||x.id===b?.pid);
+   const opts=(o,v)=>Object.entries(o).map(([k,x])=>`<option value="${esc(k)}" ${k===v?'selected':''}>${esc(x)}</option>`).join('');
+   const dup=p=>list.filter(x=>x.name===p.name).length>1?' · '+p.id.slice(-6):'';
+   box.insertAdjacentHTML('afterend',`<div class="fg" id="${id}-house">
+    <label>${cost?'هزینهٔ ملک':dep?'ودیعهٔ ملک':'واریز اجاره'} · اختیاری</label>
+    <select aria-label="انتخاب ملک" id="${id}-pid" onchange="BookPort.toggle('${id}')">
+    <option value="">بدون اتصال</option>${opts(Object.fromEntries(list.map(p=>[p.id,p.name+dup(p)+(p.archived?' · بایگانی':'')])),b?.pid)}
+    ${b&&!list.some(x=>x.id===b.pid)?'<option selected value="missing">ملک حذف شده · اصلاح کنید</option>':''}</select>
+    ${cost?`<div id="${id}-allocation">
+     <label>نوع هزینه<select id="${id}-kind">${opts({op:'جاری و نگهداری',cap:'بازسازی و بهسازی'},b?.kind)}</select></label>
+     <label>مبلغ پرداخت‌شده<select id="${id}-mode" onchange="BookPort.toggle('${id}')">${opts({mine:'فقط سهم خودم',ratio:'کل ملک · طبق سهم روز پرداخت',custom:'سهم من به مبلغ دلخواه'},b?.mode)}</select></label>
+     <label id="${id}-custom">سهم من (تومان)<input id="${id}-mine" inputmode="numeric" value="${esc(String(b?.mine??''))}"></label>
+     <small>کل مبلغ از حساب کم می‌شود. فقط سهم من در بازده ملک منظور می‌شود. باقیمانده برای پیگیری از شریک است.</small></div>`:'<small>ثبت قطعی پس از انتخاب قرارداد در املاک است.</small>'}
+    ${Suite.failed()||Date.now()-Suite.current().remoteAt>86400000?'<small>فهرست را از بیشتر ← املاک به‌روز کنید.</small>':''}</div>`);
+   toggle(id);
+ }
+ function toggle(id){
+   if(!el(id+'-allocation'))return;
+   el(id+'-allocation').hidden=!el(id+'-pid').value;
+   el(id+'-custom').hidden=el(id+'-mode').value!=='custom';
+ }
+ function apply(t,id,orig){
+   const pid=el(id+'-pid')?.value;
+   if(pid==null)return true;
+   if(!pid){
+     if(t.home){
+       if(!confirm('ارتباط این تراکنش حذف شود؟ اگر در قرارداد ثبت شده، مغایرت در املاک نمایش داده می‌شود.'))return false;
+       ST.amlakOutbox=ST.amlakOutbox.filter(x=>x.sourceTxId!==t.id);delete t.home;delete t.amlakSent;
+     }
+     return true;
+   }
+   const p=props().find(x=>x.id===pid);
+   if(!p||p.archived&&pid!==orig?.home?.pid){ntf('ملک را دوباره انتخاب کنید');return false;}
+   if(el(id+'-allocation')){
+     if(!costs(t)){ntf('فقط هزینهٔ عادی را به ملک متصل کنید');return false;}
+     const mode=el(id+'-mode').value,val=normDigits(el(id+'-mine').value).replace(/[٬,،\s]/g,'');
+     if(mode==='custom'&&!/^\d+$/.test(val)){ntf('سهم پرداختی را وارد کنید');return false;}
+     t.home={pid,kind:el(id+'-kind').value,mode,...(mode==='custom'?{mine:Number(val)}:{})};
+     try{part(t,p);}catch(e){ntf(e.message);return false;}
+   }else{
+     const kind=t.nature==='deposit'?'deposit':'rent';
+     if(kind==='rent'&&!(t.tp==='income'&&isPnL(t))){ntf('برای اجاره یک درآمد عادی انتخاب کنید');return false;}
+     const prev=ST.amlakOutbox.find(x=>x.sourceTxId===t.id);
+     const key=orig?.home?.id||prev?.id||uid();
+     if(orig?.home?.id&&orig.home.pid!==pid&&!confirm('ملک تغییر کند؟ ثبت نهایی قبلی به صورت خودکار منتقل نمی‌شود.'))return false;
+     t.home={pid,kind,id:key};t.amlakSent=1;
+     ST.amlakOutbox=ST.amlakOutbox.filter(x=>x.sourceTxId!==t.id);
+     ST.amlakOutbox.push({id:key,sourceTxId:t.id,a:t.a,kind,date:{y:t.y,m:t.m,d:t.day}});
+   }
+   return true;
+ }
+ function detail(t){
+   const b=t.home;if(!b)return '';
+   const p=props().find(x=>x.id===b.pid);
+   let desc='';
+   if(b.id){
+     const k=Suite.current()?.data?.ack.find(x=>x[0]===b.id)?.[1];
+     desc=ST.amlakOutbox.some(x=>x.id===b.id)?'در صف ارسال':({matched:'در قرارداد ثبت شد',ignored:'نادیده گرفته شد',conflict:'مغایرت · قرارداد را بررسی کنید'})[k]||'منتظر تطبیق در املاک';
+   }else{
+     try{const [m,r]=part(t,p);desc=(b.kind==='cap'?'بازسازی':'جاری')+' · سهم من '+nf(m)+(r?' · پرداخت برای شریک '+nf(r)+' تومان · تسویه نامشخص':'');}
+     catch{desc='سهم را بررسی کنید';}
+   }
+   return `<p class="ux-note">${esc(p?.name||'ملک قبلی')} · ${desc} · ${Suite.current()?'طبق آخرین تبادل':'اتصال قطع است'}</p>`;
+ }
+ return {side:'flows',mount,toggle,apply,part,send,live,ready,receive,sent,summary,detail,
+    repaint(){if(el('bridgem')?.classList.contains('on')&&bridgeView!=='sarafi')openBridgeStatus(bridgeView);}};
+})();
+
+// One local key per portfolio. Separate authenticated snapshots and a single writer per direction.
+const Suite=(()=>{
+ const side=BookPort.side,owner=side==='catalog',peer=owner?'flows':'catalog',storeKey='portfolio-v1-'+side;
+ const el=id=>document.getElementById(id),fmt=t=>t?new Date(t).toLocaleString('fa-IR'):'هنوز تأیید نشده';
+ const channel=(l,k)=>({...l,ref:'v2-'+k+'-'+l.ref});
+ const equal=(a,b)=>JSON.stringify(a)===JSON.stringify(b);
+ let link=null,error='',busy=false,timer,again=false,code='',loaded=false;
+ async function load(){
+   try{link=await dbGet(storeKey)||null;loaded=true;}
+   catch{error='حافظهٔ اتصال در دسترس نیست';}
+   paint();
+ }
+ function panel(){
+   const ok=link&&link.dest===CostLink.destination(),past=link?.remoteAt&&Date.now()-link.remoteAt>86400000;
+   return `<section class="note" style="line-height:1.85;overflow-wrap:anywhere" id="book-connect">
+    <strong>اتصال یک‌بارهٔ سبد املاک</strong>
+    <div role="status">${busy?'در حال بررسی…':link?(ok?'مخزن انتخاب شده':'مخزن یا دسترسی تغییر کرده'):'غیرفعال'}</div>
+    ${error?`<p class="owe" role="alert">${esc(error)}</p>`:''}
+    ${link?`<small>آخرین ارسال ${owner?'فهرست و وضعیت':'هزینه و واریز'} · ${fmt(link.sent)}<br>
+    آخرین خواندن ${owner?'گردش‌ها':'فهرست املاک'} · ${fmt(link.read)}<br>
+    زمان دادهٔ مقابل · ${fmt(link.remoteAt)} ${past?' · قدیمی':''}</small>
+    <div>${BookPort.summary(link)}</div>
+    <button type="button" class="btn btns" onclick="Suite.sync(true)" ${busy?'disabled':''}>به‌روزرسانی دوطرفه</button>
+    <button type="button" class="btn btns" onclick="Suite.off()" ${busy?'disabled':''}>قطع اتصال سبد در این دستگاه</button>`:
+    `<p>یک مخزن خصوصی GitHub در هر دو اپ تنظیم کنید. با اجازهٔ شما، نام کوتاه، سهم و تغییرات ملک‌ها، جمع ودیعه، وضعیت تطبیق و تراکنش‌های انتخابی رمزگذاری می‌شوند. نام مستأجر، نشانی، حساب و پیامک منتقل نمی‌شوند. از نام غیرحساس استفاده کنید.</p>
+    ${owner?'':'<input id="book-key" aria-label="کد سبد از املاک" placeholder="C1-…" type="password" autocomplete="off" dir="ltr">'}
+    <button type="button" class="btn btns" onclick="Suite.pair()" ${busy?'disabled':''}>${owner?'ساخت کد سبد برای سرمایه':'اتصال با کد سبد از املاک'}</button>`}
+    ${code?`<p>کد محرمانه را اکنون در سرمایه ← بیشتر ← املاک وارد کنید. بعد از بستن، دوباره نشان داده نمی‌شود.</p>
+    <input id="book-copy" dir="ltr" readonly value="${code}" onclick="this.select()"><button class="btn" onclick="Suite.copy()">کپی کد</button><button class="btn" onclick="Suite.hide()">پنهان کردن کد</button>`:''}
+    </section>`;
+ }
+ function paint(){
+   const box=el('book-connect');
+   if(box&&!(!link&&el('book-key')?.value&&!busy&&!error))box.outerHTML=panel();
+ }
+ function schedule(){
+   if(!link)return;
+   clearTimeout(timer);timer=setTimeout(()=>sync(),2400);
+ }
+ async function pair(){
+   if(link||busy||!loaded)return;
+   const dest=CostLink.destination();
+   if(!dest||!BookPort.live())return ntf('ابتدا مخزن خصوصی GitHub را متصل و دفتر را باز کنید');
+   const token=owner?CostLink.generate().replace(/^P1-/,'C1-'):el('book-key').value.trim();
+   if(!/^C1-[A-Za-z0-9_-]{43}$/.test(token))return ntf('کد کامل سبد را از املاک بگیرید');
+   if(!confirm('اتصال رمزدار به '+dest+' و به‌روزرسانی خودکار هنگام باز بودن اپ فعال شود؟ فهرست ملک‌های فعلی و آینده، سهم، ودیعه و گردش‌های انتخابی مبادله می‌شوند. تاریخچهٔ GitHub باقی می‌ماند. فقط یک دستگاه برای هر اپ ارسال کند.'))return;
+   busy=true;paint();
+   try{
+     const next={...await CostLink.derive('P1-'+token.slice(3)),dest};
+     const first=await CostLink.read(channel(next,peer));
+     if(!owner&&!first)throw Error('فهرست پیدا نشد. مخزن و کد را بررسی کنید');
+     if(await CostLink.read(channel(next,side)))throw Error('این کد دستگاه فرستنده دارد. برای تغییر دستگاه ابتدا ارتباط قبلی را قطع و کد جدید بسازید');
+     if(!BookPort.live()||dest!==CostLink.destination())throw Error('اتصال تغییر کرد');
+     await dbSet(storeKey,next);link=next;error='';if(owner)code=token;
+   }catch(e){error=e.message||'اتصال برقرار نشد';}
+   finally{busy=false;paint();}
+   if(link)await sync(true);
+ }
+ async function off(){
+   if(!link||busy||!confirm('کلید این دستگاه حذف شود؟ اپ دیگر را هم جداگانه قطع کنید. سابقهٔ رمزدار مخزن و ثبت‌های دفتر باقی می‌مانند.'))return;
+   await dbSet(storeKey,null);clearTimeout(timer);link=null;code=error='';paint();BookPort.repaint();
+ }
+ async function sync(manual=false){
+   if(!link)return false;
+   if(busy){again=true;return false;}
+   if(!manual&&document.hidden)return false;
+   busy=true;paint();
+   const l=link,guard=()=>{if(!BookPort.live()||CostLink.destination()!==l.dest||l!==link)throw Error('اتصال یا دفتر تغییر کرده است');};
+   try{
+     guard();await BookPort.ready();guard();
+     const incoming=await CostLink.read(channel(l,peer));guard();
+     if(!incoming&&(l.remoteAt||!owner))throw Error('فایل مقصد در دسترس نیست. آخرین اطلاعات حفظ شد');
+     const data=incoming?.rows[0];
+     if(incoming){
+       if(data?.v!==2||data.side!==peer||incoming.at<(l.remoteAt||0)||incoming.at===l.remoteAt&&!equal(data,l.data))throw Error('نسخهٔ دریافتی قدیمی یا ناسازگار است');
+       await BookPort.receive(data,incoming.at);guard();
+     }
+     const out=channel(l,side),last=await CostLink.read(out);guard();
+     const payload={v:2,side,...BookPort.send(data)};
+     const same=equal(last?.rows[0],payload);
+     if(last?.sha!==l.sha&&!same)throw Error('فایل این دستگاه حذف شده یا جای دیگری تغییر کرده است. هیچ جایگزینی انجام نشد');
+     let sha=last?.sha,sent=last?.at;
+     if(!same||manual||Date.now()-sent>43200000){
+       sent=Math.max(Date.now(),(sent||0)+1);
+       const content=await CostLink.seal(out,[payload],sent);
+       await BookPort.ready();guard();
+       if(!equal(payload,{v:2,side,...BookPort.send(data)})){again=true;throw Error('تغییر جدید در انتظار ارسال');}
+       const check=await CostLink.request(l.dest,'');guard();
+       if(check.private!==true||check.full_name?.toLowerCase()!==l.dest)throw Error('مخزن خصوصی تأیید نشد');
+       const result=await CostLink.request(l.dest,CostLink.file(out),{message:'Update encrypted portfolio',content,sha});
+       guard();sha=result?.content?.sha;
+       if(!sha)throw Error('ارسال تأیید نشد');
+     }
+     const next={...l,sha,sent,data,remoteAt:incoming?.at,read:incoming?Date.now():null};
+     await dbSet(storeKey,next);link=next;error='';
+     await BookPort.sent(payload);BookPort.repaint();return true;
+   }catch(e){error=(e.name==='Error'?e.message:'ارتباط یا رمزگشایی ناموفق بود')+' · اطلاعات تازه تأیید نشد';return false;}
+   finally{busy=false;paint();if(again){again=false;schedule();}}
+ }
+ window.addEventListener('online',schedule);
+ document.addEventListener('visibilitychange',()=>{if(!document.hidden)schedule();else{code='';paint();}});
+ setInterval(()=>{if(!document.hidden&&link&&BookPort.live())schedule();},300000);
+ return {panel,load,pair,schedule,sync,off,paint,current:()=>link,failed:()=>!!error,
+   hide(){code='';paint();},async copy(){try{await navigator.clipboard.writeText(code);ntf('کپی شد');}catch{el('book-copy')?.select();}}};
+})();
+
+window.addEventListener('sarmaye-saved',Suite.schedule);
+
 init();
 </script>
-<script defer src="./ai-model.js?v=24.65.0"></script>
-<script defer src="./wealth.js?v=24.65.0"></script>
-<script defer src="./ai-drive.js?v=24.65.0"></script>
-<script defer src="./ai-ui.js?v=24.65.0"></script>
+<script defer src="./ai-model.js?v=24.66.0"></script>
+<script defer src="./wealth.js?v=24.66.0"></script>
+<script defer src="./ai-drive.js?v=24.66.0"></script>
+<script defer src="./ai-ui.js?v=24.66.0"></script>
 </body>
 </html>
