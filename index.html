@@ -8566,6 +8566,7 @@ const BuildingCosts=(()=>{
  document.addEventListener('visibilitychange',()=>{if(!document.hidden)schedule();});
  return {entry,edit,add,apply,status,off,schedule,flush,collect,retry:async()=>{await flush(true);await status();}};
 })();
+function rentPayload({id,pid,kind,dir,a,date}){return {id,pid,kind,dir,a,date:{y:date.y,m:date.m,d:date.d}};}
 
 const BookPort=(()=>{
  const el=id=>document.getElementById(id),props=()=>Suite.current()?.data?.props||[];
@@ -8595,7 +8596,7 @@ const BookPort=(()=>{
        charges.push([p.id,t.y,t.m,t.day,mine,b.kind,rest]);
      }else{
        if(!safe(b.id)||!(b.kind==='rent'&&t.tp==='income'&&isPnL(t)||b.kind==='deposit'&&t.nature==='deposit'))throw Error('نوع واریز را بررسی کنید');
-       inbox.push({id:b.id,pid:p.id,kind:b.kind,dir:t.tp==='income'?'in':'out',a:t.a,date:{y:t.y,m:t.m,d:t.day}});
+       inbox.push(rentPayload({id:b.id,pid:p.id,kind:b.kind,dir:t.tp==='income'?'in':'out',a:t.a,date:{y:t.y,m:t.m,d:t.day}}));
      }
    }
    return {costs:charges,inbox};
