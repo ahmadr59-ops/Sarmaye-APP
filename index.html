@@ -444,7 +444,7 @@ html[data-theme="dark"] #bch .part-durable,html[data-theme="dark"] #trend-legend
       <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:8px;gap:8px">
         <span style="font-size:12.5px;font-weight:700;opacity:.95;display:flex;align-items:center;gap:6px">
           <svg viewBox="0 0 24 24" style="width:15px;height:15px;stroke:#fff;stroke-width:2;fill:none;stroke-linecap:round"><path d="M21 12V7H5a2 2 0 010-4h14v4"/><path d="M3 5v14a2 2 0 002 2h16v-5"/><path d="M18 12a2 2 0 000 4h4v-4z"/></svg>
-          موجودی نقد و بانک اکنون
+          <span id="cash-basis">موجودی نقد و بانک اکنون</span>
         </span>
         <button type="button" onclick="openAccList()" style="background:rgba(255,255,255,.18);border:1px solid rgba(255,255,255,.28);color:#fff;border-radius:999px;padding:5px 12px;min-height:36px;font-size:12px;font-weight:700;font-family:'Vazirmatn',sans-serif;cursor:pointer;flex-shrink:0">حساب‌ها ‹</button>
       </div>
@@ -815,7 +815,7 @@ html[data-theme="dark"] #bch .part-durable,html[data-theme="dark"] #trend-legend
       <li>Settings ← Developer settings ← <b>Fine-grained tokens</b> ← Generate new token.</li>
       <li>Repository access: <b>Only select repositories</b> ← <code>sarmaye-backup</code>.</li>
       <li>Permissions ← Repository ← <b>Contents: Read and write</b>. سپس Generate و توکن را کپی کنید.</li>
-      <li>توکن را این‌جا وارد کنید. فقط روی همین گوشی ذخیره می‌شود.</li>
+      <li>برای نگهداری رمزگذاری‌شدهٔ توکن و رمز پشتیبان روی دستگاه، قفل ورود را فعال کنید. بدون قفل، اتصال جدید فقط تا بسته شدن یا بارگذاری مجدد اپ فعال است.</li>
     </ol></details>
   <div class="fg"><label>نام کاربری GitHub</label><input id="gh-owner" dir="ltr" autocomplete="off"></div>
   <div class="fg"><label>نام ریپو</label><input id="gh-repo" dir="ltr" autocomplete="off"></div>
@@ -845,7 +845,7 @@ html[data-theme="dark"] #bch .part-durable,html[data-theme="dark"] #trend-legend
   <div class="fg"><label>دسته‌بندی</label><select id="tcat" onchange="tAmlakUI()"></select></div>
   <label id="tamlakw" style="display:none;align-items:center;gap:8px;font-size:13px;margin:-4px 2px 12px"><input type="checkbox" id="tamlak" style="width:18px;height:18px"> صف اجاره · پس از اتصال سبد ملک را انتخاب کنید</label>
   <div id="tamlaksent" style="display:none;font-size:12.5px;color:var(--gr);font-weight:700;margin:-4px 2px 12px">✓ این واریز قبلاً به «املاک» ارسال شده است</div>
-  <div class="fg"><label for="tamt">مبلغ (تومان)</label><input type="text" id="tamt" inputmode="numeric" autocomplete="off" placeholder="مثال: ۵٬۰۰۰٬۰۰۰" oninput="txmAmtInput(this)" onkeydown="if(event.key==='='||event.key==='Enter'){event.preventDefault();txmCommitExpr();}">
+  <div class="fg"><label for="tamt">مبلغ (تومان)</label><input type="text" id="tamt" inputmode="decimal" autocomplete="off" placeholder="مثال: ۵٬۰۰۰٬۰۰۰" oninput="txmAmtInput(this)" onkeydown="if(event.key==='='||event.key==='Enter'){event.preventDefault();txmCommitExpr();}">
     <div id="tamt-words" style="font-size:12px;color:var(--t3);margin-top:4px;min-height:18px"></div>
     <div id="txm-fastbar" role="group" aria-label="کلیدهای سریع مبلغ" style="display:grid;grid-template-columns:1.35fr 1.35fr .9fr .9fr .9fr;gap:6px;margin-top:6px">
       <button type="button" class="qchip" onmousedown="event.preventDefault()" onclick="txmScaleLast(1000)">هزار (۰۰۰)</button>
@@ -893,7 +893,7 @@ html[data-theme="dark"] #bch .part-durable,html[data-theme="dark"] #trend-legend
 <div class="mdl">
   <div class="mh"></div>
   <div class="ttog" id="qa-tp" style="grid-template-columns:repeat(4,1fr)"><button class="tb te" data-k="expense" onclick="qaTp('expense')">هزینه</button><button class="tb" data-k="income" onclick="qaTp('income')">درآمد</button><button class="tb" data-k="transfer" onclick="qaTp('transfer')">انتقال</button><button class="tb" data-k="deposit" onclick="qaTp('deposit')">پول پیش</button></div>
-  <input id="qa-amt" inputmode="numeric" autocomplete="off" placeholder="۰" oninput="qaAmtInput(this);qaWords();transferPreview('qa')" onkeydown="if(event.key==='='||event.key==='Enter'){event.preventDefault();qaCommitExpr();}" style="width:100%;font-size:32px;font-weight:800;text-align:center;border:none;background:transparent;color:var(--t1);outline:none;font-family:'Vazirmatn',sans-serif;margin:10px 0 0">
+  <input id="qa-amt" inputmode="decimal" autocomplete="off" placeholder="۰" oninput="qaAmtInput(this);qaWords();transferPreview('qa')" onkeydown="if(event.key==='='||event.key==='Enter'){event.preventDefault();qaCommitExpr();}" style="width:100%;font-size:32px;font-weight:800;text-align:center;border:none;background:transparent;color:var(--t1);outline:none;font-family:'Vazirmatn',sans-serif;margin:10px 0 0">
   <div id="qa-words" style="text-align:center;font-size:13px;color:var(--t3);margin-bottom:8px;min-height:20px">تومان</div>
   <div id="qa-fastbar" role="group" aria-label="کلیدهای سریع مبلغ و ماشین‌حساب" style="display:grid;grid-template-columns:1.35fr 1.35fr .9fr .9fr .9fr;gap:6px;margin-bottom:12px">
     <button type="button" class="qchip" id="qa-k-thousand" onmousedown="event.preventDefault()" onclick="qaScaleLast(1000)">هزار (۰۰۰)</button>
@@ -1189,7 +1189,7 @@ html[data-theme="dark"] #bch .part-durable,html[data-theme="dark"] #trend-legend
     <svg viewBox="0 0 24 24" style="width:22px;height:22px;stroke:currentColor;stroke-width:2;fill:none;stroke-linecap:round"><path d="M12 5v14M5 12l7 7 7-7"/></svg>
   </div>
   <div class="fg"><label>به حساب</label><select id="trans-to" onchange="transSfUI()"></select></div>
-  <div class="fg"><label>مبلغ (تومان)</label><input type="text" id="trans-amt" inputmode="numeric" autocomplete="off" placeholder="مبلغ انتقال" oninput="qaFmt(this);transferPreview('trans')"></div>
+  <div class="fg"><label>مبلغ (تومان)</label><input type="text" id="trans-amt" inputmode="decimal" autocomplete="off" placeholder="مبلغ انتقال" oninput="this.value=qaFormatExpr(this.value);transferPreview('trans')"></div>
   <div class="fg"><label>توضیحات (اختیاری)</label><input type="text" id="trans-dsc" placeholder="مثال: انتقال برای خرید"></div>
   <div class="dategrid">
     <div class="fg"><label>روز</label><input type="number" id="trans-day" min="1" max="31" inputmode="numeric"></div>
@@ -1753,7 +1753,9 @@ async function loadState(){
   }else ST=migrateState(def());
   SM=today().m-1;SY=today().y;recoverySource=null;
 }
+let ledgerWrite=0;
 function sv(){
+  ledgerWrite++;
   ST.sm=SM;ST.sy=SY;
   const snapshot=JSON.parse(JSON.stringify(ST));
   const task=saveQueue.then(async()=>{
@@ -2201,7 +2203,7 @@ const BANK_STYLE={
 };
 // Fixed id for the auto-created savings account (savings modeled as a transfer, not an expense)
 const SAVINGS_ACC_ID='sav_main';
-const APP_VERSION='v24.69.0';
+const APP_VERSION='v24.69.1';
 const SCHEMA_VERSION=2;
 const BANK_LOGO={
   'بانک ملی':'bank-meli.png',
@@ -2477,6 +2479,8 @@ function rDash(){
   const nwEl=document.getElementById('netWorth');
   const nwHint=document.getElementById('netWorthHint');
   if(nwEl){
+    const asOf=today(),future=ST.tx.some(t=>!reportRecorded(t,asOf));
+    document.getElementById('cash-basis').textContent=future?'نقد و بانک دفتر · شامل ثبت‌های آینده':'موجودی نقد و بانک اکنون';
     nwEl.textContent=NW_SHOW?nf(nwGroups().cash):'••••••';
     {const eye=document.getElementById('nwEye');if(eye)eye.setAttribute("aria-label",NW_SHOW?"پنهان کردن مبالغ خانه":"نمایش مبالغ خانه");if(eye)eye.innerHTML=NW_SHOW
       ?'<svg viewBox="0 0 24 24" style="width:20px;height:20px;stroke:#fff;stroke-width:2;fill:none"><path d="M17.9 17.9A10 10 0 0112 20c-7 0-11-8-11-8a18.5 18.5 0 015.1-5.9M9.9 4.2A9 9 0 0112 4c7 0 11 8 11 8a18.5 18.5 0 01-2.2 3.2M1 1l22 22"/></svg>'
@@ -2486,7 +2490,7 @@ function rDash(){
     if(bd){
       if(ST.accounts&&ST.accounts.length){
         const g=nwGroups();bd.style.display='block';
-        bd.textContent=NW_SHOW?`نقد و بانک ${nf(g.cash)}`+(g.inv?` · سرمایه‌گذاری ${nf(g.inv)}`:'')+(g.liab?` · بدهیِ مشخص ${nf(g.liab)}`:'')+(hasUnknownLoanDebt()?' · مانده اصل وام ساده نامعلوم':''):'برای دیدن دارایی، روی 👁 بزنید';
+        bd.textContent=NW_SHOW?`نقد و بانک ${nf(g.cash)}`+(g.inv?` · سرمایه‌گذاری ${nf(g.inv)}`:'')+(g.liab?` · بدهیِ مشخص ${nf(g.liab)}`:'')+(hasUnknownLoanDebt()?' · مانده اصل وام نامعلوم':''):'برای دیدن دارایی، روی 👁 بزنید';
       }
       else bd.style.display='none';
     }
@@ -2869,8 +2873,11 @@ function txLock(on){['tamt','tdsc','tday','tmon','tyr','tacc','bi','be'].forEach
 function txmWords(){
   const w=document.getElementById('tamt-words'),el=document.getElementById('tamt');if(!w||!el)return;
   const raw=el.value,s=normAmtExpr(raw),hasOp=/[+-]/.test(s.slice(1));
-  if(hasOp){const v=evalAmtExpr(s,true);w.textContent=v>0?`= ${nf(v)} (${amtWords(v)} تومان)`:'عبارت را کامل کنید (حاصل باید مثبت باشد)';return;}
+  if(hasOp){const v=evalAmtExpr(s,true);w.textContent=v>0?`= ${editableAmount(v)} (${amtWords(v)} تومان)`:'عبارت را کامل کنید (حاصل باید مثبت باشد)';return;}
   const a=toLn(raw);w.textContent=a?amtWords(a)+' تومان':'';
+}
+function editableAmount(value){
+  return Number.isInteger(value)?nf(value):toFa(String(value).replace('.', '٫'));
 }
 function txmAmtInput(el){el.value=qaFormatExpr(el.value);txmWords();}
 function txmScaleLast(mult){
@@ -2891,7 +2898,7 @@ function txmCommitExpr(){
   const el=document.getElementById('tamt');if(!el||el.disabled)return;
   const s=normAmtExpr(el.value);if(!s)return;
   const v=evalAmtExpr(s,true);if(!(v>0)){ntf('⚠️ حاصل محاسبه باید مبلغی بیشتر از صفر باشد');hiErr('tamt');return;}
-  el.value=nf(v);txmWords();
+  el.value=editableAmount(v);txmWords();
 }
 function applyExpenseUse(t,id){
  const value=document.getElementById(id)?.value;
@@ -2922,7 +2929,7 @@ function edTx(id){
   if(internalLeg(t)){openTransfer(t.id);return;}
   etx=id;document.getElementById('tx-src').innerHTML=srcHtml(t);
   document.getElementById('txmt').textContent='ویرایش تراکنش';
-  document.getElementById('tamt').value=nf(t.a);document.getElementById('tdsc').value=t.dsc||'';txmWords();
+  document.getElementById('tamt').value=editableAmount(t.a);document.getElementById('tdsc').value=t.dsc||'';txmWords();
   document.getElementById('tday').value=t.day;document.getElementById('tyr').value=t.y||1404;
   fillMon('tmon',t.m);styp(t.tp);document.getElementById('t-use').value=useKey(t);
   const sel=document.getElementById('tcat');
@@ -2961,7 +2968,9 @@ function styp(tp){
 async function saveTx(){
   const rawAmt=document.getElementById('tamt').value,normA=normAmtExpr(rawAmt);
   if(/[+-]/.test(normA.slice(1))&&(!/^\d+(?:\.\d+)?(?:[+-]\d+(?:\.\d+)?)+$/.test(normA)||!(evalAmtExpr(rawAmt,false)>0))){ntf('⚠️ عبارت محاسبه را کامل کنید (حاصل باید مثبت باشد)');hiErr('tamt');return;}
-  const a=evalAmtExpr(rawAmt,false);
+  const previous=etx&&ST.tx.find(t=>t.id===etx);
+  const a=previous&&rawAmt===editableAmount(previous.a)?previous.a:evalAmtExpr(rawAmt,false);
+  if(!a&&normA.includes('.'))return ntf('مبلغ را با دقت یک ریال (یک رقم اعشار تومان) وارد کنید');
   const cat=document.getElementById('tcat').value;
   const dsc=document.getElementById('tdsc').value.trim();
   const day=parseInt(document.getElementById('tday').value);
@@ -3057,9 +3066,9 @@ async function delTx(){
   if(delObj&&delObj.isTransfer){const pair=findTransferPair(delObj);if(pair) ST.tx=ST.tx.filter(t=>t.id!==pair.id);}
   // If an FX payout leg is removed, roll the deal back to "یورو دریافت شد"
   if(delObj&&delObj.fxId){const d=(ST.fx||[]).find(x=>x.id===delObj.fxId);if(d){d.status='eur';d.txId=null;}}
+  await sv();
   cls('txm');ntf('🗑️ حذف شد');
   rDash();rTx();
-  await sv();
 }
 
 // ============================================================
@@ -4312,16 +4321,21 @@ function evalAmtExpr(raw,allowTrailing=false){
   let s=normAmtExpr(raw);if(!s)return 0;
   if(allowTrailing&&/[+-]$/.test(s))s=s.slice(0,-1);
   if(!s)return 0;
-  if(!/[+-]/.test(s.slice(1))){const v=toLn(s);return v>0?Math.round(v):0;}
-  if(!/^\d+(?:\.\d+)?(?:[+-]\d+(?:\.\d+)?)+$/.test(s))return 0;
-  const terms=s.match(/[+-]?\d+(?:\.\d+)?/g);if(!terms)return 0;
-  let sum=0;for(const term of terms){const v=Number(term);if(!Number.isFinite(v))return 0;sum+=v;}
-  const rounded=Math.round(sum);
-  return Number.isFinite(rounded)&&rounded>0&&rounded<=1e11?rounded:0;
+  // Calculate in integer rials to avoid rounding to a whole toman.
+  if(!/^\+?\d+(?:\.\d0*)?(?:[+-]\d+(?:\.\d0*)?)*$/.test(s))return 0;
+  let rials=0;
+  for(const term of s.match(/[+-]?\d+(?:\.\d+)?/g)){
+    const [whole,fraction='0']=term.replace(/^[+-]/,'').split('.');
+    const value=Number(whole)*10+Number(fraction[0]);
+    rials+=(term.startsWith('-')?-1:1)*value;
+    if(!Number.isSafeInteger(value)||!Number.isSafeInteger(rials))return 0;
+  }
+  return rials>0&&rials<=1e12?rials/10:0;
 }
 function qaFormatExpr(raw){
   const s=normAmtExpr(raw);if(!s)return '';
   if(/^\d+(?:[+-]\d+)*[+-]?$/.test(s))return s.replace(/\d+/g,m=>nf(Number(m))).replace(/-/g,'−');
+  if(s.includes('.'))return String(raw);
   if(!/[+-]/.test(s.slice(1))){const v=toLn(raw);return v>0?nf(v):'';}
   return String(raw);
 }
@@ -4353,18 +4367,18 @@ function qaCommitExpr(){
   const s=normAmtExpr(el.value);if(!s)return;
   const v=evalAmtExpr(s,true);
   if(!(v>0)){qaErr('⚠️ حاصل محاسبه باید مبلغی بیشتر از صفر باشد');return;}
-  el.value=nf(v);document.getElementById('qa-err').style.display='none';qaWords();transferPreview('qa');
+  el.value=editableAmount(v);document.getElementById('qa-err').style.display='none';qaWords();transferPreview('qa');
 }
 function qaWords(){
   const raw=document.getElementById('qa-amt').value,s=normAmtExpr(raw),hasOp=/[+-]/.test(s.slice(1));
   if(hasOp){
     const v=evalAmtExpr(s,true);
-    document.getElementById('qa-words').textContent=v>0?`= ${nf(v)} (${amtWords(v)} تومان)`:'عبارت را کامل کنید (حاصل باید مثبت باشد)';
+    document.getElementById('qa-words').textContent=v>0?`= ${editableAmount(v)} (${amtWords(v)} تومان)`:'عبارت را کامل کنید (حاصل باید مثبت باشد)';
     return;
   }
   const a=toLn(raw);document.getElementById('qa-words').textContent=a?amtWords(a)+' تومان':'تومان';
 }
-function amtWords(a){const parts=[];const u=[[1e9,'میلیارد'],[1e6,'میلیون'],[1e3,'هزار']];let r=Math.round(a);
+function amtWords(a){if(!Number.isInteger(a))return editableAmount(a);const parts=[];const u=[[1e9,'میلیارد'],[1e6,'میلیون'],[1e3,'هزار']];let r=Math.round(a);
   for(const [v,n] of u){const q=Math.floor(r/v);if(q){parts.push(toFa(q)+' '+n);r-=q*v;}}if(r)parts.push(toFa(r));return parts.join(' و ');}
 function qaDays(){const m=parseInt(document.getElementById('qa-mon').value),y=parseInt(document.getElementById('qa-yr').value);const d=document.getElementById('qa-day');const cur=parseInt(d.value)||1;
   if(d.options.length!==31)d.innerHTML=DAY_OPTS();d.value=String(cur);}
@@ -4390,7 +4404,7 @@ function sfPushFromTransfer(fromId,toId,a,date){
 async function qaSave(){
   const amtEl=document.getElementById('qa-amt'),a=qaAmtValue();
   if(!(a>0)){qaErr(/[+-]/.test(normAmtExpr(amtEl.value).slice(1))?'⚠️ عبارت جمع/تفریق کامل یا معتبر نیست':'⚠️ مبلغ را وارد کنید');hiErr('qa-amt');return;}
-  amtEl.value=nf(a);
+  amtEl.value=editableAmount(a);
   if(qaType==='transfer'){
     const f=document.getElementById('qa-from').value,t=document.getElementById('qa-to').value;
     if(!f||!t){qaErr('⚠️ حساب مبدأ و مقصد را انتخاب کنید');return;}
@@ -4445,7 +4459,18 @@ function dupTransfer(f,t,a,day,m,y){
 function dupAsk(x){return confirm(`⚠️ مشابه این تراکنش امروز ثبت شده:\n«${(x.dsc||'').slice(0,60)}» — ${nf(x.a)} تومان\n\nدوباره ثبت شود؟`);}
 // ---------- Undo (single-level; targeted for SMS dismissal, snapshot for financial edits) ----------
 let __undoSnap=null,__undoTimer=null,__undoAction=null;
+// A full-state undo is valid for one write in the same ledger only.
+function undoBasis(){
+  const {_storageRev,_savedAt,...data}=ST;
+  return JSON.stringify(data);
+}
+function offerSnapshotUndo(start,before,label){
+  if(ledgerWrite!==start+1||!storageHealthy||stateReplacing)return;
+  __undoSnap={before,write:ledgerWrite,epoch:stateEpoch,after:undoBasis()};
+  showUndo(label);
+}
 function showUndo(label,action=null){
+  if(action)__undoSnap=null;
   __undoAction=action;
   const b=document.getElementById('undobar');if(!b)return;
   document.getElementById('undolbl').textContent=label;b.style.display='flex';
@@ -4453,10 +4478,17 @@ function showUndo(label,action=null){
 }
 async function doUndo(){
   if(__undoAction){const action=__undoAction;__undoAction=null;__undoSnap=null;clearTimeout(__undoTimer);document.getElementById('undobar').style.display='none';await action();return;}
-  if(!__undoSnap)return;ST=JSON.parse(__undoSnap);__undoSnap=null;
+  const snap=__undoSnap;if(!snap)return;
+  __undoSnap=null;
+  if(!storageHealthy||stateReplacing||__appLocked||snap.write!==ledgerWrite||snap.epoch!==stateEpoch||snap.after!==undoBasis()){
+    clearTimeout(__undoTimer);document.getElementById('undobar').style.display='none';
+    ntf('دفتر تغییر کرده است. برای حفظ تغییرات جدید، بازگشت انجام نشد.');return;
+  }
+  const current=ST;ST=JSON.parse(snap.before);
   clearTimeout(__undoTimer);document.getElementById('undobar').style.display='none';
   document.querySelectorAll('.ov.on').forEach(o=>o.classList.remove('on'));
-  await sv();rDash();rTx();if(curScreen===3)rRep();if(curScreen===4)rSett();ntf('↶ بازگردانده شد');
+  try{await sv();}catch{ST=current;return;}
+  rDash();rTx();if(curScreen===3)rRep();if(curScreen===4)rSett();ntf('↶ بازگردانده شد');
 }
 function undoable(name,label){
   const f=window[name];if(typeof f!=='function')return;
@@ -4466,9 +4498,9 @@ function undoable(name,label){
     if(guarded&&(writing||!storageHealthy||stateReplacing)){ntf('ذخیره‌سازی در دسترس نیست یا ثبت هنوز کامل نشده است.');return;}
     if(guarded)writing=true;
     try{
-    const before=JSON.stringify(ST);const r=await f.apply(this,args);
+    const undoStart=ledgerWrite,before=JSON.stringify(ST);const r=await f.apply(this,args);
     if(JSON.stringify(ST.sarafiOutbox||[])!==JSON.stringify(JSON.parse(before).sarafiOutbox||[])||name==='doTransfer'&&ST.tx.some(x=>x.id===etrans&&x.sarafiSent)){__undoSnap=null;__undoAction=null;document.getElementById('undobar').style.display='none';return r;}
-    if(JSON.stringify(ST)!==before&&r!=='sms-discarded'){__undoSnap=before;showUndo(label);}
+    if(JSON.stringify(ST)!==before&&r!=='sms-discarded'){offerSnapshotUndo(undoStart,before,label);}
     return r;
     }finally{if(guarded)writing=false;}
   };
@@ -4478,40 +4510,69 @@ function undoable(name,label){
 
 // ============================================================
 // v24.2 — GITHUB PRIVATE-REPO BACKUP (reachable in Iran without VPN)
-// Config lives ONLY in this device's localStorage: never in ST, never in any backup.
+// Credentials stay outside ST. New persistent secrets require an unlocked PIN key.
 // Every backup is a commit → full version history on GitHub.
 // ============================================================
 const GH_KEY='srm_gh_cfg',GH_LAST='srm_gh_last',GH_FILE='sarmaye-backup.json';
 let ghTimer=null,ghBusy=false,__appLocked=false,__pinWrapKey=null,__pinRawBytes=null,__ghSecretCache=null;
 function activeLoans(){return (ST.loans||[]).filter(l=>Array.isArray(l.schedule)?loanDueItems(l).some(s=>s.left>0):l.active!==false&&l.remaining>0);}
 function ghRawCfg(){try{return JSON.parse(localStorage.getItem(GH_KEY)||'{}')||{};}catch(e){return{};}}
+function ghMetadata(c){
+  return {owner:c.owner||'',repo:c.repo||'',...(c.lastSha?{lastSha:c.lastSha}:{})};
+}
+function ghCacheKey(raw){
+  return JSON.stringify([raw.owner,raw.repo,raw.session,raw.enc?.iv,raw.enc?.data]);
+}
 function ghCfg(){
   if(__appLocked)return{};
   const raw=ghRawCfg();
-  if(raw&&raw.enc){
-    const sec=__ghSecretCache||{};
-    return {owner:raw.owner||'',repo:raw.repo||'',...(raw.lastSha?{lastSha:raw.lastSha}:{}),token:sec.token||'',pass:sec.pass||''};
+  if(raw.enc||raw.session){
+    const sec=__ghSecretCache?.key===ghCacheKey(raw)?__ghSecretCache:{};
+    return {...ghMetadata(raw),token:sec.token||'',pass:sec.pass||''};
+  }
+  // Old installations may contain the only copy of a recovery password.
+  // Never rewrite these fields or silently discard them on startup.
+  if(raw.token||raw.pass){
+    try{
+      const meta=JSON.parse(localStorage.getItem(GH_KEY+'_legacy_rev')||'null');
+      if(meta&&meta.owner===raw.owner&&meta.repo===raw.repo&&meta.base===raw.lastSha)raw.lastSha=meta.sha;
+    }catch{}
   }
   return raw;
 }
+function storeGhConfig(raw,c){
+  localStorage.setItem(GH_KEY,JSON.stringify(raw));
+  __ghSecretCache={key:ghCacheKey(raw),token:c.token||'',pass:c.pass||''};
+  try{localStorage.removeItem(GH_KEY+'_legacy_rev');}catch{}
+}
+function storeGhSession(c){
+  storeGhConfig({...ghMetadata(c),session:uid()},c);
+}
 async function persistGhCfgObject(c){
-  const clean={owner:c.owner||'',repo:c.repo||'',...(c.lastSha?{lastSha:c.lastSha}:{})};
-  if(ST?.security?.enabled&&__pinWrapKey&&crypto?.subtle&&typeof crypto.subtle.encrypt==='function'){
-    const iv=crypto.getRandomValues(new Uint8Array(12));
-    const plain=new TextEncoder().encode(JSON.stringify({token:c.token||'',pass:c.pass||''}));
-    const cipher=new Uint8Array(await crypto.subtle.encrypt({name:'AES-GCM',iv},__pinWrapKey,plain));
-    __ghSecretCache={token:c.token||'',pass:c.pass||''};
-    localStorage.setItem(GH_KEY,JSON.stringify({...clean,enc:{v:1,iv:buf2b64(iv),data:buf2b64(cipher)}}));
-  }else{
-    __ghSecretCache={token:c.token||'',pass:c.pass||''};
-    localStorage.setItem(GH_KEY,JSON.stringify({...clean,token:c.token||'',pass:c.pass||''}));
+  if(__appLocked)throw Error('ابتدا قفل را باز کنید');
+  if(!ST?.security?.enabled){
+    if(ghRawCfg().enc)throw Error('ابتدا تنظیمات رمزگذاری‌شده را بازیابی کنید');
+    return storeGhSession(c);
   }
+  const key=__pinWrapKey,prior=localStorage.getItem(GH_KEY);
+  if(!key||!window.crypto?.subtle?.encrypt)throw Error('کلید قفل در دسترس نیست');
+  const iv=crypto.getRandomValues(new Uint8Array(12));
+  const plain=new TextEncoder().encode(JSON.stringify({token:c.token||'',pass:c.pass||''}));
+  const cipher=new Uint8Array(await crypto.subtle.encrypt({name:'AES-GCM',iv},key,plain));
+  if(__appLocked||key!==__pinWrapKey||prior!==localStorage.getItem(GH_KEY))throw Error('اتصال تغییر کرد');
+  storeGhConfig({...ghMetadata(c),enc:{v:1,iv:buf2b64(iv),data:buf2b64(cipher)}},c);
 }
 function saveGhLastSha(sha){
   try{
     const raw=ghRawCfg();if(!raw.owner&&!raw.repo)return;
-    raw.lastSha=sha;if(raw.enc){delete raw.token;delete raw.pass;}
-    localStorage.setItem(GH_KEY,JSON.stringify(raw));
+    const {owner,repo}=raw;
+    if(raw.token||raw.pass){
+      localStorage.setItem(GH_KEY+'_legacy_rev',JSON.stringify({owner,repo,base:raw.lastSha,sha}));
+      return;
+    }
+    if(!ghOn())return;
+    localStorage.setItem(GH_KEY,JSON.stringify({...ghMetadata(raw),lastSha:sha,
+      ...(raw.enc?{enc:raw.enc}:{session:raw.session})}));
   }catch(e){}
 }
 async function unlockGhSecretsWithKey(wrapKey){
@@ -4520,10 +4581,10 @@ async function unlockGhSecretsWithKey(wrapKey){
     try{
       const plain=await crypto.subtle.decrypt({name:'AES-GCM',iv:b642buf(raw.enc.iv)},wrapKey,b642buf(raw.enc.data));
       const sec=JSON.parse(new TextDecoder().decode(new Uint8Array(plain)));
-      __ghSecretCache={token:sec.token||'',pass:sec.pass||''};
+      if(!__appLocked&&wrapKey===__pinWrapKey)__ghSecretCache={key:ghCacheKey(raw),token:sec.token||'',pass:sec.pass||''};
     }catch(e){__ghSecretCache=null;}
   }else if(raw&&(raw.token||raw.pass)&&wrapKey&&ST?.security?.enabled){
-    await persistGhCfgObject(raw);
+    try{await persistGhCfgObject(ghCfg());}catch{ntf('رمزگذاری تنظیمات قبلی انجام نشد. تنظیمات GitHub را بررسی کنید.');}
   }
 }
 function ghOn(){const c=ghCfg();return !!(c.owner&&c.repo&&c.token);}
@@ -4587,10 +4648,13 @@ async function ghBackup(silent){
       if(!current||stateRevision(current)!==stateRevision(snapshot)||!ghOn())return false;
     }
     await verifyPrivate(dest);
-    if(__appLocked||!storageHealthy||stateReplacing||c.token!==ghCfg().token||c.pass!==ghCfg().pass)throw Error('اتصال تغییر کرد');
+    if(__appLocked||!storageHealthy||stateReplacing||['owner','repo','token','pass'].some(k=>c[k]!==ghCfg()[k]))throw Error('اتصال تغییر کرد');
     const p=await ghFetch('/contents/'+GH_FILE,{method:'PUT',body:JSON.stringify({message:`پشتیبان ${t.y}/${t.m}/${t.d} ${hm} — ${APP_VERSION}`,content:ghB64(payload),sha})});
     if(!p.ok)throw Object.assign(new Error(ghErr(p)),{conflict:p.status===409});
-    const result=await p.json();c.lastSha=result.content.sha;saveGhLastSha(c.lastSha);
+    const result=await p.json();
+    const latest=ghCfg();
+    if(['owner','repo','token','pass'].some(k=>c[k]!==latest[k]))return false;
+    c.lastSha=result.content.sha;saveGhLastSha(c.lastSha);
     localStorage.setItem(GH_LAST,String(Date.now()));
     localStorage.setItem(GH_PROOF,String(stateRevision(snapshot)||''));
     localStorage.removeItem(GH_ISSUE);ghFailures=0;clearTimeout(ghTimer);
@@ -4631,10 +4695,12 @@ async function ghRestore(sha){
 }
 function ghStatus(){
   const el=document.getElementById('gh-status');if(!el)return;
+  if(!ghOn()&&ghRawCfg().session){el.textContent='اتصال موقت پایان یافت. برای ادامهٔ پشتیبان و تبادل، توکن و رمز را دوباره وارد کنید.';return;}
+  if(!ghOn()&&ghRawCfg().enc){el.textContent='تنظیمات رمزگذاری‌شده باز نشد. قفل و دسترسی GitHub را بررسی کنید.';return;}
   if(!ghOn()){el.textContent='تنظیم نشده — مشخصات مخزن خودتان را وارد کنید؛ دسترسی شبکه برای اتصال لازم است';return;}
   const c=ghCfg(),raw=ghRawCfg();const last=+localStorage.getItem(GH_LAST)||0;
   if(!c.pass){el.textContent='ارسال پشتیبان متوقف است. رمز پشتیبان GitHub را وارد کنید';return;}
-  const prot=raw.enc?' · 🔒 توکن روی دستگاه رمزنگاری‌شده':(!ST?.security?.enabled?' · برای رمزنگاری توکن روی دستگاه، قفل ورود را فعال کنید':'');
+  const prot=raw.enc?' · 🔒 توکن روی دستگاه رمزنگاری‌شده':(raw.session?' · اتصال موقت تا بارگذاری مجدد':' · تنظیمات قدیمی بدون رمزنگاری محلی است. قفل ورود را فعال کنید.');
   el.textContent=`خودکار؛ حدود ۱۵ ثانیه پس از آخرین تغییر، هنگام بازبودن اپ و دسترسی به اینترنت — ${c.owner}/${c.repo}${c.pass?' (پشتیبان رمزنگاری‌شده)':''}${prot}؛ `+(last?'آخرین پشتیبان: '+new Date(last).toLocaleString('fa-IR'):'هنوز پشتیبانی ثبت نشده');
  if(localStorage.getItem(GH_ISSUE)==='conflict')el.textContent+=' · نسخهٔ متفاوت پیدا شد. پیش از جایگزینی، تاریخچه را بررسی کنید.';
 }
@@ -4654,12 +4720,14 @@ async function saveGhCfg(){
   if(!c.owner||!c.repo||!c.token){ntf('⚠️ نام کاربری، ریپو و توکن را وارد کنید');return;}
   if(!c.pass.trim())return ntf('برای پشتیبان تازه، رمز تعیین کنید');
   const old=ghCfg();if(['owner','repo','token','pass'].every(k=>old[k]===c[k]))c.lastSha=old.lastSha;
-  await persistGhCfgObject(c);if(old.owner!==c.owner||old.repo!==c.repo)resetGhTracking();ghStatus();
+  if(!ST.security?.enabled&&!confirm('بدون قفل، توکن و رمز فقط در این نشست می‌مانند. پس از بارگذاری مجدد، پشتیبان و تبادل نیاز به اتصال دوباره دارند. پیش از جایگزینی تنظیمات قبلی، رمز را جای امن نگه دارید. ادامه می‌دهید؟'))return;
+  try{await persistGhCfgObject(c);}catch{return ntf('تنظیمات ذخیره نشد. قفل و فضای ذخیره‌سازی را بررسی کنید.');}
+  if(old.owner!==c.owner||old.repo!==c.repo)resetGhTracking();ghStatus();
   ntf('⏳ آزمایش اتصال و اولین پشتیبان…');
   if(await ghBackup(false)){document.getElementById('gh-off').style.display='';}
 }
 function ghDisable(){if(!confirm('پشتیبان GitHub روی این دستگاه غیرفعال شود؟ (نسخه‌های روی GitHub پاک نمی‌شوند)'))return;
-  __ghSecretCache=null;localStorage.removeItem(GH_KEY);resetGhTracking();refreshBackupTasks();ghStatus();cls('ghm');ntf('پشتیبان GitHub غیرفعال شد');}
+  __ghSecretCache=null;localStorage.removeItem(GH_KEY);localStorage.removeItem(GH_KEY+'_legacy_rev');resetGhTracking();refreshBackupTasks();ghStatus();cls('ghm');ntf('پشتیبان GitHub غیرفعال شد');}
 async function ghShowHistory(){
   const box=document.getElementById('gh-hist');box.innerHTML='<div style="font-size:12px;color:var(--t3)">در حال دریافت…</div>';
   try{const H=await ghHistory();
@@ -4874,14 +4942,14 @@ async function saveVal(){
   const id=valAcc;const v=toLn(document.getElementById('valm-v').value);const E=m=>{const e=document.getElementById('valm-err');e.textContent=m;e.style.display='block';};
   if(!(v>0))return E('⚠️ ارزش امروز را وارد کنید');
   const cur=calcAccBalance(id);if(cur>0&&Math.abs(v-cur)/cur>0.2&&!confirm(`ارزش جدید ${nf(v)} با ارزش فعلی ${nf(cur)} بیش از ۲۰٪ فرق دارد (شاید صفر کم یا زیاد شده). درست است؟`))return;
-  const before=JSON.stringify(ST);const t=today();
+  const undoStart=ledgerWrite,before=JSON.stringify(ST);const t=today();
   const diff=Math.round(v-calcAccBalance(id));
   if(diff)ST.tx.push({id:uid(),tp:diff>0?'income':'expense',cat:'revaluation',a:Math.abs(diff),dsc:'به‌روزرسانی ارزش (پرتفوی)',day:t.d,m:t.m-1,y:t.y,accId:id,nature:'revaluation',valManual:1});
   if(!ST.valHist)ST.valHist={};const h=ST.valHist[id]||(ST.valHist[id]=[]);const d={y:t.y,m:t.m-1,d:t.d};
   if(h.length&&jalOrdinal(h[h.length-1].d.y,h[h.length-1].d.m,h[h.length-1].d.d)===jalOrdinal(d.y,d.m,d.d))h.pop();
   h.push({d,v,at:Date.now()});if(h.length>24)h.splice(0,h.length-24);
   await sv();cls('valm');rDash();if(typeof rRep==='function')try{rRep();}catch(e){}
-  __undoSnap=before;showUndo('✅ ارزش به‌روز شد');
+  offerSnapshotUndo(undoStart,before,'✅ ارزش به‌روز شد');
 }
 function rInvest(){
   const el=document.getElementById('invCard');if(!el)return;
@@ -4927,6 +4995,9 @@ function buildHomeTodoRows(t=today(),fromNotif=false){
   recurringHomeTasks(rows,t);
   if(fromNotif){for(let i=recStart;i<rows.length;i++)rows[i]=rows[i].replace(/onclick="/g,`onclick="cls('notifpanel');`);}
   const issue=ghOn()?localStorage.getItem(GH_ISSUE):null;
+  const credentials=ghRawCfg();
+  if(credentials.token||credentials.pass)R('🛡️','تنظیمات قدیمی GitHub روی دستگاه رمزگذاری نشده است','openSecuritySettings()','فعال‌سازی قفل','var(--am)');
+  else if((credentials.session||credentials.enc)&&!ghOn()&&!__appLocked)R('🛡️','ارتباط GitHub و پشتیبان خودکار فعال نیست','openGhModal()','بررسی اتصال','var(--am)');
   if(ghOn()&&!ghCfg().pass)R('🛡️','برای ادامهٔ پشتیبان GitHub رمز تعیین کنید','openGhModal()','تنظیم رمز','var(--am)');
   if(issue==='conflict')R('⚠️','نسخهٔ GitHub متفاوت است','openGhModal()','بررسی نسخه‌ها','var(--rd)');
   else if(issue==='failed')R('🛡️','پشتیبان‌گیری GitHub انجام نشد','ghBackup(false)','تلاش مجدد','var(--am)');
@@ -4979,10 +5050,19 @@ function hasLaterBalanceCorrection(id,d){
   const ord=jalOrdinal(d.y,d.m,d.d);
   return (ST.tx||[]).some(t=>t.accId===id&&t.balanceCorrection&&jalOrdinal(t.y,t.m,t.day)>=ord);
 }
+function acknowledgeBank(id){
+  const b=ST.bankBal?.[id];if(!b?.d)return;
+  b.ok=true;
+  b.reviewedEnding=accBalAsOf(id,b.d,true);
+  b.reviewedBank=b.bal;
+}
+function bankReviewCurrent(id,b){
+  return !!b.ok&&b.reviewedBank===b.bal&&b.reviewedEnding===accBalAsOf(id,b.d,true);
+}
 function balIssues(){
   const accs=activeAccounts();
-  return Object.entries(ST.bankBal||{}).filter(([id,b])=>b&&!b.ok&&accs.some(a=>a.id===id)&&!hasLaterBalanceCorrection(id,b.d)&&!balMatches(id,b.d,b.bal,b.delta))
-    .map(([id,b])=>{const app=accBalAsOf(id,b.d,true);return{id,b,app,diff:Math.round((b.bal-app)*10)/10};});
+  return Object.entries(ST.bankBal||{}).filter(([id,b])=>b?.d&&accs.some(a=>a.id===id)&&!bankReviewCurrent(id,b)&&!balMatches(id,b.d,b.bal,b.delta))
+    .map(([id,b])=>{const app=accBalAsOf(id,b.d,true);return{id,b,app,corrected:hasLaterBalanceCorrection(id,b.d),diff:Math.round((b.bal-app)*10)/10};});
 }
 function homeBalIssues(){
   if((ST.smsQueue||[]).length)return[];
@@ -4992,13 +5072,14 @@ function openBalIssues(){
   const L=balIssues();const box=document.getElementById('balm-body');
   const bulk=L.length>1?`<div style="display:flex;justify-content:flex-end;margin-bottom:8px"><button type="button" class="qchip" onclick="balOkAll()">✓ نادیده‌گرفتن همه (${toFa(L.length)})</button></div>`:'';
   box.innerHTML=L.length?bulk+L.map(x=>{
-    const amt=Math.round(Math.abs(x.diff)),missingKind=x.diff<0?'هزینه':'درآمد';
+    const amt=Math.abs(x.diff),missingKind=x.diff<0?'هزینه':'درآمد';
     return `<div style="background:var(--bg);border:1px solid var(--border);border-radius:14px;padding:12px 13px;margin-bottom:10px">
       <div style="font-size:14px;font-weight:800;color:var(--t1)">${esc(getAccName(x.id))}</div>
-      <div style="font-size:13px;color:var(--t2);line-height:1.9;margin-top:4px">موجودی طبق بانک (${fmtDate(x.b.d.d,x.b.d.m,x.b.d.y)}${x.b.time?' '+toFa(x.b.time):''}): <b style="font-variant-numeric:tabular-nums">${nf(x.b.bal)}</b><br>موجودی در اپ تا همان روز: <b style="font-variant-numeric:tabular-nums">${nf(x.app)}</b><br>${bankCheck(x.id,x.b.d,x.b.bal,x.b.delta)==='uncertain'?'ترتیب نامشخص؛ تفاوت با پایان روز':'تفاوت با بانک'}: <b style="color:var(--am);font-variant-numeric:tabular-nums">${x.diff>0?'+':'−'}${nf(amt)}</b> تومان</div>
+      <div style="font-size:13px;color:var(--t2);line-height:1.9;margin-top:4px">موجودی طبق بانک (${fmtDate(x.b.d.d,x.b.d.m,x.b.d.y)}${x.b.time?' '+toFa(x.b.time):''}): <b style="font-variant-numeric:tabular-nums">${editableAmount(x.b.bal)}</b><br>موجودی در اپ تا همان روز: <b style="font-variant-numeric:tabular-nums">${editableAmount(x.app)}</b><br>${bankCheck(x.id,x.b.d,x.b.bal,x.b.delta)==='uncertain'?'ترتیب نامشخص؛ تفاوت با پایان روز':'تفاوت با بانک'}: <b style="color:var(--am);font-variant-numeric:tabular-nums">${x.diff>0?'+':'−'}${editableAmount(amt)}</b> تومان</div>
+      ${x.corrected?'<p class="ux-note">نیازمند تطبیق دوباره با بانک. تعدیل قبلی را بررسی کنید و آخرین مانده را با بانک بسنجید.</p>':''}
       <div style="display:grid;gap:7px;margin-top:10px">
-        ${amt>0?`<button type="button" class="btn btnp" style="margin:0;font-size:12.5px" onclick="balRecordMissing('${x.id}')">➕ ثبت ${missingKind} جامانده (${nf(amt)} ت)</button>`:''}
-        ${amt>0?`<button type="button" class="btn btns" style="margin:0;font-size:12.5px" onclick="balSyncToBank('${x.id}')">⚖️ هم‌تراز کردن موجودی با بانک (بدون اثر در هزینه/درآمد)</button>`:''}
+        ${!x.corrected&&amt>0?`<button type="button" class="btn btnp" style="margin:0;font-size:12.5px" onclick="balRecordMissing('${x.id}')">➕ ثبت ${missingKind} جامانده (${editableAmount(amt)} ت)</button>`:''}
+        ${!x.corrected&&amt>0?`<button type="button" class="btn btns" style="margin:0;font-size:12.5px" onclick="balSyncToBank('${x.id}')">⚖️ هم‌تراز کردن موجودی با بانک (بدون اثر در هزینه/درآمد)</button>`:''}
         <div style="display:grid;grid-template-columns:1fr 1fr;gap:8px">
           <button type="button" class="btn btns" style="margin:0;font-size:12px" onclick="openBankDay('${x.id}')">بررسی گردش همان روز</button>
           <button type="button" class="btn btns" style="margin:0;font-size:12px" onclick="balOk('${x.id}')">نادیده گرفتن</button>
@@ -5009,13 +5090,13 @@ function openBalIssues(){
   document.getElementById('balm').classList.add('on');
 }
 function balRecordMissing(id){
-  const x=balIssues().find(i=>i.id===id);if(!x)return;
-  const amt=Math.round(Math.abs(x.diff));if(!(amt>0))return;
+  const x=balIssues().find(i=>i.id===id);if(!x||x.corrected)return;
+  const amt=Math.abs(x.diff);if(!(amt>0))return;
   const tp=x.diff<0?'expense':'income';
   cls('balm');openQuick();qaTp(tp);
   const accEl=document.getElementById('qa-acc');
   if(accEl&&activeAccounts().some(a=>a.id===id))accEl.value=id;
-  document.getElementById('qa-amt').value=nf(amt);
+  document.getElementById('qa-amt').value=editableAmount(amt);
   document.getElementById('qa-dsc').value=tp==='expense'?'هزینه‌های خرد بدون پیامک':'واریزی ثبت‌نشده';
   const yEl=document.getElementById('qa-yr'),mEl=document.getElementById('qa-mon'),dEl=document.getElementById('qa-day');
   if(yEl&&x.b?.d){
@@ -5030,18 +5111,18 @@ function balRecordMissing(id){
   ntf('مبلغ اختلاف و حساب آماده شد؛ دسته‌بندی را انتخاب و ثبت کنید');
 }
 async function balSyncToBank(id){
-  const x=balIssues().find(i=>i.id===id);if(!x)return;
-  const amt=Math.round(Math.abs(x.diff));if(!(amt>0))return;
-  const before=JSON.stringify(ST),d=x.b.d;
+  const x=balIssues().find(i=>i.id===id);if(!x||x.corrected)return;
+  const amt=Math.abs(x.diff);if(!(amt>0))return;
+  const undoStart=ledgerWrite,before=JSON.stringify(ST),d=x.b.d;
   ST.tx.push({id:uid(),tp:x.diff>0?'income':'expense',cat:'revaluation',nature:'revaluation',balanceCorrection:true,a:amt,accId:id,day:d.d,m:d.m,y:d.y,dsc:'هم‌ترازی موجودی با پیامک بانک'});
-  if(ST.bankBal&&ST.bankBal[id])ST.bankBal[id].ok=true;
+  acknowledgeBank(id);
   await sv();
   if(balIssues().length)openBalIssues();else cls('balm');
   rDash();if(typeof rTx==='function')rTx();
-  __undoSnap=before;showUndo('✅ موجودی حساب با پیامک بانک هم‌تراز شد');
+  offerSnapshotUndo(undoStart,before,'✅ موجودی حساب با پیامک بانک هم‌تراز شد');
 }
 async function balFixOpening(id){
-  const x=balIssues().find(i=>i.id===id);if(!x)return;const a=ST.accounts.find(z=>z.id===id);
+  const x=balIssues().find(i=>i.id===id);if(!x||x.corrected)return;const a=ST.accounts.find(z=>z.id===id);
   let o=ST.tx.find(t=>t.id===a.openTxId);
   if(!o){const first=ST.tx.filter(t=>t.accId===id).sort((p,q)=>jalOrdinal(p.y,p.m,p.day)-jalOrdinal(q.y,q.m,q.day))[0]||{y:x.b.d.y,m:x.b.d.m,day:x.b.d.d};
     o={id:uid(),tp:'income',cat:'opening',a:0,dsc:'موجودی اولیه',day:first.day,m:first.m,y:first.y,accId:id,isOpening:true};ST.tx.push(o);a.openTxId=o.id;}
@@ -5049,17 +5130,17 @@ async function balFixOpening(id){
   await sv();openBalIssues();rDash();ntf('✅ موجودی اولیه اصلاح شد');
 }
 async function balOk(id){
-  if(ST.bankBal&&ST.bankBal[id])ST.bankBal[id].ok=true;
+  acknowledgeBank(id);
   await sv();
   if(balIssues().length)openBalIssues();else cls('balm');
   rDash();
 }
 async function balOkAll(){
   const L=balIssues();if(!L.length)return;
-  const before=JSON.stringify(ST);
-  L.forEach(x=>{if(ST.bankBal&&ST.bankBal[x.id])ST.bankBal[x.id].ok=true;});
+  const undoStart=ledgerWrite,before=JSON.stringify(ST);
+  L.forEach(x=>{acknowledgeBank(x.id);});
   await sv();cls('balm');rDash();
-  __undoSnap=before;showUndo(`✅ مغایرت ${toFa(L.length)} حساب نادیده گرفته شد`);
+  offerSnapshotUndo(undoStart,before,`✅ مغایرت ${toFa(L.length)} حساب نادیده گرفته شد`);
 }
 // ============================================================
 // v24.12 — BRIDGE TO «صرافی»
@@ -5828,7 +5909,7 @@ async function undoRestore(){
 // ============================================================
 const __modalParentMap={accm:'acclist',mergem:'accm',loanfm:'loanm',recm:'reclistm'};
 const __modalParentActive={};
-function cls(id){if(id==='bridgem')Suite.clearInput();if(id==='txdetailm')document.getElementById('bc-code')?.remove();const e=document.getElementById(id);if(e)e.classList.remove('on');delete __modalParentActive[id];}
+function cls(id){if(id==='ghm'||id==='secm')clearSecretInputs();if(id==='bridgem')Suite.clearInput();if(id==='txdetailm')document.getElementById('bc-code')?.remove();const e=document.getElementById(id);if(e)e.classList.remove('on');delete __modalParentActive[id];}
 function dismissModal(id){
   if(id==='passpromptm'){resolveSecretModal(false);return;}
   if(id==='catm'){cancelCatEditor();return;}
@@ -6315,7 +6396,7 @@ async function confirmPayInstallment(){
     const allocations=manualLoanAllocation(l,amount),existingId=document.getElementById('loanpay-existing').value;
     if(!existingId&&(ST.tx.some(t=>t.tp==='expense'&&t.a===amount&&t.accId===accId&&t.day===date.d&&t.m===date.m&&t.y===date.y)||loanInstallments(l.id).some(g=>g.accId===accId&&g.day===date.d&&g.m===date.m&&g.y===date.y&&loanGroupAmount(g)===amount))&&!confirm('برداشت مشابه قبلاً ثبت شده است. برای جلوگیری از تکرار، انصراف بزنید و آن را از «برداشت ثبت‌شده» متصل کنید. برداشت جدید ثبت شود؟'))return;
     if(!existingId&&calcAccBalance(accId)<amount&&!confirm('موجودی ثبت‌شده حساب از مبلغ کمتر است؛ پرداخت با برداشت جدید ثبت شود؟'))return;
-    const before=JSON.stringify(ST);postLoanPayment(l,amount,interest,date,accId,allocations,null,existingId);syncLoanNoticeFlags();await sv();cls('loanpaym');rDash();rTx();updateLoanCount();openLoanSchedule(l.id);__undoSnap=before;showUndo('پرداخت قسط ثبت شد');
+    const undoStart=ledgerWrite,before=JSON.stringify(ST);postLoanPayment(l,amount,interest,date,accId,allocations,null,existingId);syncLoanNoticeFlags();await sv();cls('loanpaym');rDash();rTx();updateLoanCount();openLoanSchedule(l.id);offerSnapshotUndo(undoStart,before,'پرداخت قسط ثبت شد');
   }catch(e){ntf(e.message);}finally{loanBusy=false;}
 }
 
@@ -6755,7 +6836,7 @@ function mergePreview(){
 async function doMerge(){
   const src=eAccId,dst=document.getElementById('mergem-dst').value;if(!src||!dst||src===dst)return;
   const sA=ST.accounts.find(a=>a.id===src),dA=ST.accounts.find(a=>a.id===dst);if(!sA||!dA)return;
-  const before=JSON.stringify(ST),nw0=netWorth(),pl0=JSON.stringify(totals(ST.tx));const p=mergePlan(src,dst);
+  const undoStart=ledgerWrite,before=JSON.stringify(ST),nw0=netWorth(),pl0=JSON.stringify(totals(ST.tx));const p=mergePlan(src,dst);
   const droppedTids=new Set(ST.tx.filter(t=>p.drop.has(t.id)).map(t=>t.transferId));
   if(p.own.some(t=>internalLeg(t)&&!findTransferPair(t))){ntf('ابتدا طرف دیگر انتقال‌های نامشخص این حساب را بررسی کنید');return;}
   if(ST.tx.some(t=>p.drop.has(t.id)&&t.sarafiSent)){ntf('انتقال مرتبط با صرافی را پیش از ادغام تعیین تکلیف کنید');return;}
@@ -6772,7 +6853,7 @@ async function doMerge(){
   ST.accounts=ST.accounts.filter(a=>a.id!==src);
   if(Math.abs(netWorth()-nw0)>1||JSON.stringify(totals(ST.tx))!==pl0){ST=JSON.parse(before);ntf('⚠️ ادغام انجام نشد: نتیجه با خالص دارایی قبلی جور نبود');return;}
   await sv();cls('mergem');updateAccCountDisplay();fillAccSelects();rDash();rTx();
-  __undoSnap=before;showUndo('🔀 حساب ادغام و حذف شد');
+  offerSnapshotUndo(undoStart,before,'🔀 حساب ادغام و حذف شد');
 }
 // Deleting an account that has transactions would orphan them: the balance
 // vanishes from net worth while the same transactions keep driving the P&L.
@@ -6859,7 +6940,7 @@ function openTransfer(id){resetFeeForm('trans');
       const fromLeg=leg.tp==='expense'?leg:pair;
       const toLeg=leg.tp==='income'?leg:pair;
       document.getElementById('transmt').textContent='ویرایش انتقال';
-      document.getElementById('trans-amt').value=nf(leg.a);const fee=feeOf(leg)?.a||0;document.getElementById('trans-fee').value=fee?nf(fee):'';document.getElementById('trans-fee-more').open=!!fee;
+      document.getElementById('trans-amt').value=editableAmount(leg.a);const fee=feeOf(leg)?.a||0;document.getElementById('trans-fee').value=fee?nf(fee):'';document.getElementById('trans-fee-more').open=!!fee;
       document.getElementById('trans-dsc').value=stripTransferDsc(leg.dsc);
       document.getElementById('trans-day').value=leg.day;
       fillMon('trans-mon', leg.m);
@@ -7325,13 +7406,23 @@ async function enablePinLock(){
   const p2=normDigits(document.getElementById('sec-pin2').value).trim();
   if(!/^\d{4,8}$/.test(p1)){ntf('⚠️ کد عبور باید ۴ تا ۸ رقم باشد');return;}
   if(p1!==p2){ntf('⚠️ دو کد عبور یکسان نیستند');return;}
-  const currentGh=ghCfg();
+  const currentGh=ghCfg(),prior=localStorage.getItem(GH_KEY);
+  if(__appLocked||ghRawCfg().enc&&!currentGh.token)return ntf('ابتدا دسترسی به تنظیمات GitHub را بررسی کنید');
   const saltB64=buf2b64(crypto.getRandomValues(new Uint8Array(16)));
   const mat=await derivePinMaterial(p1,saltB64,PIN_PBKDF2_ITER);
+  if(__appLocked||prior!==localStorage.getItem(GH_KEY))return ntf('اتصال تغییر کرد. دوباره تلاش کنید.');
+  const oldSecurity=ST.security,oldKey=__pinWrapKey,oldBytes=__pinRawBytes;
   const autoLockMin=ST.security?.autoLockMin??2;
   ST.security={enabled:true,pinHash:mat.verifierHex,pinSalt:saltB64,pinIter:PIN_PBKDF2_ITER,autoLockMin};
   __pinWrapKey=mat.wrapKey;__pinRawBytes=mat.rawWrap;__appLocked=false;resetPinFailures();
-  if(currentGh&&(currentGh.owner||currentGh.token||currentGh.pass))await persistGhCfgObject(currentGh);
+  try{
+    if(currentGh.token||currentGh.pass)await persistGhCfgObject(currentGh);
+  }catch{
+    ST.security=oldSecurity;
+    if(!__appLocked){__pinWrapKey=oldKey;__pinRawBytes=oldBytes;}
+    return ntf('قفل تغییر نکرد. رمزگذاری تنظیمات GitHub انجام نشد.');
+  }
+  clearSecretInputs();
   if(bioConfigured()){
     try{const devSecretB64=db?await dbGet('bio_secret'):null;if(devSecretB64)await wrapPinForBio(__pinRawBytes,b642buf(bioCfg().credB64),b642buf(devSecretB64));else await clearBiometricConfig();}
     catch(e){await clearBiometricConfig();}
@@ -7341,15 +7432,15 @@ async function enablePinLock(){
   cls('secm');rSett();
 }
 async function disablePinLock(){
-  if(!confirm('قفل امنیتی غیرفعال شود؟')) return;
   const currentGh=ghCfg();
+  if(__appLocked||ghRawCfg().enc&&!currentGh.token)return ntf('ابتدا دسترسی به تنظیمات GitHub را بررسی کنید');
+  const temporary=!!(currentGh.token||currentGh.pass);
+  if(!confirm(temporary?'با خاموش شدن قفل، توکن و رمز GitHub فقط تا بارگذاری دوباره می‌مانند. رمز را در جای امن نگه دارید. قفل غیرفعال شود؟':'قفل امنیتی غیرفعال شود؟'))return;
+  try{if(temporary)storeGhSession(currentGh);}catch{return ntf('تنظیمات ذخیره نشد. قفل فعال ماند.');}
+  clearSecretInputs();
   ST.security={enabled:false,pinHash:null};
-  __pinWrapKey=null;if(__pinRawBytes){__pinRawBytes.fill(0);__pinRawBytes=null;}__appLocked=false;resetPinFailures();
+  __pinWrapKey=null;if(__pinRawBytes){__pinRawBytes.fill(0);__pinRawBytes=null;}resetPinFailures();
   await clearBiometricConfig();
-  if(currentGh&&(currentGh.owner||currentGh.token||currentGh.pass)){
-    const plain={owner:currentGh.owner||'',repo:currentGh.repo||'',...(currentGh.lastSha?{lastSha:currentGh.lastSha}:{}),token:currentGh.token||'',pass:currentGh.pass||''};
-    localStorage.setItem(GH_KEY,JSON.stringify(plain));
-  }
   await sv();
   ntf('🔓 قفل امنیتی غیرفعال شد');
   cls('secm');rSett();
@@ -7362,7 +7453,14 @@ function updateLockStatusLabel(){
   el.textContent=on?`فعال (${autoTxt}${bioConfigured()?' · بیومتریک فعال':''})`:'غیرفعال — داده‌های مالی بدون قفل قابل مشاهده‌اند';
 }
 let lockResolve=null,lockPromise=null;
+function clearSecretInputs(){
+  for(const id of ['gh-token','gh-pass','sec-pin1','sec-pin2','lockpin']){
+    const el=document.getElementById(id);if(el)el.value='';
+  }
+}
 function wipeUnlockedSecrets(){
+  clearSecretInputs();
+  document.getElementById('ghm')?.classList.remove('on');
   try{window.dispatchEvent(new Event('sarmaye-pause'));}catch(_){}
   __appLocked=true;__pinWrapKey=null;__ghSecretCache=null;
   if(__pinRawBytes){try{__pinRawBytes.fill(0);}catch(e){}__pinRawBytes=null;}
@@ -7506,7 +7604,7 @@ function repeatTransaction(id){
   const t=ST.tx.find(x=>x.id===id);
   if(!t||!isPnL(t)||t.transferFeeFor||t.isRent||t.loanId||t.sfSpend||t.isOpening||t.isTransfer){ntf('این ثبت را از بخش مربوط به خودش انجام دهید');return;}
   cls('txdetailm');cls('ledgerm');openQuick();qaTp(t.tp);qaCatPick(t.cat);
-  document.getElementById('qa-amt').value=nf(t.a);document.getElementById('qa-dsc').value=t.dsc||'';
+  document.getElementById('qa-amt').value=editableAmount(t.a);document.getElementById('qa-dsc').value=t.dsc||'';
   document.getElementById('qa-acc').value=activeAccounts().some(a=>a.id===t.accId)?t.accId:'';
   document.getElementById('qa-use').value=useKey(t);document.getElementById('qa-more').open=!!(t.dsc||useKey(t)==='durable');qaWords();
   ntf('کپی آماده است؛ تاریخ امروز است. برای ثبت تأیید کنید');
@@ -7913,13 +8011,16 @@ function rHomeSummary(rows=reportPeriodRows(SM,SY),net=totals(rows).b){
       </button>`;
     }
   }
-  const n=document.getElementById('home-assets-total');if(n)n.textContent=NW_SHOW?(ST.tx.some(t=>t.nature==='pendingReceipt')?'گردش بانکی نیازمند تعیین تکلیف':hasUnknownLoanDebt()?'نامشخص؛ مانده اصل وام ساده ثبت نشده':money(netWorth())):'••••••';
+  const n=document.getElementById('home-assets-total');if(n)n.textContent=NW_SHOW?(ST.tx.some(t=>t.nature==='pendingReceipt')?'گردش بانکی نیازمند تعیین تکلیف':hasUnknownLoanDebt()?'نامشخص؛ مانده اصل وام ثبت نشده':money(netWorth())):'••••••';
 }
 function accountCheckText(id){
   const b=(ST.bankBal||{})[id];if(!b)return 'هنوز با پیامک بانک مقایسه نشده';
   const check=bankCheck(id,b.d,b.bal,b.delta),matched=check==='matched';
-  if(!matched&&check!=='sameEnding'&&hasLaterBalanceCorrection(id,b.d))return 'اصلاح دستی موجودی پس از آخرین پیامک · '+fmtDate(b.d.d,b.d.m,b.d.y);
-  return (matched?'مطابق آخرین پیامک بانک':check==='sameEnding'?'ماندهٔ پایان روز با پیامک برابر است':b.ok?'اختلاف تأییدشده توسط شما':check==='uncertain'?'ترتیب گردش‌های روز نامشخص':'نیاز به بررسی اختلاف')+' · '+fmtDate(b.d.d,b.d.m,b.d.y);
+  if(!matched&&check!=='sameEnding'&&hasLaterBalanceCorrection(id,b.d)){
+   if(!bankReviewCurrent(id,b))return 'نیازمند تطبیق دوباره با بانک · '+fmtDate(b.d.d,b.d.m,b.d.y);
+   return 'اصلاح دستی موجودی پس از آخرین پیامک · '+fmtDate(b.d.d,b.d.m,b.d.y);
+ }
+  return (matched?'مطابق آخرین پیامک بانک':check==='sameEnding'?'ماندهٔ پایان روز با پیامک برابر است':bankReviewCurrent(id,b)?'اختلاف تأییدشده توسط شما':check==='uncertain'?'ترتیب گردش‌های روز نامشخص':'نیاز به بررسی اختلاف')+' · '+fmtDate(b.d.d,b.d.m,b.d.y);
 }
 function investmentFlows(id){
   let incoming=0,outgoing=0,revaluation=0;
@@ -8038,16 +8139,16 @@ async function saveInstallmentEdit(){
     if(!Number.isSafeInteger(amount)||amount<=0||!Number.isSafeInteger(interest)||interest<0||interest>amount||!paymentIsUnsplit()&&amount-interest>l.remaining+g.principal||!ST.accounts.some(a=>a.id===accId)||!validLoanDate(date.y,date.m,date.d))throw Error('مبلغ، سود، حساب یا تاریخ معتبر نیست؛ اصل نباید از مانده بیشتر باشد');
     const allocations=loanGroupAllocations(g).length?manualLoanAllocation(l,amount,g.id):[];
     if(!confirm(paymentIsUnsplit()?`پرداخت به ${money(amount)} اصلاح شود؟ موجودی و پوشش قسط اصلاح می‌شود.`:`پرداخت به ${money(amount)} اصلاح شود؟ مانده اصل ${money(l.remaining+g.principal-(amount-interest))} خواهد شد.`))return;
-    const before=JSON.stringify(ST),source=g.rows.find(t=>t.dueAllocations||t.smsHash)||g.rows[0],oldInterest=g.rows.find(t=>isPnL(t)),ids=new Set(g.rows.map(t=>t.id));ST.tx=ST.tx.filter(t=>!ids.has(t.id));l.remaining+=g.principal;
+    const undoStart=ledgerWrite,before=JSON.stringify(ST),source=g.rows.find(t=>t.dueAllocations||t.smsHash)||g.rows[0],oldInterest=g.rows.find(t=>isPnL(t)),ids=new Set(g.rows.map(t=>t.id));ST.tx=ST.tx.filter(t=>!ids.has(t.id));l.remaining+=g.principal;
     const first=postLoanPayment(l,amount,interest,date,accId,allocations,source),newId=first.installmentId;ST.tx.filter(t=>t.installmentId===newId).forEach(t=>t.installmentId=g.id);first.id=source.id;if(oldInterest&&oldInterest.id!==source.id&&interest>0&&first.tp==='expense'&&first.nature==='loanPrincipal'){const row=ST.tx.find(t=>t.installmentId===g.id&&isPnL(t));if(row)row.id=oldInterest.id;}
-    if(ST.bankBal?.[g.accId])ST.bankBal[g.accId].ok=false;syncLoanNoticeFlags();await sv();editingInstallment=null;cls('loanpaym');openLoanHistory(l.id);rDash();rTx();__undoSnap=before;showUndo('پرداخت قسط اصلاح شد');
+    if(ST.bankBal?.[g.accId])ST.bankBal[g.accId].ok=false;syncLoanNoticeFlags();await sv();editingInstallment=null;cls('loanpaym');openLoanHistory(l.id);rDash();rTx();offerSnapshotUndo(undoStart,before,'پرداخت قسط اصلاح شد');
   }catch(e){ntf(e.message);}finally{loanBusy=false;}
 }
 
 async function removeInstallment(id,groupId){
   if(loanBusy||!storageHealthy||stateReplacing)return;const l=ST.loans.find(l=>l.id===id),g=loanInstallments(id).find(g=>g.id===groupId);if(!l||!g)return;const original=g.rows.find(t=>t.loanOriginalTx)?.loanOriginalTx;
   if(!confirm(g.unsplit?(original?'اتصال حذف شود؟ برداشت اصلی باقی می‌ماند و قسط دوباره پرداخت‌نشده می‌شود.':'پرداخت حذف شود؟ برداشت از حساب حذف و قسط دوباره پرداخت‌نشده می‌شود.'):original?'اتصال این برداشت به وام حذف شود؟ برداشت اصلی در تراکنش‌ها باقی می‌ماند و اصل به بدهی برمی‌گردد.':`پرداخت ${money(loanGroupAmount(g))} حذف شود؟ برداشت حذف و اصل به بدهی برمی‌گردد.`))return;loanBusy=true;
-  try{const before=JSON.stringify(ST),ids=new Set(g.rows.map(t=>t.id));ST.tx=ST.tx.filter(t=>!ids.has(t.id));if(original)ST.tx.push(JSON.parse(JSON.stringify(original)));l.remaining+=g.principal;l.active=isSimpleLoan(l)?loanDueItems(l).some(s=>s.left>0):l.remaining>0;if(ST.bankBal?.[g.accId])ST.bankBal[g.accId].ok=false;syncLoanNoticeFlags();await sv();openLoanHistory(id);rDash();rTx();__undoSnap=before;showUndo('پرداخت/اتصال وام حذف شد');}finally{loanBusy=false;}
+  try{const undoStart=ledgerWrite,before=JSON.stringify(ST),ids=new Set(g.rows.map(t=>t.id));ST.tx=ST.tx.filter(t=>!ids.has(t.id));if(original)ST.tx.push(JSON.parse(JSON.stringify(original)));l.remaining+=g.principal;l.active=isSimpleLoan(l)?loanDueItems(l).some(s=>s.left>0):l.remaining>0;if(ST.bankBal?.[g.accId])ST.bankBal[g.accId].ok=false;syncLoanNoticeFlags();await sv();openLoanHistory(id);rDash();rTx();offerSnapshotUndo(undoStart,before,'پرداخت/اتصال وام حذف شد');}finally{loanBusy=false;}
 }
 
 // v24.33 — explicit SMS dismissal, stable category names and suggestion-only rules.
@@ -8495,7 +8596,8 @@ function simpleLoanCaption(l){
   return left.length?toFa(left.length)+' قسط باقی‌مانده · '+money(left.reduce((n,s)=>n+s.left,0)):
     'همه اقساط ثبت‌شده پرداخت شده‌اند'+(l.paidBefore!=null?' · مجموع '+toFa(l.paidBefore+paid)+' قسط':'');
 }
-function hasUnknownLoanDebt(){return (ST.loans||[]).some(l=>isSimpleLoan(l)&&!confirmedPrincipal(l)&&(loanDueItems(l).some(s=>s.left>0)||(l.historicalUnconfirmed||[]).length>0));}
+function hasUnknownLoanDebt(){return (ST.loans||[]).some(l=>
+  !isSimpleLoan(l)?l.active!==false&&l.remaining==null:!confirmedPrincipal(l)&&(loanDueItems(l).some(s=>s.left>0)||(l.historicalUnconfirmed||[]).length>0));}
 function loanInputInteger(id,optional=false){
   const raw=normalizeMatch(document.getElementById(id).value).replace(/[,٬\s]/g,'');
   if(optional&&!raw)return null;
@@ -8574,7 +8676,7 @@ async function saveSimpleLoan(){
     const summary=draft?'برنامه '+toFa(draft.installmentCount)+' قسط از '+fmtDate(draft.schedule[0].day,draft.schedule[0].m,draft.schedule[0].y)+'، جمع پرداخت‌ها '+money(draft.schedule.reduce((n,s)=>n+s.a,0))+'. ':'';
     if(draft&&!confirm((draft.paidBefore>0?'طبق اعلام شما، '+toFa(draft.paidBefore)+' قسط اول پیش از شروع برنامه پرداخت شده‌اند. ':'')+summary+(l?'برنامه قبلی بایگانی می‌شود؛ تراکنش‌ها و موجودی تغییر نمی‌کنند. مانده اصل قبلی دیگر بدهی قطعی تلقی نمی‌شود.':draft.entryKind==='new'&&accId?'واریز '+money(draft.receivedAmount)+' به حساب ثبت می‌شود. اگر قبلاً لحاظ شده انصراف بزنید.':'هیچ واریز یا برداشت قبلی دوباره ثبت نمی‌شود.')+' ذخیره شود؟'))return;
     if(edit?.changed&&!confirm(edit.preview))return;
-    const before=JSON.stringify(ST);let saved=l;
+    const undoStart=ledgerWrite,before=JSON.stringify(ST);let saved=l;
     if(l&&draft){
       l.previousTracking={at:Date.now(),remaining:l.remaining,principalTotal:l.principalTotal,total:l.total,schedule:l.schedule||null,scheduleBaseline:l.scheduleBaseline??null};
       ST.tx.filter(t=>t.loanId===l.id&&t.dueAllocations!==undefined).forEach(t=>{t.priorDueAllocations=t.dueAllocations;delete t.dueAllocations;});
@@ -8587,7 +8689,7 @@ async function saveSimpleLoan(){
         ST.tx.push(tx);saved.disbursementTxId=tx.id;if(ST.bankBal?.[accId])ST.bankBal[accId].ok=false;
       }
     }
-    ensureLoanCat();await sv();cls('loanfm');updateLoanCount();rDash();rTx();refreshSmsLoanPlan();openLoanSchedule(saved.id);__undoSnap=before;showUndo('وام و برنامه اقساط ذخیره شد');
+    ensureLoanCat();await sv();cls('loanfm');updateLoanCount();rDash();rTx();refreshSmsLoanPlan();openLoanSchedule(saved.id);offerSnapshotUndo(undoStart,before,'وام و برنامه اقساط ذخیره شد');
   }catch(e){const error=document.getElementById('loan-edit-error');error.textContent=e.message;error.hidden=false;ntf(e.message);}finally{loanBusy=false;}
 }
 function renderUnsplitLoanReport(el){
@@ -8721,7 +8823,7 @@ async function setHistoricalLoanConfirmation(number,confirmed){
   if(loanBusy||!storageHealthy||stateReplacing){renderLoanSchedule();return;}
   const l=ST.loans.find(l=>l.id===scheduleLoanId);if(!isSimpleLoan(l)||!Number.isSafeInteger(number)||number<1||number>loanHistoricalCount(l))return;
   if(!confirm('سابقه قسط '+toFa(number)+(confirmed?' به‌عنوان پرداخت قبلی تأیید شود؟':' نیازمند بررسی علامت‌گذاری شود؟')+' هیچ تراکنش یا تغییری در موجودی ایجاد نمی‌شود.')){renderLoanSchedule();return;}
-  loanBusy=true;try{const before=JSON.stringify(ST),pending=new Set(l.historicalUnconfirmed||[]);if(confirmed)pending.delete(number);else pending.add(number);l.historicalUnconfirmed=[...pending].sort((a,b)=>a-b);l.historicalReviewAt=Date.now();await sv();renderLoanSchedule();rDash();__undoSnap=before;showUndo('سابقه قدیمی اصلاح شد؛ موجودی تغییر نکرد');}finally{loanBusy=false;}
+  loanBusy=true;try{const undoStart=ledgerWrite,before=JSON.stringify(ST),pending=new Set(l.historicalUnconfirmed||[]);if(confirmed)pending.delete(number);else pending.add(number);l.historicalUnconfirmed=[...pending].sort((a,b)=>a-b);l.historicalReviewAt=Date.now();await sv();renderLoanSchedule();rDash();offerSnapshotUndo(undoStart,before,'سابقه قدیمی اصلاح شد؛ موجودی تغییر نکرد');}finally{loanBusy=false;}
 }
 function openLoanHistoricalSetup(){
   const l=ST.loans.find(l=>l.id===scheduleLoanId);if(!isSimpleLoan(l))return;
@@ -8732,7 +8834,7 @@ async function saveLoanHistoricalSetup(){
   if(loanBusy||!storageHealthy||stateReplacing)return;const l=ST.loans.find(l=>l.id===scheduleLoanId);if(!isSimpleLoan(l))return;
   let count;try{count=loanInputInteger('loan-historical-count');if(count>10000||!Number.isSafeInteger(count+l.schedule.length))throw Error('تعداد سابقه معتبر نیست؛ حداکثر ۱۰۰۰۰ قسط قدیمی');}catch(e){ntf(e.message);return;}
   if(!confirm('تأیید می‌کنید '+toFa(count)+' قسط اول پیش از شروع برنامه پرداخت شده‌اند؟ تعداد کل '+toFa(count+l.schedule.length)+' خواهد شد. هیچ مبلغ یا تاریخ پرداختی ساخته نمی‌شود و موجودی تغییر نمی‌کند.'))return;
-  loanBusy=true;try{const before=JSON.stringify(ST);l.paidBefore=count;l.totalInstallments=count+l.schedule.length;l.historicalUnconfirmed=(l.historicalUnconfirmed||[]).filter(n=>n<=count);l.historicalReviewAt=Date.now();l.schedule.forEach((s,i)=>s.number=count+i+1);await sv();cls('loanhistoricalm');renderLoanSchedule();rDash();__undoSnap=before;showUndo('سابقه شروع تنظیم شد؛ موجودی حفظ شد');}finally{loanBusy=false;}
+  loanBusy=true;try{const undoStart=ledgerWrite,before=JSON.stringify(ST);l.paidBefore=count;l.totalInstallments=count+l.schedule.length;l.historicalUnconfirmed=(l.historicalUnconfirmed||[]).filter(n=>n<=count);l.historicalReviewAt=Date.now();l.schedule.forEach((s,i)=>s.number=count+i+1);await sv();cls('loanhistoricalm');renderLoanSchedule();rDash();offerSnapshotUndo(undoStart,before,'سابقه شروع تنظیم شد؛ موجودی حفظ شد');}finally{loanBusy=false;}
 }
 
 
@@ -8801,7 +8903,7 @@ async function saveBalanceCorrection(){
   const diff=target-c.balance;if(!diff){cls('balancecorrectionm');return;}
   if(!confirm('موجودی ثبت‌شده: '+money(c.balance)+'\nموجودی صحیح: '+money(target)+'\nتعدیل: '+money(diff)+'\nاصلاح ثبت شود؟'))return;
   const d=today();ST.tx.push({id:uid(),tp:diff>0?'income':'expense',cat:'revaluation',nature:'revaluation',balanceCorrection:true,a:Math.abs(diff),accId:c.id,day:d.d,m:d.m-1,y:d.y,dsc:'اصلاح دستی موجودی حساب'});
-  if(ST.bankBal&&ST.bankBal[c.id]&&jalOrdinal(ST.bankBal[c.id].d.y,ST.bankBal[c.id].d.m,ST.bankBal[c.id].d.d)<=jalOrdinal(d.y,d.m-1,d.d))ST.bankBal[c.id].ok=true;
+  if(ST.bankBal&&ST.bankBal[c.id]&&jalOrdinal(ST.bankBal[c.id].d.y,ST.bankBal[c.id].d.m,ST.bankBal[c.id].d.d)<=jalOrdinal(d.y,d.m-1,d.d))acknowledgeBank(c.id);
   await sv();balanceCorrection=null;cls('balancecorrectionm');openAccList();rDash();rTx();ntf('اصلاح موجودی در گردش حساب ثبت شد');
  }catch(e){error.textContent=e.message||'ذخیره انجام نشد';error.hidden=false;}
  finally{balanceCorrectionBusy=false;button.disabled=false;}
@@ -9088,6 +9190,9 @@ const BookPort=(()=>{
  }
  function apply(t,id,orig){
    const pid=el(id+'-pid')?.value;
+   if(!Number.isSafeInteger(t.a)&&(pid||t.building||t.home)&&orig?.a!==t.a){
+     ntf('برای ارتباط با املاک مبلغ را به تومان کامل وارد کنید');return false;
+   }
    if(orig?.home&&orig.tp!==t.tp){ntf('ابتدا ارتباط ملک را جداگانه حذف کنید');return false;}
    if(t.home&&pid==null&&t.home.mode==='custom'&&t.a<t.home.mine){ntf('مبلغ از سهم قبلی کمتر است. اتصال ملک را بررسی کنید');return false;}
    if(pid==null)return true;
@@ -9328,9 +9433,9 @@ window.addEventListener('sarmaye-saved',Suite.schedule);
 
 init();
 </script>
-<script defer src="./ai-model.js?v=24.69.0"></script>
-<script defer src="./wealth.js?v=24.69.0"></script>
-<script defer src="./ai-drive.js?v=24.69.0"></script>
-<script defer src="./ai-ui.js?v=24.69.0"></script>
+<script defer src="./ai-model.js?v=24.69.1"></script>
+<script defer src="./wealth.js?v=24.69.1"></script>
+<script defer src="./ai-drive.js?v=24.69.1"></script>
+<script defer src="./ai-ui.js?v=24.69.1"></script>
 </body>
 </html>

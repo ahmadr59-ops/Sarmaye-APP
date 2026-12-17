@@ -1650,3 +1650,116 @@ test('Portfolio pairing retries local key lookup and explains storage failure wi
  await f.run('Suite.pair()');assert.match(d.getElementById('book-error').textContent,/توکن/);
  f.run("wipeUnlockedSecrets()");assert.equal(d.getElementById('book-key').value,'');
 });
+
+const safetyBase=dailyBase+`
+  ghSchedule=()=>{};SM=8;SY=1405;ST.loans=[];ST.accounts[0].initBalance=1000;
+  ST.tx=[{id:'early',tp:'expense',cat:'e2',accId:'a',y:1405,m:0,day:1,a:100}];
+  ST.bankBal={a:{d:{y:1405,m:0,d:3},bal:700,delta:-100}};`;
+test('expired snapshot undo cannot overwrite a subsequently saved budget',async t=>{
+  const f=setup(t);await f.run('init()');f.run(safetyBase);
+  await f.run("balSyncToBank('a')");
+  await f.run('openFriendlyBudget();budgetDraft={e2:300};saveFriendlyBudget()');
+  await f.run('doUndo()');
+  assert.equal(f.run('budgetsAt().e2'),300);
+  assert.equal(f.run("calcAccBalance('a')"),700);
+  assert.equal((await f.run("dbGet('state')")).budgetMonths['1405_8'].e2,300);
+});
+test('unsaved foreground changes also invalidate snapshot undo',async t=>{
+  const f=setup(t);await f.run('init()');f.run(safetyBase);
+  await f.run("balSyncToBank('a')");await f.run("ST.tx[0].dsc='new';doUndo()");
+  assert.equal(f.run('ST.tx[0].dsc'),'new');
+});
+test('editing a description preserves imported amounts including fractions of a toman',async t=>{
+  const f=setup(t);await f.run('init()');f.run(safetyBase);
+  for(const amount of [101.7,0.1,15002.9,500]){
+    f.run(`ST.tx[0].a=${amount};edTx('early');document.getElementById('tdsc').value='edited'`);
+    await f.run('saveTx()');
+    assert.equal(f.run('ST.tx[0].dsc'),'edited');assert.equal(f.run('ST.tx[0].a'),amount);
+    assert.equal((await f.run("dbGet('state')")).tx[0].a,amount);
+  }
+  await f.run("edTx('early');document.getElementById('tamt').value='۱۲٫۵+۲٫۶';saveTx()");
+  assert.equal(f.run('ST.tx[0].a'),15.1);
+});
+test('bank reconciliation reopens after a backdated change even with a later correction',async t=>{
+  const f=setup(t);await f.run('init()');f.run(safetyBase);
+  await f.run("balSyncToBank('a')");
+  assert.equal(f.run('balIssues().length'),0);
+  f.run('ST.tx.shift()');
+  assert.equal(f.run("balIssues()[0]?.app"),800);
+  await f.run("balOk('a')");
+  f.run("ST.tx.push({id:'later',tp:'expense',accId:'a',a:45,y:1405,m:0,day:6})");
+  assert.equal(f.run('balIssues().length'),0);
+  f.run('ST.tx[0].a+=20');
+  assert.equal(f.run("balIssues()[0]?.diff"),-80);
+  f.run('ST.bankBal.a.ok=false;ST.tx[1].balanceCorrection=true');
+  assert.equal(f.run('balIssues().length'),1);
+  assert.match(f.run("accountCheckText('a')"),/تطبیق دوباره/);
+  f.run('openBalIssues()');
+  assert.doesNotMatch(f.w.document.getElementById('balm-body').textContent,/هم‌تراز کردن/);
+  await f.run("balSyncToBank('a')");
+  assert.equal(f.run('ST.tx.length'),2);
+});
+test('GitHub secrets without PIN are session only, with SHA support and no stale tab reuse',async t=>{
+  const f=setup(t);await f.run('init()');
+  await f.run("persistGhCfgObject({owner:'sample',repo:'demo',token:'fake-token',pass:'fake-pass'})");
+  f.run("saveGhLastSha('revision')");
+  assert.doesNotMatch(f.storage.get('srm_gh_cfg'),/fake-token|fake-pass/);
+  assert.equal(f.run('ghCfg().token'),'fake-token');
+  assert.equal(f.run('ghCfg().lastSha'),'revision');
+  const g=setup(t,undefined,f.storage);await g.boot();
+  assert.equal(g.run('ghOn()'),false);
+  await g.run("persistGhCfgObject({owner:'sample',repo:'other',token:'different',pass:'different'})");
+  assert.equal(f.run('ghOn()'),false);
+});
+test('disabling a PIN never writes decrypted GitHub credentials and locking clears inputs',async t=>{
+  const f=setup(t);await f.run('init()');
+  await f.run("persistGhCfgObject({owner:'sample',repo:'demo',token:'mock-token',pass:'mock-pass'})");
+  await f.run("document.getElementById('sec-pin1').value=document.getElementById('sec-pin2').value='1234';enablePinLock()");
+  assert.ok(f.run('ghRawCfg().enc'));
+  f.run('openGhModal();lockApp()');
+  assert.equal(f.w.document.getElementById('gh-pass').value,'');
+  assert.equal(f.w.document.getElementById('gh-token').value,'');
+  await f.run("document.getElementById('lockpin').value='1234';submitLockPin()");
+  f.w.confirm=()=>false;await f.run('disablePinLock()');assert.ok(f.run('ghRawCfg().enc'));
+  f.w.confirm=()=>true;await f.run('disablePinLock()');
+  assert.doesNotMatch(f.storage.get('srm_gh_cfg'),/mock-token|mock-pass/);
+  assert.equal(f.run('ghCfg().pass'),'mock-pass');
+});
+test('missing wrapping key cannot downgrade encrypted credentials',async t=>{
+  const f=setup(t);await f.boot();
+  f.run("ST.security={enabled:true};localStorage.setItem(GH_KEY,JSON.stringify({enc:{v:1},owner:'demo'}))");
+  const raw=f.storage.get('srm_gh_cfg');
+  await assert.rejects(f.run("persistGhCfgObject({token:'dummy',pass:'test'})"));
+  assert.equal(f.storage.get('srm_gh_cfg'),raw);
+});
+test('transfer description edits retain both fractional legs and leave P&L unchanged',async t=>{
+  const f=setup(t);await f.run('init()');
+  f.run(pair44+`ST.tx.forEach(t=>t.a=31.6);openTransfer('out');
+    document.getElementById('trans-from').value='a';document.getElementById('trans-to').value='b';
+    document.getElementById('trans-dsc').value='edited'`);
+  await f.run('doTransfer()');
+  assert.match(f.run("ST.tx[0].dsc"),/edited/);
+  assert.deepEqual(copy(f.run("[calcAccBalance('a'),calcAccBalance('b'),totals(ST.tx).e]")),[-31.6,31.6,0]);
+});
+test('legacy credentials remain recoverable until explicit PIN migration and SHA updates do not rewrite them',async t=>{
+  const f=setup(t);await f.run('init()');
+  const raw=JSON.stringify({owner:'example',repo:'demo',token:'old-token',pass:'old-pass',lastSha:'first'});
+  f.storage.set('srm_gh_cfg',raw);f.run("saveGhLastSha('next');openGhModal()");
+  assert.match(f.w.document.getElementById('gh-status').textContent,/بدون رمزنگاری/);
+  assert.equal(f.storage.get('srm_gh_cfg'),raw);
+  assert.doesNotMatch(f.storage.get('srm_gh_cfg_legacy_rev'),/old-token|old-pass/);
+  f.w.confirm=()=>false;await f.run('saveGhCfg()');assert.equal(f.storage.get('srm_gh_cfg'),raw);
+  await f.run("document.getElementById('sec-pin1').value=document.getElementById('sec-pin2').value='4567';enablePinLock()");
+  assert.doesNotMatch(f.storage.get('srm_gh_cfg'),/old-token|old-pass/);
+  assert.equal(f.run('ghCfg().lastSha'),'next');
+  assert.equal(f.storage.has('srm_gh_cfg_legacy_rev'),false);
+});
+test('bank review invalidates stale acknowledgements without changing transactions',async t=>{
+  const f=setup(t);await f.run('init()');f.run(safetyBase+'ST.bankBal.a.ok=true');
+  const tx=f.run('JSON.stringify(ST.tx)');
+  assert.equal(f.run('balIssues().length'),1);
+  await f.run("balOk('a')");assert.equal(f.run('balIssues().length'),0);
+  f.run('ST.accounts[0].initBalance+=500');
+  assert.equal(f.run('balIssues().length'),1);
+  assert.equal(f.run('JSON.stringify(ST.tx)'),tx);
+});

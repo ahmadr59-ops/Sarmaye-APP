@@ -851,3 +851,19 @@ test('relink requires an earlier unallocated payment in the same simple loan and
     assert.equal(el('open'),null,change);run('ST=snapshot');
   }
 });
+
+test('active debt without a schedule is unknown in liquidity, never zero',async t=>{
+  const {run,model}=fixture(t);
+  run("ST.wealth={monthly:300};ST.loans.push({id:'legacy',remaining:700,active:true})");
+  const data=await model.collect('summary',salt);
+  assert.equal(data.Valuation[1][4],true);
+  for(const row of data.Liquidity.slice(1))assert.deepEqual([row[3],row[5],row[6]],[null,null,null]);
+  run("ST.loans.at(-1).active=false");
+  assert.equal(run("Wealth.exportTables().Liquidity[4][3]"),250);
+});
+test('home discloses future book entries and unknown legacy principal',t=>{
+  const {run}=fixture(t);
+  run("NW_SHOW=true;ST.loans=[{id:'legacy',remaining:null,active:true}];post('later','income',100,'s1',{day:29});rDash()");
+  assert.match(run("document.getElementById('home-assets-total').textContent"),/نامشخص/);
+  assert.match(run("document.getElementById('cash-basis').textContent"),/شامل ثبت.*آینده/);
+});

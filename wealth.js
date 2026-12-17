@@ -262,17 +262,18 @@ const Wealth=(()=>{
     const adjustment=accounts.find(a=>a.adjustment!=null)?.adjustment??null;
     const future=ST.tx.some(t=>!reportRecorded(t));
     const dues=ST.loans.filter(l=>l.active!==false).flatMap(l=>loanDueItems(l).filter(s=>s.left>0));
-    const risk=ST.loans.some(l=>l.active!==false&&((l.historicalUnconfirmed||[]).length||loanInstallments(l.id).some(g=>!loanGroupAllocations(g).length)));
+    const missingSchedule=ST.loans.some(l=>l.active!==false&&!loanPlan(l).length);
+    const risk=missingSchedule||ST.loans.some(l=>l.active!==false&&((l.historicalUnconfirmed||[]).length||loanInstallments(l.id).some(g=>!loanGroupAllocations(g).length)));
     const unlinked=ST.tx.filter(t=>reportRecorded(t)&&!ST.accounts.some(a=>a.id===t.accId));
     const budget=ST.wealth?.monthly;
     const rows=days.slice(0,4).map(n=>{
       const due=dues.filter(s=>Date.parse(iso(s.y,s.m,s.day))<=Date.parse(day)+n*dayMs).reduce((a,s)=>a+s.left,0);
       const liquid=buckets.reduce((v,b,i)=>v+(days[i]<=n?b:0),0);
       const living=Number.isSafeInteger(budget)&&budget>=0?Math.ceil(budget*n/30):null;
-      return [n,cash,liquid,due,living,future?null:cash-due,future||living==null?null:cash+liquid-due-living];
+      return [n,cash,liquid,missingSchedule?null:due,living,future||risk?null:cash-due,future||risk||living==null?null:cash+liquid-due-living];
     });
     const property=propertyState(),incomplete=accounts.some(x=>x.invest&&(config(x.a.id).code||linked(x.a)&&x.book||x.a.bank==='سرمایه‌گذاری املاک')&&x.live==null);
-    return {property,incomplete,adjustment,accounts,priced,unpriced,estimated:priced&&!future&&!incomplete?assetsTotal()+delta:null,future,risk,rows,unlinked,day};
+    return {property,incomplete,adjustment,accounts,priced,unpriced,missingSchedule,estimated:priced&&!future&&!incomplete?assetsTotal()+delta:null,future,risk,rows,unlinked,day};
   }
   function exportTables(){
     const data=cache(),p=plan(data);
@@ -455,7 +456,7 @@ const Wealth=(()=>{
       ${row('در صف املاک / صرافی',fmt(ST.amlakOutbox?.length||0)+' / '+fmt(ST.sarafiOutbox?.length||0))}
       ${btn('deposits','تطبیق ودیعه‌ها')}${btn('amlak','بررسی اتصال املاک')+btn('sarafi','بررسی اتصال صرافی')}`);
     const alerts=[p.unpriced&&'بعضی حساب‌ها با ماندهٔ دفتر محاسبه می‌شوند. تاریخ ارزش‌گذاری را بررسی کنید.',sarafiDataInvalid&&'آخرین گزارش صرافی پذیرفته نشد. تاریخ و بهای تومانی خرج‌های ارزی را بررسی کنید.',p.incomplete&&'قیمت یا پوشش دارایی‌های انتخابی کامل نیست. برآورد کل متوقف شد.',
-      ST.amlakDep?.at&&Date.now()-ST.amlakDep.at>dayMs&&'گزارش املاک قدیمی است. ابتدا وضعیت را از املاک ارسال کنید.',p.adjustment&&'تعدیل تسویهٔ صرافی را بررسی کنید.',p.future&&'مانده شامل ثبت آینده است. پیش‌بینی متوقف شد.',p.risk&&'پرداخت‌های تخصیص‌نیافته یا سابقهٔ ناقص را با بانک تطبیق دهید.',
+      ST.amlakDep?.at&&Date.now()-ST.amlakDep.at>dayMs&&'گزارش املاک قدیمی است. ابتدا وضعیت را از املاک ارسال کنید.',p.adjustment&&'تعدیل تسویهٔ صرافی را بررسی کنید.',p.future&&'مانده شامل ثبت آینده است. پیش‌بینی متوقف شد.',p.missingSchedule?'برنامهٔ اقساط وام فعال ناقص است. پیش‌بینی تا تکمیل برنامه متوقف شد.':p.risk&&'پرداخت‌های تخصیص‌نیافته یا سابقهٔ ناقص را با بانک تطبیق دهید.',
       p.unlinked.length&&'تراکنش بدون حساب دارید. مانده‌ها نیاز به بررسی دارند.',hasUnknownLoanDebt()&&'اصل بعضی وام‌ها نامعلوم است. ارزش خالص قطعی نیست.',
       ST.tx.some(t=>t.nature==='pendingReceipt')&&'گردش بانکی تعیین‌تکلیف‌نشده دارید. بدهی و درآمد را بررسی کنید.',
       depMismatch()?'مبلغ ودیعه با املاک اختلاف دارد.':DepositReview.compare().different&&'تطبیق ودیعه به تفکیک ملک کامل نیست.'].filter(Boolean);
