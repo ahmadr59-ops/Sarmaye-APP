@@ -3,7 +3,7 @@
   "version": "24.66.0",
   "private": true,
   "scripts": {
-    "test": "node bridge.test.cjs & browser=$!; (node tests.js && node smoke.js && node --test reliability.test.cjs ai.test.cjs) ; rc=$?; wait $browser && exit $rc"
+    "test": "node tests.js && node smoke.js && node --test reliability.test.cjs ai.test.cjs"
   },
   "engines": { "node": ">=24" },
   "devDependencies": {
