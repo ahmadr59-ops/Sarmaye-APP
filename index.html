@@ -8759,7 +8759,7 @@ const Suite=(()=>{
  function message(e){
    if(['DataCloneError','QuotaExceededError','InvalidStateError','TransactionInactiveError'].includes(e?.name))return storageMessage;
    if(e?.name==='AbortError'||e?.name==='TimeoutError')return 'زمان پاسخ GitHub تمام شد. اینترنت را بررسی کنید و دوباره بزنید.';
-   if(e?.name==='TypeError'||navigator.onLine===false)return 'ارتباط با GitHub برقرار نشد. اینترنت و دسترسی به GitHub را بررسی کنید و دوباره بزنید.';
+   if(e?.name==='TypeError')return 'ارتباط با GitHub برقرار نشد. اینترنت و دسترسی به GitHub را بررسی کنید و دوباره بزنید.';
    if(e?.name==='OperationError'||e?.name==='DataError')return 'باز کردن فایل رمزدار ممکن نشد. کد سبد و مخزن را بررسی کنید.';
    return e?.name==='Error'&&/[\u0600-\u06ff]/.test(e.message)?e.message:'اتصال تأیید نشد. تنظیمات GitHub و کد سبد را بررسی کنید.';
  }
@@ -8825,7 +8825,6 @@ const Suite=(()=>{
      if(!loaded){progress('بررسی حافظهٔ دستگاه…');await load();}
      if(link)return;
      if(!loaded)throw Error(storageMessage);
-     if(navigator.onLine===false)throw Error('ارتباط با اینترنت قطع است. پس از اتصال دوباره بزنید.');
      const next={...await CostLink.derive('P1-'+token.slice(3)),dest};
      progress('بررسی مخزن خصوصی و دریافت فهرست املاک…');
      const first=await CostLink.read(channel(next,peer));
