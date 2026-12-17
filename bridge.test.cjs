@@ -1,3 +1,4 @@
+const assert=require('node:assert/strict');
 const {execFileSync:cmd,spawn}=require('node:child_process');
 const fs=require('node:fs'),os=require('node:os'),path=require('node:path');
 if(process.env.GITHUB_EVENT_NAME!=='push'||process.env.GITHUB_REF_NAME!=='fix/portfolio-pairing-24.66.1')process.exit(0);
