@@ -820,7 +820,7 @@ html[data-theme="dark"] #bch .part-durable,html[data-theme="dark"] #trend-legend
     <button class="tb" id="be" onclick="styp('expense')"><svg viewBox="0 0 24 24"><path d="M12 5v14M5 12l7 7 7-7"/></svg>هزینه</button>
   </div>
   <div class="fg"><label>دسته‌بندی</label><select id="tcat" onchange="tAmlakUI()"></select></div>
-  <label id="tamlakw" style="display:none;align-items:center;gap:8px;font-size:13px;margin:-4px 2px 12px"><input type="checkbox" id="tamlak" style="width:18px;height:18px"> ارسال به «املاک» (پرداخت اجارهٔ مستأجر)</label>
+  <label id="tamlakw" style="display:none;align-items:center;gap:8px;font-size:13px;margin:-4px 2px 12px"><input type="checkbox" id="tamlak" style="width:18px;height:18px"> صف اجاره · پس از اتصال سبد ملک را انتخاب کنید</label>
   <div id="tamlaksent" style="display:none;font-size:12.5px;color:var(--gr);font-weight:700;margin:-4px 2px 12px">✓ این واریز قبلاً به «املاک» ارسال شده است</div>
   <div class="fg"><label for="tamt">مبلغ (تومان)</label><input type="text" id="tamt" inputmode="numeric" autocomplete="off" placeholder="مثال: ۵٬۰۰۰٬۰۰۰" oninput="txmAmtInput(this)" onkeydown="if(event.key==='='||event.key==='Enter'){event.preventDefault();txmCommitExpr();}">
     <div id="tamt-words" style="font-size:12px;color:var(--t3);margin-top:4px;min-height:18px"></div>
@@ -880,11 +880,11 @@ html[data-theme="dark"] #bch .part-durable,html[data-theme="dark"] #trend-legend
     <button type="button" class="qchip" id="qa-k-eq" aria-label="مساوی" onmousedown="event.preventDefault()" onclick="qaCommitExpr()">＝</button>
   </div>
   <div class="fg" id="qa-catw"><label>دسته</label><div id="qa-chips" class="ux-chips"></div><select id="qa-cat" onchange="qaCatPick(this.value)"></select></div>
-  <label id="qa-amlakw" style="display:none;align-items:center;gap:8px;font-size:13px;margin:-4px 2px 12px"><input type="checkbox" id="qa-amlak" style="width:18px;height:18px"> ارسال به «املاک» (پرداخت اجارهٔ مستأجر)</label>
+  <label id="qa-amlakw" style="display:none;align-items:center;gap:8px;font-size:13px;margin:-4px 2px 12px"><input type="checkbox" id="qa-amlak" style="width:18px;height:18px"> صف اجاره · پس از اتصال سبد ملک را انتخاب کنید</label>
   <div id="qa-depw" style="display:none">
     <div style="display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-bottom:10px"><button type="button" class="qchip" id="qa-dep-in" onclick="qaDepDir('in')">⬇️ دریافت از مستأجر</button><button type="button" class="qchip" id="qa-dep-out" onclick="qaDepDir('out')">⬆️ بازگرداندن به مستأجر</button></div>
     <div style="font-size:12px;color:var(--t2);line-height:1.8;margin:-2px 2px 10px">ودیعه درآمد یا هزینه نیست: موجودی حساب و «بدهی ودیعه» با هم تغییر می‌کنند و خالص دارایی ثابت می‌ماند.</div>
-    <label style="display:flex;align-items:center;gap:8px;font-size:13px;margin:0 2px 12px"><input type="checkbox" id="qa-dep-amlak" style="width:18px;height:18px"> ارسال به «املاک»</label>
+    <label style="display:flex;align-items:center;gap:8px;font-size:13px;margin:0 2px 12px"><input type="checkbox" id="qa-dep-amlak" style="width:18px;height:18px"> صف ودیعه · پس از اتصال سبد ملک را انتخاب کنید</label>
   </div>
   <div class="fg" id="qa-accw"><label>حساب</label><select id="qa-acc"></select></div>
   <div id="qa-trw" style="display:none">
@@ -2878,6 +2878,7 @@ function useKey(t){return t.expenseUse==='durable'?'durable':'current';}
 function expenseParts(rows){const out={current:0,durable:0};for(const t of rows)if(t.tp==='expense'&&isPnL(t))out[useKey(t)]+=t.a;return out;}
 function expenseUseName(t){return useKey(t)==='durable'?'خرید بادوام':'هزینهٔ جاری';}
 function openTx(){
+  document.getElementById('t-house')?.remove?.();
   txLock(false);etx=null;document.getElementById('t-use').value='current';document.getElementById('tx-src').innerHTML='';
   document.getElementById('txmt').textContent='تراکنش جدید';
   document.getElementById('tamt').value='';document.getElementById('tdsc').value='';txmWords();
@@ -2891,6 +2892,7 @@ function openTx(){
   document.getElementById('txm').classList.add('on');
 }
 function edTx(id){
+  document.getElementById('t-house')?.remove?.();
   const t=ST.tx.find(x=>x.id===id);if(!t)return;
   if(t.transferFeeFor){const l=ST.tx.find(x=>x.transferId===t.transferFeeFor);if(l)openTransfer(l.id);else ntf('انتقال مرتبط پیدا نشد');return;}
   if(internalLeg(t)){openTransfer(t.id);return;}
@@ -2926,10 +2928,11 @@ function tAmlakUI(){
 function styp(tp){
   txtp=tp;const orig=etx&&ST.tx.find(x=>x.id===etx);
   document.getElementById('t-use-wrap').hidden=tp!=='expense'||!!(orig&&(!isPnL(orig)||orig.sfSpend));
-  tAmlakUI();
+
   document.getElementById('bi').className='tb'+(tp==='income'?' ti':'');
   document.getElementById('be').className='tb'+(tp==='expense'?' te':'');
   fillCat('tcat',tp);
+  tAmlakUI();
 }
 async function saveTx(){
   const rawAmt=document.getElementById('tamt').value,normA=normAmtExpr(rawAmt);
@@ -3008,6 +3011,7 @@ async function delTx(){
   if(internalLeg(delObj)){etrans=etx;return delTransfer();}
   if(delObj?.transferFeeFor){ntf('کارمزد را از جزئیات انتقال اصلاح کنید');return;}
   if(delObj&&delObj.sfSpend){ntf('⚠️ این هزینه از «صرافی» آمده؛ آن را در صرافی حذف کنید');return;}
+  ST.amlakOutbox=ST.amlakOutbox.filter(x=>x.sourceTxId!==etx);
   ST.tx=ST.tx.filter(t=>t.id!==etx);
   if(delObj&&delObj.isRent){
     const rp=(ST.rentPayments||[]).find(p=>p.txId===delObj.id);
@@ -4002,7 +4006,7 @@ function renderSmsQueue(){
     <div class="fg"><label>سال</label><select id="smsq-yr" onchange="smsReviewFieldsChanged()">${YEAR_OPTS()}</select></div>
   </div>
   <div class="fg" id="smsq-use-wrap"><label for="smsq-use">نوع هزینه</label><select id="smsq-use"><option value="current">هزینهٔ جاری</option><option value="durable">خرید بادوام (مثل لپ‌تاپ یا یخچال)</option></select></div><div class="fg"><label>توضیحات (اختیاری)</label><input id="smsq-dsc" type="text" value="${esc(p.party||'')}" oninput="renderInputTagChips('smsq-tag-chips','smsq-dsc')"><div id="smsq-tag-chips" class="ux-chips" style="margin-top:6px"></div></div>
-  </details><label id="smsq-amlakw" style="display:none;align-items:center;gap:8px;font-size:13px;margin:4px 0 10px"><input type="checkbox" id="smsq-amlak" style="width:18px;height:18px"> این واریز، اجارهٔ یک ملک است (ارسال به «املاک»)</label>
+  </details><label id="smsq-amlakw" style="display:none;align-items:center;gap:8px;font-size:13px;margin:4px 0 10px"><input type="checkbox" id="smsq-amlak" style="width:18px;height:18px"> این واریز، اجارهٔ یک ملک است (صف تا تعیین ملک)</label>
   <label id="smsq-depw" style="display:none;align-items:center;gap:8px;font-size:13px;margin:4px 0 10px"><input type="checkbox" id="smsq-dep-amlak" style="width:18px;height:18px"> به صف تطبیق املاک اضافه شود (برای قرارداد مستأجر)</label>
   <div style="display:none" id="smsq-depnote"></div>
   <div id="smsq-dupe" style="font-size:12.5px;margin:2px 0 8px"></div>
@@ -4897,6 +4901,7 @@ function buildHomeTodoRows(t=today(),fromNotif=false){
   recurringHomeTasks(rows,t);
   if(fromNotif){for(let i=recStart;i<rows.length;i++)rows[i]=rows[i].replace(/onclick="/g,`onclick="cls('notifpanel');`);}
   const issue=ghOn()?localStorage.getItem(GH_ISSUE):null;
+  if(ghOn()&&!ghCfg().pass)R('🛡️','برای ادامهٔ پشتیبان GitHub رمز تعیین کنید','openGhModal()','تنظیم رمز','var(--am)');
   if(issue==='conflict')R('⚠️','نسخهٔ GitHub متفاوت است','openGhModal()','بررسی نسخه‌ها','var(--rd)');
   else if(issue==='failed')R('🛡️','پشتیبان‌گیری GitHub انجام نشد','ghBackup(false)','تلاش مجدد','var(--am)');
   else if(fileBackupDue())R('🛡️',getLastBackupTs()?'تغییرات جدید پشتیبان ندارند':'اولین پشتیبان را بسازید','openProtection()','پشتیبان');
@@ -8609,7 +8614,9 @@ const BookPort=(()=>{
  async function receive(d,at){
    if(!Array.isArray(d.props)||new Set(d.props.map(p=>p.id)).size!==d.props.length||d.props.some(p=>!safe(p.id)||typeof p.name!=='string'||!(p.share>0&&p.share<=100)||!Array.isArray(p.history))||
      !Array.isArray(d.ack)||d.ack.some(([id,k])=>!safe(id)||!['matched','ignored','conflict'].includes(k)))throw Error('فهرست ملک‌ها معتبر نیست');
-   if(d.status)await acceptPropertyStatus({...d.status,at,v:1});
+   if(d.status&&at>(ST.amlakDep?.at||0)){
+     if(!await acceptPropertyStatus({...d.status,at,v:1}))throw Error('گزارش ارزش یا ودیعه پذیرفته نشد');
+   }else if(d.status)return;
    else if(ST.amlakDep?.at&&!ST.amlakDep.incomplete){ST.amlakDep.incomplete=true;ST.amlakDep.portfolio=null;await sv();rDash();}
  }
  async function sent(out){
@@ -8629,7 +8636,9 @@ const BookPort=(()=>{
    ${pending.length?'<p>برای ارسال صف قبلی، تراکنش را ویرایش و ملک را انتخاب کنید.</p>':''}`;
  }
  function mount(id,tp,orig){
-   el(id+'-house')?.remove?.();
+   const oldForm=el(id+'-house');
+   if(id==='t'&&oldForm?.dataset?.key===tp+'_'+(orig?.id||'')&&Suite.current()){el('tamlakw').style.display='none';return;}
+   oldForm?.remove?.();
    const dep=tp==='deposit'||orig?.nature==='deposit';
    const anchor=el(id==='t'?'tamlakw':id+'-amlakw');
    if(!anchor||!Suite.current()||!['income','expense','deposit'].includes(tp)||orig&&(orig.contractId||orig.sfSpend||orig.isOpening||orig.loanId||orig.isTransfer||orig.transferFeeFor))return;
@@ -8654,6 +8663,7 @@ const BookPort=(()=>{
      <label id="${id}-custom">سهم من (تومان)<input id="${id}-mine" inputmode="numeric" value="${esc(String(b?.mine??''))}"></label>
      <small>کل مبلغ از حساب کم می‌شود. فقط سهم من در بازده ملک منظور می‌شود. باقیمانده برای پیگیری از شریک است.</small></div>`:'<small>ثبت قطعی پس از انتخاب قرارداد در املاک است.</small>'}
     ${Suite.failed()||Date.now()-Suite.current().remoteAt>86400000?'<small>فهرست را از بیشتر ← املاک به‌روز کنید.</small>':''}</div>`);
+   el(id+'-house').dataset.key=tp+'_'+(orig?.id||'');
    toggle(id);
  }
  function toggle(id){
@@ -8663,6 +8673,8 @@ const BookPort=(()=>{
  }
  function apply(t,id,orig){
    const pid=el(id+'-pid')?.value;
+   if(orig?.home&&orig.tp!==t.tp){ntf('ابتدا ارتباط ملک را جداگانه حذف کنید');return false;}
+   if(t.home&&pid==null&&t.home.mode==='custom'&&t.a<t.home.mine){ntf('مبلغ از سهم قبلی کمتر است. اتصال ملک را بررسی کنید');return false;}
    if(pid==null)return true;
    if(!pid){
      if(t.home){
@@ -8696,7 +8708,9 @@ const BookPort=(()=>{
    const p=props().find(x=>x.id===b.pid);
    let desc='';
    if(b.id){
-     const k=Suite.current()?.data?.ack.find(x=>x[0]===b.id)?.[1];
+     const ack=Suite.current()?.data?.ack.find(x=>x[0]===b.id);
+     const signature=[b.pid,b.kind,t.tp==='income'?'in':'out',t.a,t.y,t.m,t.day].join('|');
+     const k=ack?.[1]==='matched'&&ack[2]!==signature?'conflict':ack?.[1];
      desc=ST.amlakOutbox.some(x=>x.id===b.id)?'در صف ارسال':({matched:'در قرارداد ثبت شد',ignored:'نادیده گرفته شد',conflict:'مغایرت · قرارداد را بررسی کنید'})[k]||'منتظر تطبیق در املاک';
    }else{
      try{const [m,r]=part(t,p);desc=(b.kind==='cap'?'بازسازی':'جاری')+' · سهم من '+nf(m)+(r?' · پرداخت برای شریک '+nf(r)+' تومان · تسویه نامشخص':'');}
@@ -8732,7 +8746,7 @@ const Suite=(()=>{
     <div>${BookPort.summary(link)}</div>
     <button type="button" class="btn btns" onclick="Suite.sync(true)" ${busy?'disabled':''}>به‌روزرسانی دوطرفه</button>
     <button type="button" class="btn btns" onclick="Suite.off()" ${busy?'disabled':''}>قطع اتصال سبد در این دستگاه</button>`:
-    `<p>یک مخزن خصوصی GitHub در هر دو اپ تنظیم کنید. با اجازهٔ شما، نام کوتاه، سهم و تغییرات ملک‌ها، جمع ودیعه، وضعیت تطبیق و تراکنش‌های انتخابی رمزگذاری می‌شوند. نام مستأجر، نشانی، حساب و پیامک منتقل نمی‌شوند. از نام غیرحساس استفاده کنید.</p>
+    `<p>یک مخزن خصوصی GitHub در هر دو اپ تنظیم کنید. با اجازهٔ شما، نام کوتاه یا در نبود آن نام ملک، سهم و تغییرات ملک‌ها، جمع ودیعه، وضعیت تطبیق و تراکنش‌های انتخابی رمزگذاری می‌شوند. نام مستأجر، نشانی، حساب و پیامک منتقل نمی‌شوند. از نام غیرحساس استفاده کنید.</p>
     ${owner?'':'<input id="book-key" aria-label="کد سبد از املاک" placeholder="C1-…" type="password" autocomplete="off" dir="ltr">'}
     <button type="button" class="btn btns" onclick="Suite.pair()" ${busy?'disabled':''}>${owner?'ساخت کد سبد برای سرمایه':'اتصال با کد سبد از املاک'}</button>`}
     ${code?`<p>کد محرمانه را اکنون در سرمایه ← بیشتر ← املاک وارد کنید. بعد از بستن، دوباره نشان داده نمی‌شود.</p>
@@ -8758,6 +8772,7 @@ const Suite=(()=>{
    try{
      const next={...await CostLink.derive('P1-'+token.slice(3)),dest};
      const first=await CostLink.read(channel(next,peer));
+     if(!owner&&first&&(first.rows?.[0]?.side!=='catalog'||first.rows[0].v!==2))throw Error('کد یا نسخهٔ فهرست معتبر نیست');
      if(!owner&&!first)throw Error('فهرست پیدا نشد. مخزن و کد را بررسی کنید');
      if(await CostLink.read(channel(next,side)))throw Error('این کد دستگاه فرستنده دارد. برای تغییر دستگاه ابتدا ارتباط قبلی را قطع و کد جدید بسازید');
      if(!BookPort.live()||dest!==CostLink.destination())throw Error('اتصال تغییر کرد');
@@ -8773,7 +8788,7 @@ const Suite=(()=>{
  async function sync(manual=false){
    if(!link)return false;
    if(busy){again=true;return false;}
-   if(!manual&&document.hidden)return false;
+   if(!manual&&(document.hidden||!BookPort.live()))return false;
    busy=true;paint();
    const l=link,guard=()=>{if(!BookPort.live()||CostLink.destination()!==l.dest||l!==link)throw Error('اتصال یا دفتر تغییر کرده است');};
    try{

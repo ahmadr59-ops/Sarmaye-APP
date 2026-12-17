@@ -1597,3 +1597,13 @@ test('Bank balance reconciliation v24.60: suppresses minor/queued/corrected nois
  assert.equal(d.getElementById('balm').classList.contains('on'),false);
  assert.equal(d.querySelectorAll('button button').length,0);
 });
+
+
+test('GitHub backup enforces both a password and verified private destination before writing',async t=>{
+  const f=setup(t);await f.boot();let writes=0;
+  f.w.blocked=async(path,o)=>{if(o.method==='PUT')writes++;return path?{ok:false,status:404}:{ok:true,json:async()=>({private:false,full_name:'test/test'})}};
+  f.run("ghFetch=blocked;localStorage.setItem(GH_KEY,JSON.stringify({owner:'test',repo:'test',token:'fake'}));ST.tx=[{id:'t',tp:'income',a:1,cat:'s1',day:1,m:0,y:1405}]");
+  assert.equal(await f.run('ghBackup(false)'),false);
+  f.run("localStorage.setItem(GH_KEY,JSON.stringify({owner:'test',repo:'test',token:'fake',pass:'test-only'}))");
+  assert.equal(await f.run('ghBackup(false)'),false);assert.equal(writes,0);
+});
