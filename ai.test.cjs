@@ -773,3 +773,81 @@ test('loan audit round trips through private Sheets, removes old links, fails cl
   assert.ok(!summary.LoanPayments&&!summary.LoanAllocations&&!summary.Transactions);
   assert.deepEqual(copy(summary.Loans),copy(changed.Loans));assert.equal(server.creates,1);
 });
+
+function relinkFixture(t){
+  const f=fixture(t),{run,w}=f;
+  run(`
+    ghSchedule=()=>{};ST.tx=[];ST.bankBal={'secret-B':{ok:true,d:{y:1405,m:8,d:1},bal:0,delta:0}};
+    ST.accounts[1].kind='bank';ST.accounts[1].bank='demo';ST.accounts[1].archived=false;
+    const trial=ST.loans[1];ST.loans=[trial];
+    Object.assign(trial,{n:'demo',totalInstallments:6,installmentCount:4,
+      schedule:[4,4,5,6].map((m,i)=>({id:'due'+i,number:i+3,day:9,m,y:1405,a:400,interest:0}))});
+    post('real','expense',400,'loan',{loanId:trial.id,installmentId:'earlier',nature:'loanPrincipal',day:9,m:3,smsHash:'secret-hash'});
+    postLoanPayment(trial,400,0,{y:1405,m:4,d:2},'secret-B',[{dueId:'due0',a:400}]);
+    postLoanPayment(trial,425,0,{y:1405,m:4,d:2},'secret-B',[{dueId:'due1',a:400},{dueId:'due2',a:25}]);
+    postLoanPayment(trial,375,0,{y:1405,m:5,d:4},'secret-A',[{dueId:'due2',a:375}]);
+    post('adjust','expense',50,'other',{nature:'revaluation',accId:'secret-B'});
+    validateLoanSchedules(ST);openLoanSchedule(trial.id);
+  `);
+  const el=k=>w.document.getElementById('relink-'+k);
+  function choose(){
+    assert.ok(el('open'));run('LoanRelink.open()');
+    assert.equal(el('extra').options.length,2);
+    el('extra').value='0';el('extra').onchange();
+    el('real').value='0';el('real').onchange();
+    assert.equal(el('date').checked,false);
+    assert.match(el('preview').textContent,/تعدیل مانده/);
+  }
+  return {...f,el,choose};
+}
+test('relink replaces only the extra debit, retains split coverage and real payment, persists, exports and undoes',async t=>{
+  const {run,el,choose,model}=relinkFixture(t);
+  await run('openDB()');
+  const original=run('JSON.stringify([ST.loans,ST.tx,ST.bankBal])');
+  const before=run("calcAccBalance('secret-B')"),other=run("calcAccBalance('secret-A')");
+  choose();el('date').checked=true;
+  const commit=el('save').onclick;
+  await Promise.all([commit(),commit()]);
+  assert.ok(el('undo'),el('error')?.textContent);
+  assert.equal(run("calcAccBalance('secret-B')"),before+400);
+  assert.equal(run("calcAccBalance('secret-A')"),other);
+  assert.equal(run("ST.bankBal['secret-B'].ok"),false);
+  assert.equal(run("ST.tx.find(x=>x.id==='secret-real').smsHash"),'secret-hash');
+  const stored=await run("dbGet('state')");
+  assert.equal(stored.tx.length,4);assert.equal(stored.loans[0].schedule[0].m,3);
+  assert.equal(stored.tx.find(x=>x.id==='secret-adjust').a,50);
+  run('validateBackup(ST)');
+  const data=await model.collect('full',salt),loan=auditRows(data.Loans)[0];
+  assert.deepEqual([loan.app_paid,loan.open_dues,loan.scheduled_left,loan.payment_amount,loan.matching_due_rows,loan.unallocated_count],[5,1,400,1200,0,0]);
+  assert.deepEqual(auditRows(data.LoanAllocations).map(x=>x.amount).sort((a,b)=>a-b),[25,375,400,400]);
+  assert.doesNotMatch(JSON.stringify(data),/secret/);
+  await el('undo').onclick();
+  assert.equal(run('JSON.stringify([ST.loans,ST.tx,ST.bankBal])'),original);
+  assert.equal((await run("dbGet('state')")).tx.length,5);
+});
+test('relink cancels safely, refuses stale previews and rolls back a failed save',async t=>{
+  const {run,el,choose,w}=relinkFixture(t);
+  choose();w.confirm=()=>false;
+  const before=run('JSON.stringify(ST)');
+  await el('save').onclick();assert.equal(run('JSON.stringify(ST)'),before);
+  w.confirm=()=>true;
+  run('ST.tx[0].day++');await el('save').onclick();
+  assert.match(el('error').textContent,/تغییر/);
+  run('ST.tx[0].day--;sv=async()=>{throw Error("disk")}');
+  await el('save').onclick();assert.match(el('error').textContent,/ذخیره نشد/);
+  assert.equal(run('JSON.stringify(ST)'),before);assert.equal(run('loanBusy'),false);
+});
+test('relink preserves due date by default and cannot undo over another change',async t=>{
+  const {run,el,choose}=relinkFixture(t);
+  choose();await el('save').onclick();
+  assert.equal(run('ST.loans[0].schedule[0].m'),4);
+  run('ST.tx[0].day++');await el('undo').onclick();
+  assert.match(el('error').textContent,/تغییر/);assert.equal(run('ST.tx.length'),4);
+});
+test('relink requires an earlier unallocated payment in the same simple loan and one fully allocated unsplit debit',t=>{
+  const {run,el}=relinkFixture(t);
+  for(const change of ["ST.tx[0].loanId='another'","ST.tx[0].a--","ST.tx[0].m=5","ST.tx[1].nature='loanPrincipal'","ST.tx[1].isTransfer=true","ST.tx[1].a--","ST.tx[0].dueAllocations=[{dueId:'due3',a:400}]"]){
+    run("var snapshot=structuredClone(ST);"+change+";renderLoanSchedule()");
+    assert.equal(el('open'),null,change);run('ST=snapshot');
+  }
+});
