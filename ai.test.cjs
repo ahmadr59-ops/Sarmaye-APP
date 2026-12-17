@@ -441,9 +441,9 @@ test('a single investment can be repriced by the complete dated Amlak stake, nev
   const {run,w,model}=fixture(t);
   const a={count:2,covered:2,oldest:'2026-10-01',value:9000,stale:0,private:'secret-tenant'};
   const st={at:Date.now(),v:1,deposits:300,portfolio:a};
-  w.fake=async()=>({ok:true,json:async()=>({content:Buffer.from(JSON.stringify(st)).toString('base64')})});
+  w.stFixture=st;w.fake=async()=>({ok:true,json:async()=>({content:Buffer.from(JSON.stringify(st)).toString('base64')})});
   run("ghOn=()=>true;ghSchedule=()=>{};ghFetch=fake;rDash=()=>{}");
-  assert.ok(await run('amlakDepSync()'));
+  assert.ok(await run('acceptPropertyStatus(stFixture)'));
   assert.equal(run("Wealth.exportTables().Valuation[1][1]"),null);
   run("ST.wealth={positions:[{id:'secret-B',code:'PROPERTY',band:31}]}");
   const data=await model.collect('full',salt);
@@ -453,7 +453,7 @@ test('a single investment can be repriced by the complete dated Amlak stake, nev
   assert.equal(data.Liquidity[4][2],0);
   assert.doesNotMatch(JSON.stringify(data),/secret-tenant/);
   st.at++;a.count++;
-  assert.ok(await run('amlakDepSync()'));
+  assert.ok(await run('acceptPropertyStatus(stFixture)'));
   assert.equal(run('Wealth.exportTables().Valuation[1][1]'),null);
   run("ST.amlakDep.portfolio.count=2;ST.amlakDep.portfolio.oldest='2026-09-16'");
   assert.equal(run('Wealth.exportTables().Valuation[1][1]'),null);
