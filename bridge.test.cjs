@@ -16,6 +16,12 @@ try{
  for (const test of ['regression','investment','portfolio']){
    if(fs.existsSync(path.join(a,'tests',test+'.cjs')))cmd(process.execPath,['tests/'+test+'.cjs'],{cwd:a,env,stdio:'inherit',timeout:110000});
  }
- cmd(path.join(dir,'node_modules','.bin','playwright'),['install','--with-deps','webkit'],opts);
- cmd(process.execPath,['tests/portfolio.cjs'],{cwd:a,env:{...env,WEBKIT:'1'},stdio:'inherit',timeout:110000});
+ // Use a matching WebKit distribution on new GitHub-hosted Ubuntu runners.
+ const clean=path.join(dir,'web');fs.mkdirSync(clean);
+ for(const [src,dst] of [[a,'Amlak-APP'],[process.cwd(),'Sarmaye-APP']]){
+   const to=path.join(clean,dst);fs.mkdirSync(to);
+   for(const f of fs.readdirSync(src))if(/^[^./]+[.](js|html|woff2|ttf|png|json)$/.test(f))fs.copyFileSync(path.join(src,f),path.join(to,f));
+ }
+ fs.copyFileSync(path.join(a,'tests','portfolio.cjs'),path.join(clean,'portfolio.cjs'));
+ cmd('docker',['run','--rm','--network=none','--shm-size=1gb','-e','WEBKIT=1','-v',clean+':/run-test:ro','-v',path.join(dir,'node_modules')+':/node_modules:ro','-w','/run-test','mcr.microsoft.com/playwright:v1.56.1-noble','bash','-c','python3 -m http.server 8250 --bind 127.0.0.1 >/dev/null 2>&1 & sleep 1; node portfolio.cjs'],{...opts,timeout:210000});
 }finally{server.kill();}
