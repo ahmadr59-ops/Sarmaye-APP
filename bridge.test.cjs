@@ -6,7 +6,7 @@ const opts={cwd:dir,stdio:'inherit'};
 const a=path.join(dir,'Amlak-APP');
 cmd('npm',['install','--ignore-scripts','--no-save','--no-audit','--prefix',dir,'playwright@1.56.1'],opts);
 cmd('git',['init','-q',a],opts);
-cmd('git',['-C',a,'fetch','--depth=1','https://github.com/ahmadr59-ops/Amlak-APP.git','bf9c999aeab6910dfef31c77a69c92d80b6caa09'],opts);
+cmd('git',['-C',a,'fetch','--depth=1','https://github.com/ahmadr59-ops/Amlak-APP.git','22838efc8ba464ad5282d4e1f656ba14b2fd3ef1'],opts);
 cmd('git',['-C',a,'checkout','-q','FETCH_HEAD'],opts);
 fs.symlinkSync(process.cwd(),path.join(dir,'Sarmaye-APP'));
 const server=spawn('python3',['-m','http.server','8250','--bind','127.0.0.1'],{cwd:dir,stdio:'ignore'});
