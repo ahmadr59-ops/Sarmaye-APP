@@ -56,6 +56,60 @@ const SarmayeModel = (() => {
     return n;
   }
   const optional = (n,where)=> n==null ? null : number(n,where);
+  // Use exactly the groups and active allocations shown by the app. A receipt can
+  // contain two postings, cover several dues, or predate this schedule entirely.
+  function appendLoan(tables,id,l,where,asOf){
+    const key=id('l',l.id), simple=isSimpleLoan(l), dues=loanDueItems(l);
+    const dueKey=d=>id('d',JSON.stringify([l.id,d]));
+    const matchKey=d=>[d.y,d.m,d.day,d.a].join('/');
+    const matches=new Map(), applied=new Map();
+    for(const d of dues)matches.set(matchKey(d),(matches.get(matchKey(d))||0)+1);
+    const payments=loanInstallments(l.id);
+    let recorded=0,amount=0,unassigned=0,unassignedAmount=0,withoutDue=0,excluded=0;
+    for(const g of payments){
+      const links=loanGroupAllocations(g), total=loanGroupAmount(g);
+      if(!links.length)withoutDue++;
+      // Dues reflect the plan including future postings. Cash rows follow Transactions.
+      if(!g.rows.every(t=>reportRecorded(t))){excluded++;continue;}
+      const sameDate=g.rows.every(t=>t.y===g.y&&t.m===g.m&&t.day===g.day);
+      const sameAccount=g.rows.every(t=>t.accId===g.accId);
+      const prior=g.rows.some(t=>Array.isArray(t.priorDueAllocations)&&t.priorDueAllocations.length);
+      recorded++;amount+=total;
+      if(!links.length){unassigned++;unassignedAmount+=total;}
+      if(tables.LoanPayments){
+        const payment=id('p',g.id);
+        const split=g.unsplit===0;
+        tables.LoanPayments.push([key,payment,...(sameDate?date(g.y,g.m,g.day,where):[null,null]),
+          sameAccount?id('a',g.accId):null,total,split||g.principal?g.principal:null,
+          split||g.interest?g.interest:null,g.unsplit,g.rows.length,links.length,sum(links),
+          links.length?'allocated':prior?'prior_plan':'unallocated',
+          !sameDate||!sameAccount||sum(g.rows)!==total||(!split&&!!(g.principal||g.interest))]);
+        for(const a of links)tables.LoanAllocations.push([key,payment,dueKey(a.dueId),a.a]);
+      }
+      for(const a of links)applied.set(a.dueId,(applied.get(a.dueId)||0)+a.a);
+    }
+    const progress=loanProgress(l), principal=confirmedPrincipal(l);
+    const paid=dues.filter(s=>!s.left).length, hasPlan=dues.length>0;
+    let pastDue=0,similar=0;
+    for(const [i,s] of dues.entries()){
+      const dt=date(s.y,s.m,s.day,where+'، سررسید');
+      const overdue=s.left>0&&dt[0]<asOf[0], match=matches.get(matchKey(s))>1;
+      if(overdue)pastDue++;
+      if(match)similar++;
+      tables.Dues.push([key,dueKey(s.id),...dt,s.a,s.paid,s.left,s.status,simple?null:s.interest,
+        i+1,s.number??null,match,overdue,applied.get(s.id)||0]);
+    }
+    const received=simple&&l.receivedDate;
+    tables.Loans.push([key,simple?'simple':'principal',l.active!==false,simple?principal?.value??null:(l.remaining??null),
+      optional(l.inst,where),optional(l.paidBefore,where),l.historicalUnconfirmed?.length||0,
+      hasPlan?paid:null,hasPlan?progress.remaining:null,hasPlan?dues.reduce((a,s)=>a+s.left,0):null,
+      withoutDue,principal?new Date(l.bankPrincipal.at).toISOString():null,
+      simple?l.totalInstallments??null:null,hasPlan?dues.length:null,
+      hasPlan?progress.total:null,hasPlan?progress.paid:null,progress.knownHistory,
+      hasPlan?dues.filter(d=>d.status==='partial').length:null,hasPlan?pastDue:null,hasPlan?similar:null,
+      recorded,amount,unassigned,unassignedAmount,excluded,simple?l.receivedAmount??null:null,
+      ...(received?date(received.y,received.m,received.d,where):[null,null])]);
+  }
   function collect(scope, salt){
     check(['summary','full'].includes(scope) && ST.schemaVersion===2 && SCHEMA_VERSION===2,'schema');
     const full=scope==='full', now=todayYMD(), end=now.y*12+now.m;
@@ -95,13 +149,19 @@ const SarmayeModel = (() => {
     const tables={
       Monthly:[['jalali_month','coverage','income','current','durable','expense','surplus','principal','interest_in_expense','unsplit','after_installments','cash_in','cash_out','cash_net','invest_in','invest_out','revaluation','unresolved_invest','assets_observed']],
       Position:[['as_of_j','as_of_g','cash_bank','investments','assets','known_loan_principal','deposits','known_liabilities','net_worth','unknown_principal','unposted_deposits','future_rows_in_balances','sms_pending','unlinked_rows']],
-      Loans:[['loan','tracking','active','principal_left','installment','paid_before','unconfirmed','paid_tracked','open_dues','scheduled_left','unscheduled_receipts','principal_confirmed_utc']],
-      Dues:[['loan','due','due_j','due_g','amount','paid','left','status','planned_interest']],
+      Loans:[['loan','tracking','active','principal_left','installment','paid_before','unconfirmed','paid_tracked','open_dues','scheduled_left','unscheduled_receipts','principal_confirmed_utc',
+        'total_installments','plan_count','app_total','app_paid','known_history','partial_count','past_due_count','matching_due_rows',
+        'payment_count','payment_amount','unallocated_count','unallocated_amount','future_groups_excluded','received_amount','received_j','received_g']],
+      Dues:[['loan','due','due_j','due_g','amount','paid','left','status','planned_interest',
+        'plan_order','installment_number','same_date_amount','past_due','allocated_to_date']],
       Budgets:[['jalali_month','category','cap','spent','basis']],
       Categories:[['id','type','label']],
       Spending:[['jalali_month','category','income','current','durable']]
     };
     if(full){
+      tables.LoanPayments=[['loan','payment','date_j','date_g','account','amount','principal','interest','unsplit',
+        'transaction_count','due_count','allocated','allocation_status','needs_review']];
+      tables.LoanAllocations=[['loan','payment','due','amount']];
       tables.Accounts=[['account','kind','archived','balance','valuation_j','valuation_g']];
       tables.Transactions=[['id','date_j','date_g','account','direction','amount','nature','category','expense_use','cash_flow','loan','installment','transfer_or_fee']];
     }
@@ -145,17 +205,7 @@ const SarmayeModel = (() => {
           calcAccBalance(a.id),...(dt?date(dt.y,dt.m,dt.d,where):[null,null])]);
       }
     }
-    for(const [index,l] of ST.loans.entries()){
-      const where='وام '+(index+1);
-      const key=id('l',l.id), simple=isSimpleLoan(l), dues=loanDueItems(l);
-      const unallocated=loanInstallments(l.id).filter(g=>!loanGroupAllocations(g).length).length;
-      tables.Loans.push([key,simple?'simple':'principal',l.active!==false,simple?confirmedPrincipal(l)?.value??null:(l.remaining??null),
-        optional(l.inst,where),optional(l.paidBefore,where),l.historicalUnconfirmed?.length||0,
-        dues.length?dues.filter(s=>!s.left).length:null,dues.length?dues.filter(s=>s.left).length:null,
-        dues.length?dues.reduce((a,s)=>a+s.left,0):null,unallocated,confirmedPrincipal(l)?new Date(l.bankPrincipal.at).toISOString():null]);
-      for(const s of dues)tables.Dues.push([key,id('d',JSON.stringify([l.id,s.id])),...date(s.y,s.m,s.day,where+'، سررسید'),
-        s.a,s.paid,s.left,s.status,simple?null:s.interest]);
-    }
+    ST.loans.forEach((loan,index)=>appendLoan(tables,id,loan,'وام '+(index+1),asOf));
     const index=investmentIndex();
     const periods=new Set([end]);
     for(const key of Object.keys(ST.budgetMonths||{})){
@@ -237,12 +287,16 @@ const SarmayeModel = (() => {
     const position=tables.Position[1], ym=position[0].slice(0,7);
     const history=[['month_j','observed_utc','assets','known_liabilities','net_worth'],
       ...previous.slice(1).filter(row=>row[0]!==ym),[ym,timestamp,position[4],position[7],position[8]]];
-    const meta=[['field','value'],['schema',schema],['revision','1.3'],['scope',scope],['snapshot_utc',timestamp],
+    const meta=[['field','value'],['schema',schema],['revision','1.4'],['scope',scope],['snapshot_utc',timestamp],
       ['app',APP_VERSION],['currency','TOMAN (10 IRR)'],['as_of_j',position[0]],['as_of_g',position[1]],
       ['amount_encoding','TOMAN amounts can be numbers or numeric text (including exponent notation). Parse both as decimals before summing. Source values reflect app precision.'],
       ['coverage','Recorded entries only. Missing periods and blank cells are unknown.'],
       ['warning','Verify snapshot time. Interest is in expense. Unsplit is outside expense.'],
       ['source','Device ledger. Balances include future entries. History is observed, not reconstructed.']];
+    meta.push(['loan_counts','app_paid = paid_tracked + known paid_before - unconfirmed. When known_history is false, progress covers the plan only. Historical counts are not cash.'],
+      ['loan_plan','Dues.paid includes future postings. allocated_to_date excludes future groups. same_date_amount is a review flag only. scheduled_left includes any scheduled interest.']);
+    if(scope==='full')meta.push(['loan_links','Join LoanPayments.payment to Transactions.installment within loan. LoanAllocations maps each payment to Dues.due. Never add these views together.'],
+      ['loan_receipts','Payment groups of listed loans only. prior_plan and unallocated have no current due. Never infer matches or split unsplit amounts. Check needs_review and future_groups_excluded.']);
     for(const [name,rows] of Object.entries({...tables,History:history}))meta.push(['rows_'+name,rows.length-1]);
     if(tables.Quality)meta.push(['incomplete_loans',true]);
     return {Meta:meta,...tables,History:history};

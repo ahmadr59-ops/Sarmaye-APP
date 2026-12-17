@@ -694,3 +694,82 @@ test('deposit reconciliation detects offsetting differences and invalid snapshot
   run("sv=async()=>{throw Error('storage')}");
   await opening('120');assert.equal(run('depositLiability()'),8000);
 });
+
+function auditRows([keys,...rows]){
+  return copy(rows).map(row=>Object.fromEntries(keys.map((k,i)=>[k,row[i]])));
+}
+test('loan audit joins split postings to one payment without leaking lender or contract text',async t=>{
+  const {model,run}=fixture(t);
+  run("Object.assign(ST.loans[1],{bank:'secret-bank',contractNumber:'secret-contract',note:'secret-note',receivedDate:{y:1405,m:0,d:1},receivedAmount:800})");
+  const before=run('JSON.stringify(ST)'),data=await model.collect('full',salt);
+  const [loan,simple]=auditRows(data.Loans),[p,q]=auditRows(data.LoanPayments);
+  const tx=auditRows(data.Transactions).filter(x=>x.loan===p.loan&&x.installment===p.payment);
+  assert.equal(loan.payment_count,1);assert.equal(p.transaction_count,2);assert.equal(tx.length,2);
+  assert.equal(tx.reduce((n,x)=>n+x.amount,0),p.amount);
+  assert.deepEqual([p.principal,p.interest,p.unsplit,p.needs_review],[600,100,0,false]);
+  assert.equal(p.account,tx[0].account);assert.equal(p.date_g,tx[0].date_g);
+  assert.deepEqual([q.principal,q.interest,q.unsplit],[null,null,150]);
+  assert.deepEqual([simple.received_amount,simple.received_j],[800,'1405-01-01']);
+  assert.equal(loan.total_installments,null);assert.equal(loan.known_history,false);
+  assert.equal(loan.app_paid,1);assert.equal(loan.app_total,1);
+  assert.equal(simple.partial_count,1);assert.equal(simple.payment_amount,150);
+  assert.doesNotMatch(JSON.stringify(data),/secret|injection/);
+  assert.equal(run('JSON.stringify(ST)'),before);
+});
+test('loan audit uses explicit many-to-many links even on identical dates and separates declared history',async t=>{
+  const {model,run}=fixture(t);
+  run(`
+    const l=ST.loans[1];
+    Object.assign(l,{totalInstallments:4,installmentCount:2,historicalUnconfirmed:[1]});
+    Object.assign(l.schedule[0],{number:3,m:8,day:4});
+    l.schedule.push({...l.schedule[0],id:'secret-other',number:4});
+    postLoanPayment(l,350,0,{y:1405,m:8,d:7},'secret-A',[{dueId:'secret-due',a:250},{dueId:'secret-other',a:100}]);
+  `);
+  const data=await model.collect('full',salt),l=auditRows(data.Loans)[1];
+  assert.deepEqual([l.total_installments,l.plan_count,l.paid_before,l.unconfirmed,l.paid_tracked,l.app_paid,l.app_total],[4,2,2,1,1,2,4]);
+  assert.deepEqual([l.matching_due_rows,l.payment_count,l.payment_amount,l.open_dues,l.past_due_count,l.scheduled_left],[2,2,500,1,1,300]);
+  const dues=auditRows(data.Dues).filter(d=>d.loan===l.loan);
+  const links=auditRows(data.LoanAllocations).filter(a=>a.loan===l.loan);
+  const payments=auditRows(data.LoanPayments).filter(p=>p.loan===l.loan);
+  assert.equal(links.length,3);assert.notEqual(dues[0].due,dues[1].due);
+  assert.deepEqual(dues.map(x=>[x.installment_number,x.same_date_amount,x.past_due]),[[3,true,false],[4,true,true]]);
+  for(const d of dues)assert.equal(links.filter(a=>a.due===d.due).reduce((n,a)=>n+a.amount,0),d.paid);
+  for(const p of payments)assert.equal(links.filter(a=>a.payment===p.payment).reduce((n,a)=>n+a.amount,0),p.amount);
+});
+test('loan audit never rematches archived, missing or future allocations',async t=>{
+  const {model,run}=fixture(t);
+  run(`
+    const l=ST.loans[1],r=ST.tx.find(x=>x.loanId===l.id);
+    r.priorDueAllocations=r.dueAllocations;delete r.dueAllocations;
+    postLoanPayment(l,400,0,{y:1405,m:8,d:7},'secret-A',[]);
+    postLoanPayment(l,400,0,{y:1405,m:9,d:3},'secret-A',[{dueId:'secret-due',a:400}]);
+  `);
+  const data=await model.collect('full',salt),l=auditRows(data.Loans)[1],due=auditRows(data.Dues)[1];
+  assert.deepEqual([l.unallocated_count,l.unallocated_amount,l.future_groups_excluded,l.payment_amount],[2,550,1,550]);
+  assert.deepEqual([due.paid,due.allocated_to_date],[400,0]);
+  assert.deepEqual(auditRows(data.LoanPayments).filter(x=>x.loan===l.loan).map(x=>x.allocation_status).sort(),['prior_plan','unallocated']);
+  assert.equal(data.LoanAllocations.length,2);
+  assert.doesNotMatch(JSON.stringify(data),/secret/);
+});
+test('loan audit round trips through private Sheets, removes old links, fails closed and respects scope',async t=>{
+  const {publish,api,server,run}=remote(t);
+  await publish();await publish();
+  const data=api.decode(server.book).tables;
+  assert.equal(Object.fromEntries(data.Meta).revision,'1.4');
+  assert.equal(Object.fromEntries(data.Meta).rows_LoanPayments,2);
+  assert.equal(Object.fromEntries(data.Meta).rows_LoanAllocations,2);
+  assert.equal(server.writes,1);
+  run('ST.tx.find(t=>t.dueAllocations).dueAllocations[0].a++');
+  await assert.rejects(async()=>publish(),/تخصیص/);
+  assert.equal(server.writes,1);
+  run("ST.tx=ST.tx.filter(t=>t.loanId!=='secret-l')");
+  await publish();
+  const changed=api.decode(server.book).tables;
+  assert.equal(changed.LoanPayments.length,2);assert.equal(changed.LoanAllocations.length,2);
+  assert.equal(changed.Dues[1][5],0);
+  assert.equal(changed.LoanPayments[1][1],data.LoanPayments[2][1]);
+  await publish('summary');
+  const summary=api.decode(server.book).tables;
+  assert.ok(!summary.LoanPayments&&!summary.LoanAllocations&&!summary.Transactions);
+  assert.deepEqual(copy(summary.Loans),copy(changed.Loans));assert.equal(server.creates,1);
+});
