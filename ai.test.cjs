@@ -595,3 +595,102 @@ test('refresh waits for a concurrent catalog read and rechecks without writing o
   assert.equal(reads,2);assert.equal(acks,0);
   assert.equal(run('ST.amlakDep.at'),old+2);
 });
+
+function depositPanel(t){
+  const f=fixture(t),{run,w}=f;
+  run(`
+    ST.tx=[];ST.loans=[];ST.smsQueue=[];ST.amlakOutbox=[];
+    ST.accounts=[{id:'A',bank:'alpha',initBalance:0},{id:'B',bank:'beta',initBalance:0}];
+    const record=(id,a,extra={})=>({id,tp:'income',nature:'deposit',cat:'deposit',depositRole:'received',
+      y:1405,m:6,day:9,accId:'A',dsc:'private garden',smsHash:'secret-hash',src:{k:'sms',raw:'secret-msg'},a,...extra});
+    ST.tx=[record('d',2100)];
+    ST.amlakDep={at:Date.now(),total:8000,byProperty:[{pid:'p',amount:8000}],list:[]};
+    CostLink.destination=()=>'mock/repo';
+    Suite.current=()=>({remoteAt:ST.amlakDep.at,dest:'mock/repo',data:{props:[{id:'p',name:'private garden'},{id:'q',name:'other house'}]}});
+    ghSchedule=()=>{};rDash=rTx=()=>{};sv=async()=>{};
+    openDepCompare();
+  `);
+  const el=id=>w.document.getElementById(id);
+  const row=()=>el('depm-body').querySelector('[data-index]');
+  async function press(b){b.click();await new Promise(r=>setImmediate(r));}
+  async function change(mode,id){
+    const box=row();box.querySelector('[data-field=mode]').value=mode;
+    if(id)box.querySelector('[data-field='+mode+']').value=id;
+    await press(box.querySelector('[data-dep=change]'));
+  }
+  async function opening(n){
+    el('dep-property').value='p';el('dep-amount').value=n;
+    await press(el('dep-opening').querySelector('button'));
+  }
+  return {...f,opening,change,row,press,el};
+}
+test('deposit review links only on consent, restores opening without new cash and sends no tenant or property text to analytics',async t=>{
+  const {run,w,press,row,opening,model}=depositPanel(t);
+  const before=run('JSON.stringify([assetsTotal(),cashFlowSummary(6,1405),totals(ST.tx)])');
+  assert.equal(row().querySelector('[data-field=pid]').value,'p');
+  assert.equal(run('ST.tx[0].depositPid'),undefined);
+  await press(row().querySelector('[data-dep=assign]'));
+  assert.equal(run('ST.tx[0].depositPid'),'p');
+  assert.equal(run('BookPort.send(Suite.current().data).inbox.length'),0);
+  w.confirm=()=>false;await opening('5900');assert.equal(run('depositLiability()'),2100);
+  w.confirm=()=>true;await opening('۵٬۹۰۰');
+  assert.equal(run('depositLiability()'),8000);assert.equal(run('netWorth()'),-5900);
+  assert.equal(run('DepositReview.compare().different'),0);
+  assert.equal(run('depMismatch()'),null);
+  await opening('5900');assert.equal(run('ST.depositOpenings.length'),1);
+  assert.equal(run('JSON.stringify([assetsTotal(),cashFlowSummary(6,1405),totals(ST.tx)])'),before);
+  run("ST.wealth={monthly:null,positions:[{id:'B',code:'PROPERTY',band:31,qty:null}]}");
+  assert.equal(run("validateBackup(migrateState(JSON.parse(JSON.stringify(ST)))).depositOpenings[0].amount"),5900);
+  for(const scope of ['summary','full']){
+    const data=await model.collect(scope,salt);
+    assert.equal(data.Position[1][6],8000);assert.equal(data.Checks[1][9],5900);
+    assert.equal(data.Checks[1][6],0);
+    assert.doesNotMatch(JSON.stringify(data),/private garden|secret-hash|secret-msg/);
+  }
+  await opening('2400');assert.equal(run('depositLiability()'),4500);
+  await opening('0');assert.equal(run('depositLiability()'),2100);
+});
+test('deposit pending and income transitions retain cash and bank evidence and never invent revenue',async t=>{
+  const {run,model,change}=depositPanel(t);
+  await change('pending');
+  assert.equal(run('depositLiability()'),0);assert.equal(run('totals(ST.tx).i'),0);
+  assert.equal(run('cashFlowSummary(6,1405).incoming'),2100);
+  const data=await model.collect('full',salt);
+  assert.equal(data.Position[1][8],null);assert.equal(data.Checks[1][12],1);
+  assert.equal(data.Transactions[1][6],'pendingReceipt');
+  await change('deposit');assert.equal(run('depositLiability()'),2100);
+  await change('operating','s5');assert.equal(run('totals(ST.tx).i'),2100);
+  assert.equal(run('depositLiability()'),0);
+  assert.equal(run("ST.tx.length===1&&ST.tx[0].id==='d'&&ST.tx[0].smsHash==='secret-hash'&&ST.tx[0].src.raw==='secret-msg'&&ST.tx[0].userEdited"),1);
+});
+test('deposit transfer converts only two existing opposite legs with equal dates and distinct accounts',async t=>{
+  const {run,change,row}=depositPanel(t);
+  run(`
+    for(const [id,extra] of [['match',{}],['same',{accId:'A'}],['day',{day:8}],['loan',{loanId:'l'}],['fee',{transferFeeFor:'tr'}]])
+      ST.tx.push(record(id,2100,{tp:'expense',cat:'e1',nature:'operating',depositRole:undefined,accId:'B',...extra}));
+    openDepCompare();
+  `);
+  const before=run("JSON.stringify(ST.accounts.map(a=>calcAccBalance(a.id)))");
+  assert.equal(row().querySelector('[data-field=transfer]').options.length,2);
+  await change('transfer','day');assert.equal(run('depositLiability()'),2100);
+  await change('transfer','match');
+  assert.equal(run('findTransferPair(ST.tx[0])?.id'),'match');
+  assert.equal(run('ST.tx.length'),6);assert.equal(run('depositLiability()'),0);
+  assert.equal(run('totals(ST.tx.slice(0,2)).b'),0);
+  assert.equal(run("JSON.stringify(ST.accounts.map(a=>calcAccBalance(a.id)))"),before);
+});
+test('deposit reconciliation detects offsetting differences and invalid snapshot and backup keys',async t=>{
+  const {run,row,opening}=depositPanel(t);
+  run(`ST.tx=[record('x',8000,{home:{kind:'deposit',id:'bridge',pid:'q'}})];openDepCompare()`);
+  assert.equal(row().querySelector('[data-field=mode]'),null);
+  assert.equal(run('DepositReview.compare().different'),2);
+  assert.match(run("document.getElementById('depm-body').textContent"),/جمع‌ها برابرند/);
+  assert.throws(()=>run("validateBackup({...ST,depositOpenings:[{pid:'p',amount:1},{pid:'p',amount:2}]})"));
+  assert.throws(()=>run("validateBackup({...ST,depositOpenings:[{pid:'p',amount:-1}]})"));
+  run('ghOn=()=>true');
+  assert.equal(await run("acceptPropertyStatus({at:Date.now()+1,deposits:300,byProperty:[{pid:'p',amount:10}]})"),false);
+  assert.equal(run('ST.amlakDep.total'),8000);
+  await opening('9..12');assert.equal(run('ST.depositOpenings'),undefined);
+  run("sv=async()=>{throw Error('storage')}");
+  await opening('120');assert.equal(run('depositLiability()'),8000);
+});

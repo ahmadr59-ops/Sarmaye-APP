@@ -768,7 +768,21 @@ html[data-theme="dark"] #bch .part-durable,html[data-theme="dark"] #trend-legend
   <p class="ux-note">بانک مانده را در لحظهٔ پیامک اعلام می‌کند. اگر همان روز چند گردش داشته‌اید، ترتیب آن‌ها از روی تاریخ معلوم نیست. ابتدا گردش روز را بررسی کنید.</p>
   <div id="balm-body"></div><button class="btn btns" onclick="cls('balm')">بستن</button></div></div>
 <!-- v24.6: help -->
-<div class="ov" id="depm"><div class="mdl"><div class="mh"></div><h2>مقایسهٔ ودیعه با «املاک»</h2><div id="depm-body"></div><button class="btn btns" onclick="cls('depm')">بستن</button></div></div>
+<style>
+#depm-body{font-size:14px;line-height:1.9;overflow-wrap:anywhere}
+#depm-body :is(.dep-card,details){background:var(--bg);border-radius:16px;padding:12px 14px;margin:10px 0}
+#depm-body summary{font-weight:750;color:var(--pr);cursor:pointer}
+#depm-body small{display:block;color:var(--t2);font-size:12px;font-weight:450}
+#depm-body .dep-line{display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap}
+#depm-body .dep-line b{font-variant-numeric:tabular-nums}
+#depm-body label:not([hidden]){display:block;margin:10px 0}
+#depm-body label[hidden]{display:none}
+#depm-body :is(input,select){display:block;font:inherit;font-size:16px;color:var(--t1);background:var(--card);width:100%;max-width:100%;border:1px solid var(--border);border-radius:12px;padding:10px 6px}
+#depm-body .btn{font-size:14px;margin:8px 0}
+#depm-body [role=status]{color:var(--pr);font-weight:700}
+#depm-body :is(.dep-warn,[role=alert]){color:var(--rd);font-size:13px;margin:5px 0}
+</style>
+<div class="ov" id="depm" role="dialog" aria-modal="true"><div class="mdl"><div class="mh"></div><h2>تطبیق ودیعه‌ها</h2><div id="depm-body"></div><button class="btn btns" onclick="cls('depm')">بستن</button></div></div>
 <div class="ov" id="hlpm"><div class="mdl"><div class="mh"></div><h2 id="hlp-t"></h2><p id="hlp-b" style="font-size:14px;line-height:2;color:var(--t2)"></p><button class="btn btns" onclick="cls('hlpm')">متوجه شدم</button></div></div>
 <!-- v24.4: SMS account audit -->
 <div class="ov" id="smsam">
@@ -2187,7 +2201,7 @@ const BANK_STYLE={
 };
 // Fixed id for the auto-created savings account (savings modeled as a transfer, not an expense)
 const SAVINGS_ACC_ID='sav_main';
-const APP_VERSION='v24.66.2';
+const APP_VERSION='v24.67.0';
 const SCHEMA_VERSION=2;
 const BANK_LOGO={
   'بانک ملی':'bank-meli.png',
@@ -2232,6 +2246,7 @@ const SYS_CATS={
   bankFee:{n:'کارمزد بانکی',i:'coin',c:'#65728C'},
   transfer:{n:'انتقال',i:'swap',c:'#546E7A'},
   opening:{n:'موجودی اولیه',i:'coin',c:'#65728C'},
+  pendingReceipt:{n:'نیازمند تعیین تکلیف',i:'more',c:'#8C6A3F'},
   deposit:{n:'ودیعه',i:'home',c:'#4A42B0'},
   loan:{n:'اصل وام',i:'coin',c:'#8C6A3F'}
 };
@@ -2289,10 +2304,9 @@ function confirmedPrincipal(l){
 }
 function loansDebt(){return (ST.loans||[]).reduce((s,l)=>s+(l.active===false?0:isSimpleLoan(l)?confirmedPrincipal(l)?.value||0:l.remaining||0),0);}
 function debtsTotal(){return loansDebt();} // legacy alias — kept so old call sites keep working
-// Deposit liability is DERIVED from the deposit transactions themselves, so the
-// cash side and the liability side can never drift apart.
+// Include pre-ledger liabilities once, independently of opening bank balances.
 function depositLiability(){
-  let s=0;
+  let s=(ST.depositOpenings||[]).reduce((sum,r)=>sum+r.amount,0);
   (ST.tx||[]).forEach(t=>{if(natureOf(t)!=='deposit')return;s+=t.tp==='income'?t.a:-t.a;});
   return s;
 }
@@ -2549,8 +2563,9 @@ function txHtml(t){
     </div>`;
   }
   const nat=natureOf(t);
-  if(nat==='deposit'||nat==='loanPrincipal'||nat==='loanDisbursement'||nat==='loanUnsplit'){
+  if(nat==='pendingReceipt'||nat==='deposit'||nat==='loanPrincipal'||nat==='loanDisbursement'||nat==='loanUnsplit'){
     const META={
+      pendingReceipt:{g:'var(--am)',ic:ICONS.more,sub:'نیازمند تعیین تکلیف · فقط گردش بانکی'},
       deposit:{g:'linear-gradient(145deg,#7B68EE,#4A42B0)',ic:ICONS.home||ICONS.more,
         sub:'ودیعه — نقدینگی و بدهی؛ جزو درآمد/هزینه نیست'},
       loanUnsplit:{g:'linear-gradient(145deg,#8C6A3F,#5C4526)',ic:ICONS.coin||ICONS.more,sub:'پرداخت قسط — اصل و سود هنوز تفکیک نشده'},
@@ -2977,6 +2992,8 @@ async function finishSaveTx(a,cat,dsc,day,m,y,accId){
   if(internalLeg(orig)||orig?.transferFeeFor){ntf('اصلاح را از جزئیات انتقال انجام دهید');return;}
   // v24.9: an edit used to rebuild the record from scratch and silently drop smsHash / stmtN / nature …
   const rec=Object.assign({},orig||{},{id:etx||uid(),tp:txtp,cat,a,dsc,day,m,y,accId});
+  if(orig?.nature==='pendingReceipt'){ntf('از تطبیق ودیعه‌ها، ماهیت گردش را تعیین کنید');return;}
+  if(orig?.nature==='deposit'&&orig.tp!==txtp){ntf('جهت ودیعه را نمی‌توان در ویرایش عادی تغییر داد');return;}
   if(orig&&orig.nature==='deposit'&&orig.contractId){
     const c=getContract(orig.contractId);
     if(cat!==orig.cat||txtp!==orig.tp||a!==orig.a){ntf('⚠️ مبلغ و ماهیت ودیعه را از قرارداد اصلاح کنید');return;}
@@ -2985,7 +3002,7 @@ async function finishSaveTx(a,cat,dsc,day,m,y,accId){
       else if(orig.depositRole==='returned')c.depositReturnedDate={y,m,d:day};}
   }
   if(orig&&!orig.contractId&&cat!==orig.cat&&orig.nature==='deposit'){
-    ntf('⚠️ برای اصلاح ماهیت، ثبت ودیعه را حذف و از مسیر درست دوباره ثبت کنید');return;
+    ntf('⚠️ برای اصلاح ماهیت، از ثروت و نقدینگی ← تطبیق ودیعه‌ها استفاده کنید');return;
   }
   if(orig&&cat!==orig.cat&&orig.nature==='revaluation'){ntf('⚠️ ارزش‌گذاری درآمد یا هزینه نیست');return;}
   if(orig&&cat!==orig.cat)rec.userEdited=1; // v24.10: a later statement re-import must not undo this
@@ -5079,31 +5096,267 @@ async function acceptPropertyStatus(st){
   try{
 
     if(!st||(st.v!=null&&st.v!==1)||!Number.isFinite(st.deposits)||st.deposits<0||!Number.isSafeInteger(st.at)||st.at>Date.now()+300000||!(st.at>((ST.amlakDep||{}).at||0)))return false;
+    if(!DepositReview.validReport(st))return false;
     const a=st.portfolio;
     const valid=a&&[a.count,a.covered,a.stale].every(x=>Number.isSafeInteger(x)&&x>=0)&&a.covered+a.stale<=a.count&&
       (a.covered===0?a.value===null&&a.oldest===null:Number.isSafeInteger(a.value)&&a.value>0&&typeof a.oldest==='string'&&/^\d{4}-\d\d-\d\d$/.test(a.oldest)&&Number.isFinite(Date.parse(a.oldest))&&new Date(a.oldest).toISOString().slice(0,10)===a.oldest);
-    ST.amlakDep={at:st.at,total:st.deposits,list:Array.isArray(st.list)?st.list.filter(x=>x&&Number.isFinite(x.dep)).slice(0,80):[],
+    ST.amlakDep={at:st.at,total:st.deposits,byProperty:st.byProperty?.map(({pid,amount})=>({pid,amount})),list:Array.isArray(st.list)?st.list.filter(x=>x&&Number.isFinite(x.dep)).slice(0,80):[],
       portfolio:valid?{count:a.count,covered:a.covered,stale:a.stale,oldest:a.oldest,value:a.value}:null};await sv();rDash();return true;
   }catch(e){return false;}
 }
 function depMismatch(){const A=ST.amlakDep;if(!A||A.incomplete)return null;const s=depositLiability();const diff=Math.round(A.total-s);
   if(Math.abs(diff)<1||ST.amlakDepOk===A.total+'|'+s)return null;return{amlak:A.total,sarmaye:s,diff};}
-function openDepCompare(){
-  const A=ST.amlakDep||{list:[]};const s=depositLiability();
-  const dep=sortByDate(ST.tx.filter(t=>natureOf(t)==='deposit'));
-  const row=(l,r,c)=>`<div style="display:flex;justify-content:space-between;gap:8px;padding:6px 0;border-bottom:1px solid var(--border);font-size:12.5px"><span style="color:var(--t2);min-width:0">${l}</span><b style="white-space:nowrap;color:${c||'var(--t1)'}">${r}</b></div>`;
-  const box=(t,inner,tot)=>`<div style="background:var(--bg);border-radius:12px;padding:10px 12px;margin-bottom:9px"><div style="font-size:13.5px;font-weight:800;color:var(--t1);margin-bottom:4px">${t}</div>${inner}<div style="display:flex;justify-content:space-between;padding-top:7px;font-size:13px;font-weight:800"><span>جمع</span><span>${nf(tot)} ت</span></div></div>`;
-  const diff=Math.round((A.total||0)-s);
-  if(!A.at||A.incomplete){ntf('هنوز گزارشی از املاک دریافت نشده است');return;}
-  document.getElementById('depm-body').innerHTML=
-    `<div style="font-size:13px;line-height:1.9;color:var(--t2);margin-bottom:9px">املاک: <b>${nf(A.total||0)}</b> · سرمایه: <b>${nf(s)}</b> · اختلاف: <b style="color:${Math.abs(diff)<1?'var(--gr)':'var(--rd)'}">${Math.abs(diff)<1?'ندارد ✅':(diff>0?'+':'−')+nf(Math.abs(diff))+' ت'}</b>${A.at?'<br>زمان گزارش املاک: '+new Date(A.at).toLocaleString('fa-IR'):''}</div>`+
-    (Date.now()-A.at>86400000?'<p class="warn">گزارش املاک بیش از یک روز قدمت دارد. پیش از هر اصلاح، وضعیت را از املاک ارسال کنید.</p>':'')+
-    box('🏠 قراردادها در «املاک»',(A.list||[]).map(c=>row(esc(c.n||'—'),nf(c.dep||0)+(c.prt?' (خارج از جمع)':''))).join('')||'<div style="font-size:12.5px;color:var(--t3)">جزئیات ارسال نشده</div>',A.total||0)+
-    box('💼 ثبت‌های ودیعه در «سرمایه»',dep.map(t=>row(`${fmtDate(t.day,t.m,t.y)} · ${esc((t.dsc||getCat(t.tp,t.cat).n||'').slice(0,40))}`,(t.tp==='income'?'+':'−')+nf(t.a),t.tp==='income'?'var(--gr)':'var(--rd)')).join('')||'<div style="font-size:12.5px;color:var(--t3)">ثبتی وجود ندارد</div>',s)+
-    (Math.abs(diff)>=1&&Date.now()-A.at<=86400000?`<p style="font-size:12.5px;color:var(--t2);line-height:1.9">اگر ودیعه‌ای گرفته یا پس داده‌اید که در سرمایه ثبت نشده، آن را با ➕ ← <b>«پول پیش»</b> (یا در صندوق پیامک، نوع «پول پیش») ثبت کنید؛ نه به‌صورت درآمد یا انتقال. اگر اختلاف درست است (مثلاً ودیعه هنوز کامل دریافت نشده)، «درست است» را بزنید.</p><button class="btn btns" style="margin-bottom:8px" onclick="depOk()">درست است، نادیده بگیر</button>`:'');
-  document.getElementById('depm').classList.add('on');
-}
-async function depOk(){const A=ST.amlakDep;if(!A)return;ST.amlakDepOk=A.total+'|'+depositLiability();await sv();cls('depm');rDash();}
+// Deposit opening balances are historical liabilities, never cash transactions.
+// A local allocation does not create an outgoing property receipt.
+const DepositReview=(()=>{
+  const el=id=>document.getElementById(id);
+  const key=id=>typeof id==='string'&&/^[\w.:-]{1,249}$/.test(id)&&!Object.hasOwn(Object.prototype,id);
+  const property=t=>t.home?.kind==='deposit'?t.home.pid:t.depositPid;
+  const amount=n=>Number.isSafeInteger(n)&&n>=0;
+  function validRows(rows){
+    return Array.isArray(rows)&&rows.every(r=>r&&key(r.pid)&&amount(r.amount))&&
+      new Set(rows.map(r=>r.pid)).size===rows.length&&amount(rows.reduce((s,r)=>s+r.amount,0));
+  }
+  function validReport(s,props){
+    if(s?.byProperty===undefined)return true;
+    return validRows(s.byProperty)&&s.byProperty.reduce((v,r)=>v+r.amount,0)===s.deposits&&
+      (!props||s.byProperty.every(r=>props.some(p=>p.id===r.pid)));
+  }
+  function compare(){
+    const a=ST.amlakDep,l=Suite.current(),source=a?.byProperty;
+    const available=!a?.incomplete&&Array.isArray(source);
+    const props=l&&l.remoteAt===a?.at&&l.dest===CostLink.destination()?l.data?.props||[]:[];
+    const map=new Map();
+    function entry(pid){
+      if(!map.has(pid)){
+        const p=props.find(p=>p.id===pid);
+        const name=p?p.name+(props.some(q=>q.id!==pid&&q.name===p.name)?' · '+pid.slice(-6):''):'ملک · '+pid.slice(-6);
+        map.set(pid,{pid,name,opening:0,book:0,held:0,known:!!p});
+      }
+      return map.get(pid);
+    }
+    for(const p of props)entry(p.id);
+    if(available)for(const r of source)entry(r.pid).held=r.amount;
+    for(const r of ST.depositOpenings||[]){const x=entry(r.pid);x.opening=x.book=r.amount;}
+    let unassigned=0,pending=0;
+    for(const t of ST.tx){
+      if(natureOf(t)==='pendingReceipt')pending++;
+      if(natureOf(t)!=='deposit')continue;
+      const pid=property(t);
+      if(!key(pid)){unassigned++;continue;}
+      entry(pid).book+=t.tp==='income'?t.a:-t.a;
+    }
+    const rows=[...map.values()],different=available?rows.filter(x=>x.book!==x.held).length:null;
+    return {rows,available,different,unassigned,pending};
+  }
+  function editable(t){
+    return t&&!t.isOpening&&!t.isTransfer&&!t.transferId&&!t.transferFeeFor&&!t.fxId&&!t.contractId&&
+      !t.isRent&&!t.home&&!t.loanId&&!t.sfSpend&&!t.sarafiSent&&!t.building&&!t.recId&&!t.installmentId&&
+      !t.isInvestment&&!t.balanceCorrection&&!(ST.sarafiOutbox||[]).some(x=>x.sourceTxId===t.id);
+  }
+  function candidates(t){
+    if(!editable(t)||!ST.accounts.some(a=>a.id===t.accId))return [];
+    return ST.tx.filter(o=>editable(o)&&o.tp!==t.tp&&isPnL(o)&&o.a===t.a&&o.a>0&&
+      o.accId!==t.accId&&ST.accounts.some(a=>a.id===o.accId)&&o.y===t.y&&o.m===t.m&&o.day===t.day&&
+      !o.amlakSent&&!o.depositRole&&!(ST.amlakOutbox||[]).some(b=>b.sourceTxId===o.id));
+  }
+  function matches(t,rows){
+    const norm=s=>normDigits(String(s||'')).replace(/ي/g,'ی').replace(/ك/g,'ک').replace(/[\s‌]+/g,'');
+    const desc=norm(t.dsc);
+    const hit=rows.filter(p=>p.known&&norm(p.name).length>=4&&desc.includes(norm(p.name)));
+    return hit.length===1?hit[0]:null;
+  }
+  const fail=s=>{throw new Error(s);};
+  function opening(pid,raw){
+    const value=normDigits(raw).trim();
+    if(!/^(?:\d+|\d{1,3}(?:[,٬]\d{3})+)$/.test(value))fail('مبلغ را به تومان و با عدد صحیح بنویسید.');
+    const n=Number(value.replace(/[,٬]/g,''));
+    const p=compare().rows.find(x=>x.pid===pid);
+    if(!p||!p.known&&!p.opening)fail('ابتدا وضعیت سبد را از املاک دریافت کنید.');
+    if(!amount(n)||!Number.isSafeInteger(depositLiability()-p.opening+n))fail('مبلغ یا جمع بدهی نامعتبر است.');
+    if(n===p.opening)fail('مانده تغییری نکرده است.');
+    const next=(ST.depositOpenings||[]).filter(r=>r.pid!==pid);
+    if(n)next.push({pid,amount:n,at:Date.now()});
+    if(!validRows(next))fail('ماندهٔ اولیه معتبر نیست.');
+    return {reason:`ماندهٔ اول دورهٔ ${p.name} از ${nf(p.opening)} به ${nf(n)} تومان تغییر کند؟ فقط مبلغ پیش از شروع دفتر را وارد کنید. موجودی بانک تغییر نمی‌کند.`,
+      patch:{depositOpenings:next}};
+  }
+  function change(id,mode,value){
+    const t=ST.tx.find(x=>x.id===id);
+    if(!t||!['deposit','pendingReceipt'].includes(natureOf(t)))fail('رکورد تغییر کرده است. صفحه را دوباره باز کنید.');
+    const item={...t,userEdited:1};
+    let reason='',other,queue=ST.amlakOutbox;
+    if(mode==='assign'){
+      if(t.home||t.contractId||t.nature!=='deposit'||(value&&!compare().rows.some(p=>p.pid===value&&p.known)))fail('انتخاب ملک را بررسی کنید.');
+      if((t.depositPid||'')===value)fail('ملک تغییری نکرده است.');
+      if(value)item.depositPid=value;else delete item.depositPid;
+      reason='فقط برای تطبیق در سرمایه ذخیره شود؟ گردش جدیدی به املاک فرستاده نمی‌شود.';
+    }else{
+      if(!editable(t))fail('ثبت متصل را ابتدا در مبدأ بررسی کنید.');
+      if(mode==='pending'&&t.nature==='deposit'){
+        item.nature='pendingReceipt';item.cat='pendingReceipt';
+        reason='این گردش از ودیعه خارج و تا تعیین تکلیف، فقط در گردش بانک نگهداری شود؟';
+      }else if(mode==='deposit'&&t.nature==='pendingReceipt'){
+        item.nature='deposit';item.cat='deposit';item.depositRole=t.tp==='income'?'received':'returned';
+        reason='گردش به ودیعه برگردد؟ برای تطبیق، ملک را جداگانه انتخاب کنید.';
+      }else if(mode==='operating'){
+        const cat=ST.cats[t.tp].find(c=>c.id===value);
+        if(!cat)fail('دستهٔ درست را انتخاب کنید.');
+        item.cat=cat.id;item.nature='operating';
+        reason=`گردش به ${t.tp==='income'?'درآمد':'هزینه'} در دستهٔ «${cat.n}» تبدیل شود؟ گزارش ماه تغییر می‌کند.`;
+      }else if(mode==='transfer'){
+        const pair=candidates(t).find(x=>x.id===value);
+        if(!pair)fail('طرف دیگر انتقال باید ثبت هم‌مبلغ همان روز در حسابی دیگر باشد.');
+        other={...pair,userEdited:1};
+        const transferId=uid();
+        for(const x of [item,other]){
+          Object.assign(x,{cat:'transfer',nature:'transfer',isTransfer:true,transferId});
+          delete x.expenseUse;
+        }
+        reason=`این گردش و ثبت ${getAccName(pair.accId)} به یک انتقال داخلی تبدیل شوند؟ هر دو از درآمد و هزینه خارج می‌شوند.`;
+      }else fail('نوع اصلاح را انتخاب کنید.');
+      if(item.nature!=='deposit'){delete item.depositRole;delete item.depositPid;}
+      if(t.amlakSent||queue?.some(b=>b.sourceTxId===t.id)){
+        reason+=' سابقهٔ قبلی در املاک خودکار اصلاح نمی‌شود. ارسال معلق این ثبت لغو می‌شود.';
+        queue=(queue||[]).filter(b=>b.sourceTxId!==t.id);delete item.amlakSent;
+      }
+    }
+    const tx=ST.tx.map(x=>x===t?item:other&&x.id===other.id?other:x);
+    if(other&&!findTransferPair(item,tx))fail('تطبیق دو طرف انتقال نامعتبر است.');
+    return {reason:nf(t.a)+' تومان · '+fmtDate(t.day,t.m,t.y)+'\n'+reason,patch:{tx,amlakOutbox:queue}};
+  }
+  const opts=(list,selected='')=>list.map(([id,n])=>`<option value="${esc(id)}" ${id===selected?'selected':''}>${esc(n)}</option>`).join('');
+  const button=(act,txt)=>`<button type="button" class="btn btns" data-dep="${act}">${txt}</button>`;
+  function txCard(t,rows,i){
+    const held=t.nature==='deposit',pid=property(t),assigned=rows.find(p=>p.pid===pid);
+    const proposed=!pid&&held&&matches(t,rows);
+    const label=held?assigned?.name||'ملک تعیین نشده':'نیازمند تعیین تکلیف';
+    const kinds=t.tp==='income'?'درآمد':'هزینه';
+    const pairing=held&&!t.home&&!t.contractId&&rows.some(r=>r.known)?`
+      <label>ملک برای تطبیق در سرمایه
+      <select data-field="pid">${opts([['','بدون تخصیص'],...rows.filter(p=>p.known||pid===p.pid).map(p=>[p.pid,p.name])],pid||proposed?.pid)}</select></label>
+      <small>${proposed?'پیشنهاد از روی شرح · فقط پس از تأیید شما ذخیره می‌شود.':'این انتخاب، واریزی جدید به املاک نمی‌فرستد.'}</small>
+      ${button('assign','ذخیرهٔ ارتباط ملک')}`:'';
+    const correction=editable(t)?`
+      <label>اصلاح ماهیت بدون حذف ثبت
+      <select data-field="mode"><option value="">انتخاب کنید</option>
+      ${held?'<option value="pending">نیازمند تعیین تکلیف</option>':'<option value="deposit">بازگرداندن به ودیعه</option>'}
+      <option value="operating">${kinds}</option><option value="transfer">انتقال بین حساب‌ها</option></select></label>
+      <label hidden data-choice="operating">دستهٔ ${kinds}
+        <select data-field="operating">${opts([['','انتخاب دسته'],...ST.cats[t.tp].map(c=>[c.id,c.n])])}</select></label>
+      <label hidden data-choice="transfer">ثبت مقابل از حساب دیگر
+        <select data-field="transfer">${opts([['','انتخاب ثبت مقابل'],...candidates(t).map(o=>[o.id,getAccName(o.accId)+' · '+(o.dsc||nf(o.a))])])}</select>
+        <small>فقط ثبت عادی هم‌مبلغ همان روز قابل انتخاب است. اگر طرف دیگر را پیدا نکردید، «نیازمند تعیین تکلیف» را بزنید.</small></label>
+      ${button('change','بررسی و تأیید اصلاح')}`:
+      '<small>این ثبت به عملیات دیگری متصل است. ابتدا اتصال آن را در جزئیات تراکنش بررسی کنید.</small>';
+    return `<details data-index="${i}"><summary>${fmtDate(t.day,t.m,t.y)} · ${t.tp==='income'?'دریافت':'بازپرداخت'} ${nf(t.a)}
+      <small>${esc(t.dsc||'بدون شرح')} · ${esc(label)}</small></summary>
+      <small>${esc(getAccName(t.accId))} · مبلغ به تومان</small>${pairing}${correction}<div role="alert"></div></details>`;
+  }
+  let snapshot,working=false;
+  function render(note=''){
+    const a=ST.amlakDep,book=depositLiability(),c=compare();
+    const rows=c.rows,tx=sortByDate(ST.tx.filter(t=>['deposit','pendingReceipt'].includes(natureOf(t))));
+    snapshot={epoch:stateEpoch,rev:savedRevision,state:ST,rows,tx,at:a?.at};
+    const valid=a?.at&&!a.incomplete,old=valid&&Date.now()-a.at>86400000;
+    const diff=valid?Math.round(a.total-book):null;
+    const line=(n,v)=>`<div class="dep-line"><span>${esc(n)}</span><b>${esc(v)}</b></div>`;
+    const delta=n=>n===0?'برابر':nf(Math.abs(n))+(n>0?' کمتر در سرمایه':' بیشتر در سرمایه');
+    const cards=rows.filter(p=>p.held||p.book||p.opening).map(p=>`<section class="dep-card">
+      <strong>${esc(p.name)}</strong>
+      ${line('نزد شما در املاک',c.available?nf(p.held):'نامعلوم')}
+      ${line('سرمایه، با ماندهٔ اولیه',nf(p.book))}
+      ${p.opening?line('از این مبلغ، اول دوره',nf(p.opening)):''}
+      ${c.available?line('اختلاف',delta(p.held-p.book)):''}</section>`).join('');
+    const legacy=valid&&!c.available?`<section class="dep-card">گزارش تجمیعی · در املاک ۱.۱۶ یا جدیدتر «ارسال وضعیت» را بزنید، سپس در سرمایه وضعیت را دریافت کنید.
+      ${(a.list||[]).map(r=>line(r.n,nf(r.dep)+(r.prt?' · خارج از جمع':''))).join('')}</section>`:'';
+    const issues=[];
+    if(!valid)issues.push('وضعیت کامل املاک دریافت نشده است.');
+    if(old)issues.push('گزارش بیش از یک روز قدمت دارد. پیش از اصلاح آن را تازه کنید.');
+    if(!rows.some(r=>r.known))issues.push('برای انتخاب ملک، اتصال سبد را بررسی و گزارش املاک را تازه کنید.');
+    if(c.unassigned)issues.push(nf(c.unassigned)+' ثبت بدون ملک است. ابتدا ملک هر ردیف را انتخاب کنید.');
+    if(c.pending)issues.push(nf(c.pending)+' گردش در انتظار تعیین تکلیف است. بدهی و درآمد نهایی نیست.');
+    if(c.available&&c.different&&!diff)issues.push('جمع‌ها برابرند، اما ماندهٔ بعضی ملک‌ها متفاوت است.');
+    const choices=rows.filter(p=>p.known||p.opening);
+    el('depm-body').innerHTML=`<div role="status">${esc(note)}</div>
+      <section class="dep-card">
+        ${line('نزد شما در املاک · تومان',valid?nf(a.total):'نامعلوم')}
+        ${line('بدهی ودیعه در سرمایه',nf(book))}
+        ${valid?line('اختلاف کل',delta(diff)):''}
+        ${a?.at?line('زمان گزارش املاک',new Date(a.at).toLocaleString('fa-IR')):''}
+        ${issues.map(s=>`<p class="dep-warn">${s}</p>`).join('')}
+      </section>
+      ${legacy}${cards}
+      <details id="dep-opening"><summary>ماندهٔ اولیه ودیعه</summary>
+        <small>فقط پولی که پیش از شروع این دفتر گرفته‌اید و در تراکنش‌ها نیامده است. یک مانده برای هر ملک، بدون تغییر بانک و درآمد. برای حذف ماندهٔ قبلی عدد صفر بزنید.</small>
+        ${choices.length?`<label>ملک<select id="dep-property">${opts([['','انتخاب ملک'],...choices.map(p=>[p.pid,p.name+' · اول دوره '+nf(p.opening)])])}</select></label>
+        <label>کل ماندهٔ اول دوره (تومان)<input inputmode="numeric" id="dep-amount" autocomplete="off"></label>
+        ${button('opening','بررسی و ذخیرهٔ مانده')}`:'<p>ابتدا گزارش سبد متصل را دریافت کنید.</p>'}
+        <div role="alert"></div>
+      </details>
+      <h3>گردش‌های سرمایه</h3><small>برای انتخاب ملک یا اصلاح ماهیت، ردیف را باز کنید. ماندهٔ بانک تغییر نمی‌کند.</small>
+      ${tx.map((t,i)=>txCard(t,rows,i)).join('')||'هنوز ودیعه‌ای ثبت نشده است.'}
+      ${diff&&!old?button('ignore','اختلاف کل را بررسی کردم، یادآوری نشود'):''}`;
+    el('depm').classList.add('on');
+  }
+  function open(){
+    if(__appLocked||stateReplacing)return;
+    el('depm-body').onchange=fields;el('depm-body').onclick=clicked;
+    render();el('depm').querySelector('.mdl').scrollTop=0;
+  }
+  function fields(e){
+    const f=e.target;
+    if(f.id==='dep-property'){
+      const p=snapshot.rows.find(p=>p.pid===f.value);
+      el('dep-amount').value=p?.opening?nf(p.opening):'';
+    }
+    if(f.dataset.field==='mode')for(const box of f.closest('details').querySelectorAll('[data-choice]'))box.hidden=box.dataset.choice!==f.value;
+  };
+  async function submit(button){
+    if(working||__appLocked||stateReplacing||!snapshot)return;
+    const pane=button.closest('details'),notice=pane?.querySelector('[role=alert]')||el('depm-body').querySelector('[role=status]');
+    const snap=snapshot,area=el('depm').querySelector('.mdl'),action=button.dataset.dep;
+    const live=()=>storageHealthy&&!__appLocked&&!stateReplacing&&snap===snapshot&&snap.state===ST&&snap.epoch===stateEpoch&&snap.rev===savedRevision&&snap.at===ST.amlakDep?.at;
+    if(!live()){notice.textContent='اطلاعات تغییر کرده است. صفحه را ببندید و دوباره باز کنید.';return;}
+    const field=n=>pane.querySelector('[data-field="'+n+'"]')?.value||'';
+    let job;
+    try{
+      if(action==='ignore'){
+        const a=ST.amlakDep;
+        if(!a||a.incomplete||Date.now()-a.at>86400000)return;
+        job={reason:'فقط هشدار اختلاف کل فعلی پنهان شود؟ سند و مانده‌ها تغییری نمی‌کنند.',patch:{amlakDepOk:a.total+'|'+depositLiability()}};
+      }else if(action==='opening')job=opening(el('dep-property').value,el('dep-amount').value);
+      else{
+        const t=snap.tx[Number(pane.dataset.index)],mode=action==='assign'?'assign':field('mode');
+        job=change(t.id,mode,field(mode==='assign'?'pid':mode));
+      }
+    }catch(e){notice.textContent=e.name==='Error'?e.message:'اطلاعات را بررسی کنید.';return;}
+    if(!confirm(job.reason)||!live())return;
+    working=true;button.disabled=true;
+    const old={},patch={amlakDepOk:null,...job.patch};
+    for(const k in patch)old[k]=ST[k];
+    Object.assign(ST,patch);
+    try{
+      await sv();
+    }catch{
+      if(ST===snap.state)for(const k in patch)if(ST[k]===patch[k])ST[k]=old[k];
+      notice.textContent='ذخیره نشد. برنامه را دوباره باز کنید و مانده را بررسی کنید.';return;
+    }finally{working=false;button.disabled=false;}
+    if(__appLocked||stateReplacing||snap.state!==ST||snap.epoch!==stateEpoch)return;
+    rDash();rTx();
+    if(el('depm').classList.contains('on')){
+      render(action==='ignore'?'یادآوری اختلاف کل متوقف شد.':'ذخیره شد. موجودی بانک تغییری نکرد.');
+      area.scrollTop=0;
+    }
+  }
+  function clicked(e){
+    const b=e.target.closest('button[data-dep]');if(!b)return;
+    submit(b).catch(()=>ntf('صفحهٔ تطبیق را دوباره باز کنید و نتیجه را بررسی کنید.'));
+  };
+  window.addEventListener('sarmaye-pause',()=>{snapshot=null;el('depm-body').textContent='';cls('depm');});
+  return {open,validReport,validRows,compare};
+})();
+function openDepCompare(){DepositReview.open();}
 // v24.28: «صرافی» v2 publishes each spend at its average-cost toman. Each becomes ONE expense on the «ارز»
 // account (keyed by the spend id): created once, amount/date kept in step, removed if deleted in «صرافی».
 // A category the user picks here is never overwritten.
@@ -5288,7 +5541,7 @@ async function exportRentForAmlak(){
 }
 function exportCSV(){
   const NAT={operating:'عملیاتی',transfer:'انتقال',opening:'موجودی اولیه',
-    deposit:'ودیعه',loanDisbursement:'دریافت وام',loanPrincipal:'اصل قسط',loanUnsplit:'قسط بدون تفکیک اصل و سود',fx:'حواله ارزی'};
+    pendingReceipt:'نیازمند تعیین تکلیف',deposit:'ودیعه',loanDisbursement:'دریافت وام',loanPrincipal:'اصل قسط',loanUnsplit:'قسط بدون تفکیک اصل و سود',fx:'حواله ارزی'};
   let csv='\uFEFFنوع,دسته‌بندی,مبلغ,توضیحات,روز,ماه,سال,حساب,نوع رکورد,ماهیت,در سود و زیان,دوره اجاره,نوع هزینه\n';
   ST.tx.forEach(t=>{
     const cat=getCat(t.tp,t.cat);
@@ -5499,11 +5752,13 @@ function validateBackup(p){
   for(const k of ['accounts','ten','properties','tenants','rentalContracts','rentPayments','loans','fx','recurring','smsQueue','notifLog','smsLog','amlakOutbox','sarafiOutbox','bridgeLog']){
     if(p[k]!==undefined&&(!Array.isArray(p[k])||p[k].some(x=>!obj(x))))throw new Error('رکورد نامعتبر: '+k);
   }
+  if(p.depositOpenings!==undefined&&!DepositReview.validRows(p.depositOpenings))throw Error('ماندهٔ اولیه ودیعه تکراری یا نامعتبر است');
+  if(p.amlakDep&&!DepositReview.validReport({...p.amlakDep,deposits:p.amlakDep.total}))throw Error('ریز ودیعه معتبر نیست');
   if(p.wealth!==undefined){
     const {monthly,positions}=p.wealth||{};
     if(!obj(p.wealth)||!(monthly===null||Number.isSafeInteger(monthly)&&monthly>=0)||
       !Array.isArray(positions)||positions.some(x=>!obj(x)||typeof x.id!=='string'||![0,1,7,30,31].includes(x.band)||
-        !['','USD','EUR','GOLD','BTC'].includes(x.code)||(x.code?!(Number.isFinite(x.qty)&&x.qty>0&&x.qty<1e14):x.qty!==null)))
+        !['','USD','EUR','GOLD','BTC','SEKE','BAHAR','HALF','QUARTER','PROPERTY'].includes(x.code)||(x.code&&x.code!=='PROPERTY'?!(Number.isFinite(x.qty)&&x.qty>0&&x.qty<1e14):x.qty!==null)))
       throw new Error('اطلاعات سناریوی نقدینگی معتبر نیست');
   }
   if(p.budgetMonths!==undefined){
@@ -5531,6 +5786,8 @@ function validateBackup(p){
   }
   for(const t of p.tx){
     if(!obj(t)||!safeId(t.id)||!['income','expense'].includes(t.tp)||typeof t.a!=='number'||!Number.isFinite(t.a)||t.a<0||t.a>Number.MAX_SAFE_INTEGER)throw new Error('تراکنش نامعتبر در فایل');
+    if(t.depositPid!==undefined&&(!safeId(t.depositPid)||t.nature!=='deposit'))throw new Error('ارتباط ودیعه نامعتبر است');
+    if(t.nature==='pendingReceipt'&&(t.cat!=='pendingReceipt'||t.isTransfer||t.loanId||t.home||t.contractId||t.isOpening))throw new Error('گردش تعیین‌تکلیف‌نشده معتبر نیست');
     if(t.expenseUse!==undefined&&!['current','durable'].includes(t.expenseUse))throw new Error('نوع هزینه در فایل معتبر نیست');
     if(!Number.isInteger(t.m)||t.m<0||t.m>11||!Number.isInteger(t.day)||t.day<1||t.day>jMaxDay(t.m,t.y||1404)||t.y!==undefined&&(!Number.isInteger(t.y)||t.y<1380||t.y>=1500))throw new Error('تاریخ تراکنش نامعتبر در فایل');
   }
@@ -7346,7 +7603,7 @@ function renderLedger(){
 function openTxDetails(id){
   const t=ST.tx.find(x=>x.id===id);if(!t)return;detailTxId=id;
   const pair=t.isTransfer?findTransferPair(t):null;const nat=natureOf(t);
-  const labels={opening:'موجودی اولیه',transfer:'انتقال بین حساب‌ها',deposit:'ودیعه',loanPrincipal:'اصل قسط',loanUnsplit:'قسط بدون تفکیک اصل و سود',loanDisbursement:'دریافت وام',revaluation:'تعدیل ارزش',fx:'حواله ارزی',operating:t.tp==='income'?'درآمد':'هزینه'};
+  const labels={pendingReceipt:'نیازمند تعیین تکلیف',opening:'موجودی اولیه',transfer:'انتقال بین حساب‌ها',deposit:'ودیعه',loanPrincipal:'اصل قسط',loanUnsplit:'قسط بدون تفکیک اصل و سود',loanDisbursement:'دریافت وام',revaluation:'تعدیل ارزش',fx:'حواله ارزی',operating:t.tp==='income'?'درآمد':'هزینه'};
   const title=labels[nat]||'تراکنش';document.getElementById('txdetail-title').textContent=title;
   const rows=[uxRow('مبلغ',money(t.a)),uxRow('تاریخ',fmtDate(t.day,t.m,t.y)),uxRow('حساب',t.accId?getAccName(t.accId):'بدون حساب — روی موجودی حساب‌ها اثر ندارد')];
   if(pair&&feeOf(t))rows.push(uxRow('کارمزد از مبدأ',money(feeOf(t).a)));
@@ -7360,10 +7617,11 @@ function openTxDetails(id){
   if(txTags.length)rows.push('<div class="ux-chips" style="margin:6px 0">'+txTags.map(tg=>`<button type="button" class="qchip" data-tag="${esc(tg.key)}" onclick="filterByTagFromModal(this.dataset.tag)">#${esc(tg.label)} · مشاهده همه</button>`).join('')+'</div>');
   rows.push(`<p class="ux-note">${nat==='loanUnsplit'?'کل مبلغ از موجودی کم شده است؛ چون اصل و سود مشخص نیست در هزینه‌های معمول نیامده و جداگانه در گزارش اقساط نمایش داده می‌شود.':isPnL(t)?'در جمع درآمد یا هزینه حساب می‌شود.':'درآمد یا هزینه روزمره نیست؛ اثر آن در موجودی و بدهی مربوط دیده می‌شود.'}</p>`);
   document.getElementById('txdetail-body').innerHTML=rows.join('')+(pair?[t,pair].filter(x=>x.src).map(x=>uxRow('رسید',getAccName(x.accId))+srcHtml(x)).join(''):srcHtml(t))+bridgeStateForTx(t)+BuildingCosts.entry(t);
+  if(['deposit','pendingReceipt'].includes(nat))document.getElementById('txdetail-body').insertAdjacentHTML('beforeend',`<button class="btn btns" onclick="cls('txdetailm');openDepCompare()">تطبیق ودیعه و اصلاح ماهیت</button>`);
   const regular=isPnL(t)&&!t.transferFeeFor&&!t.isRent&&!t.loanId&&!t.sfSpend&&!t.isTransfer&&!t.isOpening;
   document.getElementById('txdetail-repeat').hidden=!regular;
   document.getElementById('txdetail-edit').textContent=t.sfSpend?'اصلاح در صرافی':t.loanId?'مشاهده در وام':t.fxId?'مشاهده حواله':'ویرایش';
-  document.getElementById('txdetail-edit').disabled=!!t.sfSpend;
+  document.getElementById('txdetail-edit').disabled=!!t.sfSpend||nat==='pendingReceipt';
   document.getElementById('txdetailm').classList.add('on');
 }
 function editDetailedTx(){
@@ -7655,7 +7913,7 @@ function rHomeSummary(rows=reportPeriodRows(SM,SY),net=totals(rows).b){
       </button>`;
     }
   }
-  const n=document.getElementById('home-assets-total');if(n)n.textContent=NW_SHOW?(hasUnknownLoanDebt()?'نامشخص؛ مانده اصل وام ساده ثبت نشده':money(netWorth())):'••••••';
+  const n=document.getElementById('home-assets-total');if(n)n.textContent=NW_SHOW?(ST.tx.some(t=>t.nature==='pendingReceipt')?'گردش بانکی نیازمند تعیین تکلیف':hasUnknownLoanDebt()?'نامشخص؛ مانده اصل وام ساده ثبت نشده':money(netWorth())):'••••••';
 }
 function accountCheckText(id){
   const b=(ST.bankBal||{})[id];if(!b)return 'هنوز با پیامک بانک مقایسه نشده';
@@ -8623,6 +8881,7 @@ const BookPort=(()=>{
  async function receive(d,at){
    if(!Array.isArray(d.props)||new Set(d.props.map(p=>p.id)).size!==d.props.length||d.props.some(p=>!safe(p.id)||typeof p.name!=='string'||!(p.share>0&&p.share<=100)||!Array.isArray(p.history))||
      !Array.isArray(d.ack)||d.ack.some(([id,k])=>!safe(id)||!['matched','ignored','conflict'].includes(k)))throw Error('فهرست ملک‌ها معتبر نیست');
+   if(!DepositReview.validReport(d.status,d.props))throw Error('ریز ودیعه با فهرست ملک‌ها یا جمع آن سازگار نیست');
    if(d.status&&at>(ST.amlakDep?.at||0)){
      if(!await acceptPropertyStatus({...d.status,at,v:1}))throw Error('گزارش ارزش یا ودیعه پذیرفته نشد');
    }else if(d.status)return;
@@ -8706,6 +8965,7 @@ const BookPort=(()=>{
      const prev=ST.amlakOutbox.find(x=>x.sourceTxId===t.id);
      const key=orig?.home?.id||prev?.id||uid();
      if(orig?.home?.id&&orig.home.pid!==pid&&!confirm('ملک تغییر کند؟ ثبت نهایی قبلی به صورت خودکار منتقل نمی‌شود.'))return false;
+     delete t.depositPid;
      t.home={pid,kind,id:key};t.amlakSent=1;
      ST.amlakOutbox=ST.amlakOutbox.filter(x=>x.sourceTxId!==t.id);
      ST.amlakOutbox.push({id:key,sourceTxId:t.id,a:t.a,kind,date:{y:t.y,m:t.m,d:t.day}});
@@ -8774,7 +9034,7 @@ const Suite=(()=>{
        <div>${BookPort.summary(link)}</div>
        <button type="button" class="btn btns" onclick="Suite.sync(true)" ${busy?'disabled':''}>به‌روزرسانی دوطرفه</button>
        <button type="button" class="btn btns" onclick="Suite.off()" ${busy?'disabled':''}>قطع اتصال سبد در این دستگاه</button>`:
-       `<p class="ux-note">با تأیید شما، فهرست و سهم ملک‌های فعلی و آینده، جمع ودیعه، وضعیت تطبیق و گردش‌های انتخابی هنگام باز بودن اپ به‌صورت رمزدار مبادله می‌شوند. سابقه در مخزن می‌ماند. برای هر اپ یک دستگاه فرستنده انتخاب کنید.</p>
+       `<p class="ux-note">با تأیید شما، فهرست و سهم ملک‌های فعلی و آینده، ماندهٔ ودیعه به تفکیک ملک، وضعیت تطبیق و گردش‌های انتخابی هنگام باز بودن اپ به‌صورت رمزدار مبادله می‌شوند. سابقه در مخزن می‌ماند. برای هر اپ یک دستگاه فرستنده انتخاب کنید.</p>
        <div class="ux-note">${dest?`مخزن انتخابی <bdi dir="ltr">${esc(dest)}</bdi>`:'ابتدا همان مخزن خصوصی املاک را از «تنظیم اتصال GitHub» انتخاب کنید.'}</div>
        <label for="book-key">کد سبد از املاک</label>
        <input id="book-key" placeholder="C1-…" type="password" autocomplete="off" dir="ltr" autocapitalize="none" autocorrect="off" spellcheck="false" aria-describedby="book-error book-progress" ${busy?'readonly':''}>
@@ -8921,9 +9181,9 @@ window.addEventListener('sarmaye-saved',Suite.schedule);
 
 init();
 </script>
-<script defer src="./ai-model.js?v=24.66.2"></script>
-<script defer src="./wealth.js?v=24.66.2"></script>
-<script defer src="./ai-drive.js?v=24.66.2"></script>
-<script defer src="./ai-ui.js?v=24.66.2"></script>
+<script defer src="./ai-model.js?v=24.67.0"></script>
+<script defer src="./wealth.js?v=24.67.0"></script>
+<script defer src="./ai-drive.js?v=24.67.0"></script>
+<script defer src="./ai-ui.js?v=24.67.0"></script>
 </body>
 </html>

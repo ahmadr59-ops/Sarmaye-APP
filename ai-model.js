@@ -105,7 +105,7 @@ const SarmayeModel = (() => {
       tables.Accounts=[['account','kind','archived','balance','valuation_j','valuation_g']];
       tables.Transactions=[['id','date_j','date_g','account','direction','amount','nature','category','expense_use','cash_flow','loan','installment','transfer_or_fee']];
     }
-    const kinds=['operating','opening','transfer','fx','deposit','loanDisbursement','loanPrincipal','loanUnsplit','revaluation'];
+    const kinds=['operating','opening','transfer','fx','deposit','pendingReceipt','loanDisbursement','loanPrincipal','loanUnsplit','revaluation'];
     let start=end, future=0,unlinked=0,unlinkedLoans=0,missingPrincipal=0;
     for(const [index,t] of ST.tx.entries()){
       const where='تراکنش '+(index+1);
@@ -131,9 +131,10 @@ const SarmayeModel = (() => {
       }else number(loan.remaining,'ماندهٔ وام '+(index+1));
     }
     const unknown=hasUnknownLoanDebt() || unlinkedLoans>0 || missingPrincipal>0;
+    const deposits=DepositReview.compare();
     const groups=nwGroups();
     tables.Position.push([...asOf,groups.cash,groups.inv,assetsTotal(),loansDebt(),depositLiability(),
-      totalLiabilities(),unknown?null:netWorth(),unknown,unpostedDeposits().length,future,ST.smsQueue?.length||0,unlinked]);
+      totalLiabilities(),unknown||deposits.pending?null:netWorth(),unknown,unpostedDeposits().length,future,ST.smsQueue?.length||0,unlinked]);
     for(const [index,a] of ST.accounts.entries()){
       const where='حساب '+(index+1);
       number(a.initBalance??0,where);
@@ -199,10 +200,11 @@ const SarmayeModel = (() => {
     tables.Categories.push(...categories.values());
     const simple=ST.loans.filter(l=>isSimpleLoan(l)&&!confirmedPrincipal(l)&&(loanDueItems(l).some(s=>s.left>0)||l.historicalUnconfirmed?.length));
     const allocations=ST.loans.reduce((n,l)=>n+loanInstallments(l.id).filter(g=>!loanGroupAllocations(g).length).length,0);
-    tables.Checks=[['unlinked_accounts','unknown_simple_principal','payments_without_due','masked_labels','pending_amlak','pending_sarafi','deposit_difference','amlak_utc','sarafi_utc'],
+    tables.Checks=[['unlinked_accounts','unknown_simple_principal','payments_without_due','masked_labels','pending_amlak','pending_sarafi','deposit_difference','amlak_utc','sarafi_utc','opening_deposit_included','unassigned_deposits','property_deposit_differences','pending_receipts'],
       [unlinked,simple.length,allocations,masked,ST.amlakOutbox?.length||0,ST.sarafiOutbox?.length||0,
        Number.isFinite(ST.amlakDep?.total)?ST.amlakDep.total-depositLiability():null,
-       ...[ST.amlakDep?.at,ST.sarafiAt].map(v=>Number.isSafeInteger(v)&&v>0&&v<8640000000000000?new Date(v).toISOString():null)]];
+       ...[ST.amlakDep?.at,ST.sarafiAt].map(v=>Number.isSafeInteger(v)&&v>0&&v<8640000000000000?new Date(v).toISOString():null),
+       (ST.depositOpenings||[]).reduce((s,r)=>s+r.amount,0),deposits.unassigned,deposits.different,deposits.pending]];
     tables.FxFlows=[['month_j','to_exchange','from_exchange']];
     tables.Adjustments=[['month_j','manual_balance_correction','manual_valuation','sarafi','other_revaluation']];
     for(const [ym] of tables.Monthly.slice(1)){
@@ -235,7 +237,7 @@ const SarmayeModel = (() => {
     const position=tables.Position[1], ym=position[0].slice(0,7);
     const history=[['month_j','observed_utc','assets','known_liabilities','net_worth'],
       ...previous.slice(1).filter(row=>row[0]!==ym),[ym,timestamp,position[4],position[7],position[8]]];
-    const meta=[['field','value'],['schema',schema],['revision','1.2'],['scope',scope],['snapshot_utc',timestamp],
+    const meta=[['field','value'],['schema',schema],['revision','1.3'],['scope',scope],['snapshot_utc',timestamp],
       ['app',APP_VERSION],['currency','TOMAN (10 IRR)'],['as_of_j',position[0]],['as_of_g',position[1]],
       ['amount_encoding','TOMAN amounts can be numbers or numeric text (including exponent notation). Parse both as decimals before summing. Source values reflect app precision.'],
       ['coverage','Recorded entries only. Missing periods and blank cells are unknown.'],
