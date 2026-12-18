@@ -1019,7 +1019,7 @@ test('selecting a month keeps the six month window across Nowruz and aligns tota
  const d=f.w.document,anchor=f.run('trendAnchor');assert.equal(d.querySelectorAll('#bch button').length,6);assert.match(d.querySelector('#bch [aria-pressed=true]').textContent,/تا امروز/);
  assert.match(d.querySelector('#report-categories summary').textContent,/۳ تومان/);f.run('selectTrendMonth(trendAnchor)');assert.match(d.querySelector('#trend-readout').textContent,/۲۸ تومان/);assert.match(d.querySelector('#trend-comparison').textContent,/۲۸ تومان/);
  f.run("openReportRows('expense')");assert.equal(f.run('ledgerEntries(ledgerQuery).length'),7);
- assert.ok(d.querySelector('#report-trend').nextElementSibling===d.querySelector('#report-categories'));
+ assert.ok(d.querySelector('#report-categories').nextElementSibling===d.querySelector('#report-trend'));
  f.run('selectTrendMonth(trendAnchor-1)');assert.equal(f.run('SY'),1404);assert.equal(f.run('SM'),11);assert.equal(f.run('trendAnchor'),anchor);
  assert.match(d.querySelector('#bch [aria-pressed=true]').getAttribute('aria-label'),/۴۵ تومان/);assert.match(d.querySelector('#trend-comparison').textContent,/هزینه ثبت نشده/);assert.match(d.querySelector('#report-categories').textContent,/ثبت نشده/);assert.equal(d.querySelector('#report-period').value,'1404_11');
  f.run("switchTrend('invest');shiftReportMonth(-1)");assert.equal(f.run('trendAnchor'),anchor-2);assert.match(d.querySelector('#trend-detail').textContent,/شناسایی نشد/);
@@ -1867,4 +1867,64 @@ test('a split edit preserves the existing distribution and rejects invalid inter
   assert.equal(f.run('totals(ST.tx).e'),20);
   assert.deepEqual(copy(f.run("loanGroupAllocations(loanInstallments('l')[0])")),copy(f.run('parts')));
   assert.equal(f.run("calcAccBalance('a')"),1900);
+});
+
+test('24.71 statement validation names missing periods, invalid rows and duplicates before preview',async t=>{
+ const f=setup(t);await f.run('init()');const baseline=f.run('JSON.stringify(ST)');
+ f.run(`const day71={y:1405,m:0,d:1}, sample71={type:'sarmaye-statement-import',bank:'بانک',acctNo:'test',opening:{...day71,a:500},closing:400,
+ rows:[{n:1,date:day71,dir:'out',a:100,nature:'operating'}]}`);
+ assert.throws(()=>f.run('validateStatementFile(sample71)'),/بازه/);
+ f.run('sample71.period={from:day71,to:day71};validateStatementFile(sample71)');
+ assert.throws(()=>f.run('validateStatementFile({...sample71,rows:sample71.rows.concat(sample71.rows)})'),/ردیف/);
+ assert.throws(()=>f.run('validateStatementFile({...sample71,rows:[null]})'),/ردیف/);
+ assert.equal(f.run('JSON.stringify(ST)'),baseline);
+});
+test('24.71 localized amount search pages long days without changing totals or filters',async t=>{
+ const f=setup(t);await f.run('init()');const d=f.w.document;
+ f.run(dailyBase+`ST.tx=Array.from({length:101},(_,i)=>({id:'pg'+i,tp:'expense',a:1500,cat:'e2',accId:'a',day:1,m:0,y:1405,nature:'operating'}));
+ setTxAccFilter('a');setTxSearch('۱٬۵۰۰')`);
+ const rows=()=>d.querySelectorAll('#txl .txi').length;
+ assert.equal(rows(),80);assert.match(d.querySelector('#txl .dayhdr').textContent,/۱۵۱٬۵۰۰/);
+ f.run(d.getElementById('tx-next').getAttribute('onclick'));assert.equal(rows(),101);
+ f.run(d.querySelector('#tx-filter-summary button:last-child').getAttribute('onclick'));
+ assert.equal(f.run('txAccFilter'),'a');assert.equal(f.run('txSearchTerm'),'');assert.equal(rows(),80);
+ assert.equal(f.run('ST.tx.length'),101);
+});
+test('24.71 loan shortcut only prepares payment, multiple late installments open the schedule',async t=>{
+ const f=await simpleLoan(t);const d=f.w.document;
+ f.run("cls('loanschedulem');openLoanList()");
+ assert.ok(d.querySelector('#loan-list .next-due'));
+ const before=f.run('JSON.stringify(ST)');
+ f.run("reviewNextDue('l',true)");
+ assert.equal(d.getElementById('loanpay-due').value,f.run('ST.loans[0].schedule[0].id'));
+ assert.ok(d.getElementById('loanpaym').classList.contains('on'));
+ assert.equal(f.run('JSON.stringify(ST)'),before);
+ f.run("cls('loanpaym');today=()=>({y:1405,m:4,d:20});openLoanList()");
+ assert.equal(d.querySelector('#loan-list .next-due'),null);
+ f.run("reviewNextDue('l',true)");assert.ok(d.getElementById('loanschedulem').classList.contains('on'));
+ assert.equal(f.run('JSON.stringify(ST)'),before);
+});
+test('24.71 release badge, form mode and calculator UI do not change the ledger',async t=>{
+ const f=setup(t);await f.run('init()');const d=f.w.document,before=f.run('JSON.stringify(ST)');
+ const release=d.getElementById('release');assert.equal(d.getElementById('release-badge').hidden,false);
+ release.open=true;release.dispatchEvent(new f.w.Event('toggle'));
+ assert.equal(f.storage.get('srm_release_seen'),f.run('APP_VERSION'));
+ f.run('openLoanForm()');
+ const parent=()=>d.getElementById('loan-total-group').parentElement.id;
+ assert.equal(parent(),'loan-count-options');
+ f.run("document.getElementById('loan-kind').value='new';loanKindChanged()");
+ assert.equal(parent(),'loan-total-new');
+ f.run("cls('loanfm');openQuick()");
+ assert.ok(d.getElementById('qa-k-plus').hidden);
+ f.run("toggleCalculator(document.getElementById('qa-calc'))");
+ assert.equal(d.getElementById('qa-k-plus').hidden,false);
+ assert.equal(f.run('JSON.stringify(ST)'),before);
+});
+
+test('24.71 secondary settings and weekly content stay inside their own screens',async t=>{
+ const f=setup(t);await f.run('init()');const d=f.w.document;
+ for(const selector of ['#s0 .daily-left #rtx','#s0 #home-week-details #dashWeek','#s4 .appearance #set-theme','#s4 .appearance #cat-inc-count','#s4 #more-about','#s4 #settings-reset','.app > .bnav'])
+   assert.ok(d.querySelector(selector),selector);
+ assert.equal(d.querySelectorAll('.app>.scr').length,4);
+ assert.equal(d.querySelectorAll('.app .ov').length,0);
 });
