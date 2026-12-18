@@ -412,6 +412,28 @@ html[data-theme="dark"] #bch .part-durable,html[data-theme="dark"] #trend-legend
 #aim input,#aim select{font-size:16px;max-width:100%}
 #aim button:disabled{opacity:.55}
 #ai-error{color:var(--rd);margin:8px 0}
+
+/* Keep confirmation visible while reviewing amounts and the payment account. */
+#loanpaym .mdl,#txdetailm .mdl{scroll-padding-bottom:132px}
+#loanpaym .pay-sticky,#txdetailm .ux-actions{
+ position:sticky;bottom:calc(-20px - var(--sb));z-index:3;background:var(--mdl-bg);
+ padding:9px 0 calc(10px + var(--sb));margin-top:10px;border-top:1px solid var(--border)
+}
+#loanpaym #pay-impact{font-size:14px;line-height:1.75;color:var(--t1);font-weight:750;text-align:center;overflow-wrap:anywhere;max-height:12vh;overflow:auto}
+#loanpay-submit{margin:5px 0 0}
+#txdetailm .ux-actions .btn{margin:0}
+#quick-submit{height:auto;white-space:normal;overflow-wrap:anywhere}
+#loanpaym .fg{margin-bottom:10px}
+#loanpaym .dategrid{margin-top:12px}
+#home-asset-details>summary,#dashTodo .ux-more summary,#report-shares summary{min-height:44px}
+@media(max-width:540px){
+ #s0 .balance-wrap>div{padding-block:12px 6px!important}
+ #s0 .month-tools,#s0 .daily-left>div:first-child{padding-top:6px!important}
+ #s0 #home-month-summary{padding-block:7px!important;margin-top:6px!important}
+}
+@media(min-width:900px){
+ #loanpaym .pay-sticky,#txdetailm .ux-actions{bottom:-24px}
+}
 </style>
 <style>
 /* Shared product palette and responsive workspace */
@@ -508,7 +530,14 @@ html body,html[data-theme=dark] body{background:var(--bg)}
   .nb-plus .nb-ic{width:40px!important;height:40px!important;margin:0;border-radius:12px!important;outline:0}
   .nb:hover{background:var(--surface-2)}
   body:has(#s1.on) #txdetailm{justify-content:flex-end;background:#15243f2b;backdrop-filter:none;-webkit-backdrop-filter:none}
-  body:has(#s1.on) #txdetailm .mdl{max-width:min(420px,40vw);height:94dvh}
+  body:has(#s1.on) #txdetailm .mdl{max-width:min(480px,44vw);height:88dvh}
+  body:has(#s1.on) #txdetailm:has(.related-rows){justify-content:center;flex-direction:row-reverse;gap:14px;background:#15243f66}
+  #txdetailm .related-rows{width:min(46vw,500px);background:var(--card);height:88dvh;overflow:auto;padding:14px;border-radius:22px;position:relative}
+  #txdetailm .related-rows button{width:100%;text-align:right;background:none;color:var(--t1);font:inherit;border:0;border-bottom:1px solid var(--border);padding:14px;cursor:pointer}
+  #txdetailm .related-rows [aria-current],#txdetailm .related-rows button:hover{background:var(--prl);border-radius:14px}
+}
+@media(max-width:1023.98px){
+  #txdetailm .related-rows{display:none}
 }
 #loanfm .loan-actions{position:sticky;bottom:calc(-20px - var(--sb));background:var(--card);padding:6px 0 calc(12px + var(--sb));z-index:2}
 #loanfm .loan-actions button{margin:0}
@@ -852,9 +881,13 @@ html body,html[data-theme=dark] body{background:var(--bg)}
     <div class="stt-sec-lbl">برنامه و امنیت</div>
     <div class="stt-list">
       <details class="ux-more release" id="release"><summary>تازه‌های نسخه <span id="release-badge" hidden>جدید</span></summary>
-        <h3>نسخهٔ ۲۴٫۷۲٫۰</h3>
+        <h3>نسخهٔ ۲۴٫۷۳٫۰</h3>
+        <p>مبلغ و حساب قسط پیش از تأیید دیده می‌شود. در ثبت سریع، با تغییر نوع تراکنش مستقیماً مبلغ را وارد کنید.</p>
+        <p>اگر فقط دو حساب بانکی فعال و مبدأ مشخص دارید، مقصد پیشنهاد می‌شود. پیش از ثبت، مسیر انتقال را بررسی کنید.</p>
+        <details><summary>نسخهٔ ۲۴٫۷۲٫۰</summary>
         <p>انتقال باز تا تطبیق در صرافی در ارزش ارز لحاظ می‌شود. صرافی را هم به ۳٫۳ به‌روز کنید.</p>
         <p>در گزارش ماه، سهم خود و شریک را جدا ببینید. پیش‌بینی نقدینگی، اثر بازپرداخت کامل ودیعه را هم نشان می‌دهد.</p>
+        </details>
         <details><summary>نسخهٔ ۲۴٫۷۱٫۰</summary>
         <p>برای یک قسط سررسیدشده از خانه به بررسی پرداخت بروید.</p>
         <p>فیلترها را جداگانه بردارید و تراکنش‌های بیشتر را مرحله‌ای ببینید.</p>
@@ -1087,9 +1120,9 @@ html body,html[data-theme=dark] body{background:var(--bg)}
   </div>
   <div class="fg" id="qa-accw"><label for="qa-acc">حساب</label><select id="qa-acc"></select></div>
   <div id="qa-trw" style="display:none">
-    <div class="fg"><label>از حساب</label><select id="qa-from" onchange="qaSfUI()"></select></div>
+    <div class="fg"><label for="qa-from">از حساب</label><select id="qa-from" onchange="suggestTransferTarget();qaSfUI()"></select></div>
     <div style="text-align:center;margin:-8px 0 2px"><button type="button" class="qchip" onclick="qaSwap()">⇅ جابه‌جا</button></div>
-    <div class="fg"><label>به حساب</label><select id="qa-to" onchange="qaSfUI()"></select></div>
+    <div class="fg"><label for="qa-to">به حساب</label><select id="qa-to" onchange="qaSfUI()"></select></div>
     <details class="ux-more" id="qa-fee-more"><summary>کارمزد بانکی (اختیاری)</summary><label for="qa-fee">کارمزد از حساب مبدأ، به تومان</label><input id="qa-fee" inputmode="numeric" placeholder="۰" oninput="transferPreview('qa')"></details><p class="ux-note" aria-live="polite" id="qa-preview"></p>
     <label id="qa-sfw" style="display:none;align-items:center;gap:8px;font-size:13px;margin:-4px 2px 12px"><input type="checkbox" id="qa-sf" style="width:18px;height:18px"> ارسال به «صرافی» (پرداخت/دریافت یک معاملهٔ ارز)</label>
   </div>
@@ -1585,9 +1618,10 @@ html body,html[data-theme=dark] body{background:var(--bg)}
   <div class="mh"></div>
   <h2 id="loanpay-title">پرداخت قسط</h2>
   <div id="loanpay-due-wrap"><div class="fg"><label for="loanpay-due">بابت کدام قسط / سررسید؟</label><select id="loanpay-due" onchange="paymentDueChanged()"></select></div><label class="ux-row"><span>اگر مبلغ بیشتر است، اقساط بعدی نیز پوشش داده شوند</span><input id="loanpay-multi" type="checkbox"></label></div>
-  <div id="loanpay-selection-note" class="ux-note" hidden></div>
+  <div class="fg"><label for="loanpay-acc">پرداخت از حساب</label><select id="loanpay-acc" onchange="loanSplitPreview()"></select></div>
+  <div id="loanpay-selection-note"  class="ux-note" hidden></div>
   <details id="loanpay-link-wrap" class="ux-more"><summary id="loan-match-title">برداشت قبلاً در تراکنش‌ها ثبت شده است؟</summary><p class="ux-note">انتخاب برداشت موجود، آن را به پرداخت قسط متصل می‌کند؛ موجودی دوباره کم نمی‌شود. هنگام حذف اتصال، برداشت اصلی برمی‌گردد.</p><div class="fg"><label for="loanpay-existing">برداشت جدید یا ثبت‌شده (۱۵۰ مورد اخیر)</label><select id="loanpay-existing" onchange="chooseLoanExisting()"></select></div></details>
-  <p class="ux-note">تاریخ زیر، تاریخ واقعی پرداخت است؛ انتخاب ماه قبل، قسط انتخاب‌شده بالا را تغییر نمی‌دهد. اگر پرداخت قبلاً در مانده و موجودی شروع لحاظ شده، دوباره برداشت ثبت نکنید.</p>
+  <p class="ux-note">تاریخ پرداخت را طبق بانک وارد کنید. قسط انتخاب‌شده ثابت می‌ماند. اگر پرداخت قبلاً در مانده و موجودی شروع لحاظ شده، دوباره برداشت ثبت نکنید.</p>
   <div class="fg"><label>مبلغ کل قسط (تومان)</label><input type="text" inputmode="numeric" id="loanpay-amt" oninput="formatPaymentNumber(this)"></div>
   <div id="loanpay-interest-wrap" class="fg"><label>سود/کارمزد واقعی این پرداخت طبق بانک (تومان؛ بدون سود = ۰)</label><input type="text" inputmode="numeric" id="loanpay-int" oninput="formatPaymentNumber(this)"></div>
   <div id="loanpay-split" style="font-size:12.5px;line-height:1.9;background:var(--bg);border-radius:12px;padding:10px 12px;margin-bottom:12px;color:var(--t2)"></div>
@@ -1596,9 +1630,9 @@ html body,html[data-theme=dark] body{background:var(--bg)}
     <div class="fg"><label>ماه</label><select id="loanpay-mon"></select></div>
     <div class="fg"><label>سال</label><input type="number" id="loanpay-yr" inputmode="numeric"></div>
   </div>
-  <div class="fg"><label>پرداخت از حساب</label><select id="loanpay-acc"></select></div>
   <div id="loanpay-error" role="alert" class="warn"></div>
-  <button id="loanpay-submit" class="btn btnp" onclick="confirmPayInstallment()">ثبت پرداخت</button>
+  <div class="pay-sticky"><div id="pay-impact" aria-live="polite"></div>
+  <button id="loanpay-submit" class="btn btnp" onclick="confirmPayInstallment()">ثبت پرداخت</button></div>
   <button class="btn btns" onclick="cls('loanpaym')">انصراف</button>
 </div>
 </div>
@@ -2382,7 +2416,7 @@ const BANK_STYLE={
 };
 // Fixed id for the auto-created savings account (savings modeled as a transfer, not an expense)
 const SAVINGS_ACC_ID='sav_main';
-const APP_VERSION='v24.72.0';
+const APP_VERSION='v24.73.0';
 const SCHEMA_VERSION=2;
 const BANK_LOGO={
   'بانک ملی':'bank-meli.png',
@@ -2725,7 +2759,7 @@ function transferNote(d){d=String(d||'');const m=/^(?:انتقال به|دریا
 function txHtml(t,grouped=false){
   const isI=t.tp==='income';
   if(t.isOpening){
-    return `<div class="txi" role="button" tabindex="0" onclick="openTxDetails('${t.id}')">
+    return `<div class="txi" data-tx-id="${esc(t.id)}" role="button" tabindex="0" onclick="openTxDetails('${t.id}')">
       <div class="txic" style="background:linear-gradient(145deg,#56CCF2,#1456A8)">
         <svg viewBox="0 0 24 24" style="width:24px;height:24px;stroke:#fff;stroke-width:1.8;fill:none;stroke-linecap:round;stroke-linejoin:round"><rect x="3" y="3" width="18" height="18" rx="3"/><path d="M8 12h8M12 8v8"/></svg>
       </div>
@@ -2737,10 +2771,10 @@ function txHtml(t,grouped=false){
     </div>`;
   }
   if(natureOf(t)==='revaluation'){
-    return `<div class="txi" role="button" tabindex="0" onclick="openTxDetails('${t.id}')"><div class="txin"><div class="txt">تعدیل ارزش دارایی</div><div class="txd">${fmtDate(t.day,t.m,t.y)} · جزو درآمد/هزینه نیست</div></div><div class="txa">${isI?'+':'−'}${nf(t.a)} ت</div></div>`;
+    return `<div class="txi" data-tx-id="${esc(t.id)}" role="button" tabindex="0" onclick="openTxDetails('${t.id}')"><div class="txin"><div class="txt">تعدیل ارزش دارایی</div><div class="txd">${fmtDate(t.day,t.m,t.y)} · جزو درآمد/هزینه نیست</div></div><div class="txa">${isI?'+':'−'}${nf(t.a)} ت</div></div>`;
   }
   if(t.fxId){
-    return `<div class="txi" role="button" tabindex="0" onclick="openTxDetails('${t.id}')">
+    return `<div class="txi" data-tx-id="${esc(t.id)}" role="button" tabindex="0" onclick="openTxDetails('${t.id}')">
       <div class="txic" style="background:linear-gradient(145deg,#7B68EE,#3B2E9E)">
         <span style="font-size:19px;font-weight:800;color:#fff">€</span>
       </div>
@@ -2763,7 +2797,7 @@ function txHtml(t,grouped=false){
       loanDisbursement:{g:'linear-gradient(145deg,#8C6A3F,#5C4526)',ic:ICONS.coin||ICONS.more,
         sub:'دریافت وام — نقدینگی و بدهی؛ درآمد محسوب نمی‌شود'}
     }[nat];
-    return `<div class="txi" role="button" tabindex="0" onclick="openTxDetails('${t.id}')">
+    return `<div class="txi" data-tx-id="${esc(t.id)}" role="button" tabindex="0" onclick="openTxDetails('${t.id}')">
       <div class="txic" style="background:${META.g}">
         <svg viewBox="0 0 24 24" style="width:24px;height:24px;stroke:#fff;stroke-width:1.8;fill:none;stroke-linecap:round;stroke-linejoin:round">${META.ic}</svg>
       </div>
@@ -2778,7 +2812,7 @@ function txHtml(t,grouped=false){
     const pair=findTransferPair(t),out=t.tp==='expense',other=pair?getAccName(pair.accId):'؟';
     const note=pair?transferNote(t.dsc):'';const uni=TX_UNIFIED&&pair;
     const title=!pair?esc(t.dsc||(out?'انتقال':'دریافت')):uni?`انتقال: ${esc(getAccName(out?t.accId:pair.accId))} ← ${esc(getAccName(out?pair.accId:t.accId))}`:(out?`انتقال به ${esc(other)}`:`دریافت از ${esc(other)}`);
-    return `<div class="txi" role="button" tabindex="0" onclick="openTxDetails('${t.id}')">
+    return `<div class="txi" data-tx-id="${esc(t.id)}" role="button" tabindex="0" onclick="openTxDetails('${t.id}')">
       <div class="txic" style="background:linear-gradient(145deg,#90A4AE,#546E7A)">
         <svg viewBox="0 0 24 24" style="width:24px;height:24px;stroke:#fff;stroke-width:1.8;fill:none;stroke-linecap:round;stroke-linejoin:round">${ICONS.swap}</svg>
       </div>
@@ -2792,7 +2826,7 @@ function txHtml(t,grouped=false){
   const cat=getCat(t.tp,t.cat);
   const grad=catGrad(cat.i);
   const description=categoryNameMatches(cat,t.dsc)?'':t.dsc;
-  return `<div class="txi" role="button" tabindex="0" onclick="openTxDetails('${t.id}')">
+  return `<div class="txi" data-tx-id="${esc(t.id)}" role="button" tabindex="0" onclick="openTxDetails('${t.id}')">
     <div class="txic" style="background:${grad}">
       <svg viewBox="0 0 24 24" style="width:24px;height:24px;stroke:#fff;stroke-width:1.8;fill:none;stroke-linecap:round;stroke-linejoin:round">${ICONS[cat.i]||ICONS.more}</svg>
     </div>
@@ -4497,6 +4531,9 @@ function openQuick(){toggleCalculator(document.getElementById("qa-calc"),false);
   document.querySelector('#qam .mdl').scrollTop=0;document.getElementById('qa-amt').focus({preventScroll:true});
 }
 function qaTp(k){
+  if(document.getElementById('qam').classList.contains('on')){
+    document.getElementById('qa-amt').focus({preventScroll:true});
+  }
   qaType=k;qaCat='';document.getElementById('qa-use-wrap').hidden=k!=='expense';
   updateQuickCaption();
   BookPort.mount('qa',k);
@@ -4508,7 +4545,7 @@ function qaTp(k){
   document.getElementById('qa-trw').style.display=tr?'':'none';document.getElementById('qa-accw').style.display=tr?'none':'';
   document.getElementById('qa-catw').style.display=tr?'none':'grid';document.getElementById('qa-err').style.display='none';
   document.querySelectorAll('#qa-tp .tb').forEach(b=>{b.className='tb'+(b.dataset.k===k?(k==='expense'?' te':' ti'):'');});
-  if(tr){qaSfUI();qaRentUI();quickCategories();return;}
+  if(tr){suggestTransferTarget();qaSfUI();qaRentUI();quickCategories();return;}
   document.getElementById('qa-cat').innerHTML=catOptions(k).replace('انتخاب دسته…','همه ‹');
   qaRentUI();quickCategories();
 }
@@ -4590,9 +4627,17 @@ function qaFmt(el){const v=toLn(el.value);el.value=v?nf(v):'';}
 
 
 function qaErr(m){const e=document.getElementById('qa-err');e.textContent=m;e.style.display='block';ntf(m);}
+function suggestTransferTarget(){
+  const from=document.getElementById('qa-from').value,to=document.getElementById('qa-to');
+  const accounts=activeAccounts();
+  if(!from||to.value||accounts.length!==2||!accounts.some(x=>x.id===from))return;
+  if(accounts.some(x=>x.id===SAVINGS_ACC_ID||accKind(x)!=='bank'||isEuroAcc(x.id)))return;
+  if(getAccName(accounts[0].id)===getAccName(accounts[1].id))return;
+  to.value=accounts.find(a=>a.id!==from).id;
+}
 function qaSwap(){const f=document.getElementById('qa-from'),t=document.getElementById('qa-to');const v=f.value;f.value=t.value;t.value=v;qaSfUI();}
 function isEuroAcc(id){const eu=sarafiAcc(false);return !!(eu&&id&&eu.id===id);}
-function qaSfUI(){transferPreview('qa');const f=document.getElementById('qa-from').value,t=document.getElementById('qa-to').value;document.getElementById('qa-sfw').style.display=(isEuroAcc(f)||isEuroAcc(t))?'flex':'none';}
+function qaSfUI(){transferPreview('qa');updateQuickCaption();const f=document.getElementById('qa-from').value,t=document.getElementById('qa-to').value;document.getElementById('qa-sfw').style.display=(isEuroAcc(f)||isEuroAcc(t))?'flex':'none';}
 function transSfUI(){transferPreview('trans');const f=document.getElementById('trans-from').value,t=document.getElementById('trans-to').value;document.getElementById('trans-sfw').style.display=(!etrans&&(isEuroAcc(f)||isEuroAcc(t)))?'flex':'none';}
 function sfPushFromTransfer(fromId,toId,a,date){
   const out=isEuroAcc(toId);if(!out&&!isEuroAcc(fromId))return;const other=out?fromId:toId;const ac=(ST.accounts||[]).find(x=>x.id===other);
@@ -4625,7 +4670,7 @@ async function qaSave(){
     ST.lastAccId=f;await sv();cls('qam');rDash();rTx();if(sf)flushSarafiOutbox();return;
   }
   if(qaType==='deposit')return qaSaveDeposit(a);
-  if(!qaCat){qaErr('⚠️ دسته را انتخاب کنید');return;}
+  if(!qaCat){qaErr('⚠️ دسته را انتخاب کنید');document.getElementById('qa-cat').focus();return;}
   if(/ودیعه|پول\s*پیش|رهن/.test((getCat(qaType,qaCat)||{}).n||'')&&confirm('این دسته مربوط به ودیعه به نظر می‌رسد. ودیعه درآمد/هزینه نیست.\n\nبه‌صورت «پول پیش» ثبت شود؟ (پیشنهادی)')){qaDep=qaType==='income'?'in':'out';return qaSaveDeposit(a);}
   const day=parseInt(document.getElementById('qa-day').value),m=parseInt(document.getElementById('qa-mon').value),y=parseInt(document.getElementById('qa-yr').value);
   if(!(y>1380&&y<1500)||!(day>=1&&day<=jMaxDay(m,y))){qaErr(dateMsg(day,m,y));hiErr('qa-day');return;}
@@ -6738,6 +6783,7 @@ function payInstallment(id,allowSettled=false,previousAccount='',dueId=''){
   document.getElementById('loanpay-amt').value=nf(Math.min(l.inst,l.remaining+(l.defaultInterest||0)));document.getElementById('loanpay-int').value=nf(l.defaultInterest||0);paymentDueChanged();
   const now=today();document.getElementById('loanpay-day').value=now.d;fillMon('loanpay-mon',now.m-1);document.getElementById('loanpay-yr').value=now.y;loanSplitPreview();
   cls('loanm');cls('loanhistorym');cls('loanschedulem');document.getElementById('loanpaym').classList.add('on');
+  document.querySelector('#loanpaym .mdl').scrollTop=0;
 }
 
 // Live breakdown so the split is never a surprise after the fact.
@@ -6746,6 +6792,9 @@ function loanSplitPreview(){
   const box=document.getElementById('loanpay-split');
   if(!box) return;
   const total=toLn((document.getElementById('loanpay-amt')||{}).value)||0;
+  const source=payEl('acc').selectedOptions[0]?.textContent||'حساب نامشخص';
+  const impact=document.getElementById('pay-impact');
+  impact.textContent=(total>0?money(total)+' · ':'')+source+(payEl('existing').value?' · بدون برداشت جدید':'');
   const note=payEl('existing').value?'این برداشت قبلاً ثبت شده است. موجودی دوباره کم نمی‌شود. ':editingInstallment?'همان پرداخت اصلاح می‌شود. ':'یک برداشت جدید ثبت می‌شود. ';
   if(unsplit){box.textContent=note+'اصل و سود نامعلوم است. مبلغ جدا از هزینه‌های عادی گزارش می‌شود.';return;}
   if(!payEl('int').value.trim()){box.textContent=note+'سود واقعی را طبق بانک وارد کنید.';return;}
@@ -8106,7 +8155,29 @@ function openTxDetails(id){
   document.getElementById('txdetail-edit').textContent=t.sfSpend?'اصلاح در صرافی':t.loanId?'مشاهده در وام':t.fxId?'مشاهده حواله':'ویرایش';
   document.getElementById('txdetail-edit').disabled=!!t.sfSpend;
   document.getElementById('txdetail-edit').hidden=nat==='pendingReceipt';
-  document.getElementById('txdetailm').classList.add('on');
+  const dialog=document.getElementById('txdetailm'),panel=dialog.querySelector('.mdl');
+  dialog.querySelector('.related-rows')?.remove();
+  dialog.classList.add('on');
+  panel.scrollTop=0;
+  if(window.matchMedia?.('(min-width:1024px)').matches&&document.querySelector('#s1.on')){
+    const list=document.createElement('nav');
+    list.className='related-rows';list.setAttribute('aria-label','تراکنش‌های فهرست فعلی');
+    let selected;
+    for(const row of document.querySelectorAll('#txl .dayhdr,#txl [data-tx-id]')){
+      if(row.classList.contains('dayhdr')){list.append(row.cloneNode(true));continue;}
+      const button=document.createElement('button');
+      button.type='button';button.className='txi';
+      button.innerHTML=row.innerHTML;
+      button.onclick=()=>openTxDetails(row.dataset.txId);
+      if(row.dataset.txId===String(id)){selected=button;button.setAttribute('aria-current','true');}
+      list.append(button);
+    }
+    if(selected){
+      dialog.append(list);
+      list.scrollTop=selected.offsetTop-list.clientHeight/3;
+      panel.tabIndex=-1;panel.focus({preventScroll:true});
+    }
+  }
 }
 function editDetailedTx(){
   const t=ST.tx.find(x=>x.id===detailTxId);if(!t)return;cls('txdetailm');
@@ -10060,7 +10131,9 @@ function updateQuickCaption(){
   const account=document.getElementById('qa-acc');
   const label={income:'ثبت درآمد',expense:'ثبت هزینه',transfer:'ثبت انتقال',deposit:'ثبت پول پیش'}[qaType];
   const name=account.value?account.options?.[account.selectedIndex]?.textContent:'بدون حساب';
-  const caption=label+(qaType==='transfer'?'':' · '+(name||''));
+  const from=document.getElementById('qa-from').value,to=document.getElementById('qa-to').value;
+  const route=from&&to&&from!==to?' از '+getAccName(from)+' به '+getAccName(to):'';
+  const caption=label+(qaType==='transfer'?route:' · '+(name||''));
   document.getElementById('quick-submit').textContent=caption;
 }
 document.getElementById('qa-acc')?.addEventListener('change',updateQuickCaption);
@@ -10138,9 +10211,9 @@ if(reportTrendPanel&&window.matchMedia){
 
 init();
 </script>
-<script defer src="./ai-model.js?v=24.72.0"></script>
-<script defer src="./wealth.js?v=24.72.0"></script>
-<script defer src="./ai-drive.js?v=24.72.0"></script>
-<script defer src="./ai-ui.js?v=24.72.0"></script>
+<script defer src="./ai-model.js?v=24.73.0"></script>
+<script defer src="./wealth.js?v=24.73.0"></script>
+<script defer src="./ai-drive.js?v=24.73.0"></script>
+<script defer src="./ai-ui.js?v=24.73.0"></script>
 </body>
 </html>

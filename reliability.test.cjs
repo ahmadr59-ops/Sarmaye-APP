@@ -1960,3 +1960,28 @@ test('24.72 property allocation uses dated ownership and does not change bank tr
   assert.equal(f.run("data.ack[0][1]='conflict';BookPort.shares(ST.tx,data).missing"),1);
   assert.equal(f.run('BookPort.shares(ST.tx,null).missing'),2);
 });
+test('24.73 quick transfer suggests only an unambiguous bank pair and keeps the direction visible',async t=>{
+ const f=setup(t);await f.run('init()');const d=f.w.document;
+ const a={id:'a',bank:'ملی',kind:'bank'},b={id:'b',bank:'ملت',kind:'bank'};
+ function start(accounts,last='a'){
+  f.run('ST=migrateState(def());ST.accounts='+JSON.stringify(accounts)+';ST.lastAccId='+JSON.stringify(last)+';openQuick();qaTp("transfer")');
+  return d.getElementById('qa-to').value;
+ }
+ assert.equal(start([a,b]),'b');
+ assert.match(d.getElementById('quick-submit').textContent,/ملی.*ملت/);
+ f.run('qaSwap()');assert.match(d.getElementById('quick-submit').textContent,/ملت.*ملی/);
+ assert.equal(f.run('ST.tx.length'),0);
+ assert.equal(start([a,b],''),'');
+ assert.equal(start([a,b,{id:'c',bank:'صادرات'}]),'');
+ assert.equal(start([a,b,{id:'c',bank:'صادرات',archived:true}]),'b');
+ assert.equal(start([a,{...b,bank:a.bank}]),'');
+ assert.equal(start([a,{...b,kind:'invest'}]),'');
+ assert.equal(start([a,{...b,id:f.run('SAVINGS_ACC_ID')}]),'');
+});
+test('24.73 next installment review shows the funding account and amount before saving',async t=>{
+ const f=await simpleLoan(t),d=f.w.document;
+ f.run("cls('loanschedulem');openLoanList();reviewNextDue('l',true)");
+ const impact=d.getElementById('pay-impact').textContent;
+ assert.ok(impact.includes(d.getElementById('loanpay-acc').selectedOptions[0].textContent));
+ assert.ok(impact.includes(f.run("money(toLn(payEl('amt').value))")));
+});
