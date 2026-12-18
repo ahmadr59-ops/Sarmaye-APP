@@ -230,7 +230,7 @@ const Wealth=(()=>{
     const b=calcAccBalance(a.id),w=config(a.id),fx=ST.fxSnapshot;
     if(linked(a)){
       if(!fx||fx.account!==a.id||fx.at!==ST.sarafiAt||!Array.isArray(fx.lots)||!fx.lots.length||
-        !Number.isFinite(fx.target)||Math.abs(b-fx.target)>=1||sarafiDataInvalid||ST.sarafiOutbox?.length||Date.now()-fx.at>dayMs)return null;
+        !Number.isFinite(fx.target)||Math.abs(b-fx.target)>=1||sarafiDataInvalid||fxWaiting().length||ST.sarafiOutbox?.length||Date.now()-fx.at>dayMs)return null;
       let total=fx.target;
       for(const lot of fx.lots){
         const r=rate(data,lot.code);
@@ -414,12 +414,14 @@ const Wealth=(()=>{
       ${row('حساب‌های قیمت‌گذاری‌شده',fmt(p.priced))}${row('سایر سرمایه‌گذاری‌ها با مبلغ دفتر',fmt(p.unpriced))}
       ${forms?forms+btn('save','ذخیرهٔ مشخصات',true):'هنوز حساب سرمایه‌گذاری ندارید.'}`);
     const scenario=block('plan','پیش‌بینی کسری نقدینگی',`<p>سناریوی بدون درآمد تازه، با خرج یکنواخت و فروش دارایی انتخابی به ارزش نمایش‌داده‌شده، بدون هزینهٔ فروش. بازپرداخت ودیعه و خرج‌های پیش‌بینی‌نشده لحاظ نشده‌اند.</p>
+      ${debt>0?row('ودیعهٔ قابل استرداد',fmt(debt)):''}
       ${input('monthly','هزینهٔ ۳۰ روز بدون اقساط · تومان',Number.isSafeInteger(w.monthly)?w.monthly:'')}
       ${btn('save','محاسبه و ذخیره',true)}
       ${p.rows.map(([n,,avail,due,spend,less,rest],i)=>`<div class="wbox"><strong>${bands[i]}</strong>
         ${row('اقساط تجمعی',fmt(due))}${row('وجه نقد پس از اقساط',fmt(less))}
         ${row('قابل فروش تا این تاریخ',fmt(avail))}${row('هزینهٔ سناریو',fmt(spend))}
-        ${row(rest<0?'کسری احتمالی':'ماندهٔ سناریو',fmt(rest==null?null:Math.abs(rest)))}</div>`).join('')}`);
+        ${row(rest<0?'کسری احتمالی':'ماندهٔ سناریو',fmt(rest==null?null:Math.abs(rest)))}
+        ${debt>0&&rest!=null?row(rest<debt?'کسری در صورت استرداد کل ودیعه':'مانده پس از استرداد کل ودیعه',fmt(Math.abs(rest-debt))):''}</div>`).join('')}`);
     issues=p.unlinked.map(t=>t.id);loanIds=ST.loans.map(l=>l.id);
     const findings=audit();
     function txLink(t){

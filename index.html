@@ -603,6 +603,7 @@ html body,html[data-theme=dark] body{background:var(--bg)}
       </div>
       <details class="ux-more" id="home-asset-details"><summary style="padding:10px 0 2px;font-size:12.5px">دارایی ثبت‌شده پس از بدهی: <span id="home-assets-total">••••••</span></summary><p class="ux-note" style="color:inherit;margin:4px 0">فقط حساب‌ها و بدهی‌های ثبت‌شده در سرمایه؛ شامل همه املاک یا مطالبات خارج از اپ نیست.</p><div id="netWorthBreak" style="font-size:12px;opacity:.92;margin-top:6px;display:none"></div>
       </details>
+      <button id="fx-pending" type="button" hidden style="background:none;border:0;color:inherit;font-size:13px;padding:10px 0" onclick="openBridgeStatus('sarafi')"></button>
       <div id="netWorthHint" style="font-size:12.5px;opacity:.95;margin-top:8px;display:none;cursor:pointer" onclick="openAccList()">
         برای محاسبهٔ دارایی، ابتدا حساب‌هایتان را ثبت کنید ←
       </div>
@@ -740,6 +741,7 @@ html body,html[data-theme=dark] body{background:var(--bg)}
   <div id="report-date"></div>
   <div id="rpanel-month" role="tabpanel" aria-labelledby="rtab-month" data-report-view="month">
   <section class="card" id="report-overview" aria-label="خلاصه عملکرد ماه"></section>
+  <section id="report-shares" hidden></section>
   <div class="card" id="report-categories"></div>
   <details class="card" id="report-trend" aria-label="روند شش‌ماهه">
     <summary id="trend-title" class="report-section-title">روند شش‌ماهه</summary>
@@ -850,10 +852,14 @@ html body,html[data-theme=dark] body{background:var(--bg)}
     <div class="stt-sec-lbl">برنامه و امنیت</div>
     <div class="stt-list">
       <details class="ux-more release" id="release"><summary>تازه‌های نسخه <span id="release-badge" hidden>جدید</span></summary>
-        <h3>نسخهٔ ۲۴٫۷۱٫۰</h3>
+        <h3>نسخهٔ ۲۴٫۷۲٫۰</h3>
+        <p>انتقال باز تا تطبیق در صرافی در ارزش ارز لحاظ می‌شود. صرافی را هم به ۳٫۳ به‌روز کنید.</p>
+        <p>در گزارش ماه، سهم خود و شریک را جدا ببینید. پیش‌بینی نقدینگی، اثر بازپرداخت کامل ودیعه را هم نشان می‌دهد.</p>
+        <details><summary>نسخهٔ ۲۴٫۷۱٫۰</summary>
         <p>برای یک قسط سررسیدشده از خانه به بررسی پرداخت بروید.</p>
         <p>فیلترها را جداگانه بردارید و تراکنش‌های بیشتر را مرحله‌ای ببینید.</p>
         <p>در گزارش، «سال» را برای جمع سالانه و خروجی انتخاب کنید.</p>
+        </details>
         <button class="qchip" onclick="nav(3);showReportView('year')">دیدن گزارش سال</button>
         <details><summary>نسخهٔ ۲۴٫۷۰٫۰</summary><p>مرور ثروت و نقدینگی و دسترسی به تنظیمات اتصال هوش مصنوعی از بیشتر.</p></details>
       </details>
@@ -2376,7 +2382,7 @@ const BANK_STYLE={
 };
 // Fixed id for the auto-created savings account (savings modeled as a transfer, not an expense)
 const SAVINGS_ACC_ID='sav_main';
-const APP_VERSION='v24.71.0';
+const APP_VERSION='v24.72.0';
 const SCHEMA_VERSION=2;
 const BANK_LOGO={
   'بانک ملی':'bank-meli.png',
@@ -2670,6 +2676,9 @@ function rDash(){
       }
       else bd.style.display='none';
     }
+    const fxNote=document.getElementById('fx-pending'),count=fxWaiting().length;
+    fxNote.hidden=!count&&ST.fxPhase!=='advance';
+    fxNote.textContent=count?'صرافی · '+toFa(count)+' انتقال در انتظار تطبیق ←':'صرافی · در انتظار اولین تحویل ارز ←';
     if(nwHint) nwHint.style.display=(ST.accounts&&ST.accounts.length)?'none':'block';
   }
   const rc=document.getElementById('rtx');
@@ -3687,7 +3696,7 @@ function showReportView(rawView){
  document.getElementById('s3').scrollTop=0;
 }
 function rRep(chartEnd=SY*12+SM){
-  rReportOverview();rInvest();rInvestmentFlows();
+  rReportOverview();BookPort.renderShares();rInvest();rInvestmentFlows();
   renderReportCategories();renderReportTags();
   rBudgets();
   document.getElementById('report-budget-empty').hidden=document.getElementById('budgetCard').style.display!=='none';
@@ -4344,7 +4353,7 @@ async function smsqSaveImpl(){
     const base={a,day,m,y,cat:'transfer',isTransfer:true,transferId:tid,nature:'transfer'};
     const r={id:uid(),...base,tp:out?'expense':'income',accId:acc,dsc:dsc||(out?'خرید ارز (صرافی)':'فروش ارز (صرافی)'),smsHash:q.hash};
     ST.tx.push(r,{id:uid(),...base,tp:out?'income':'expense',accId:eu.id,dsc:(out?'خرید ارز از ':'فروش ارز به ')+getAccName(acc)});
-    if(!ST.sarafiOutbox)ST.sarafiOutbox=[];ST.sarafiOutbox.push({id:uid(),sourceTxId:r.id,kind:out?'pay':'recv',a,date:{y,m,d:day},bank:q.p.bank||'',acc:getAccName(acc),createdAt:Date.now()});
+    r.fxRef=uid();if(!ST.sarafiOutbox)ST.sarafiOutbox=[];ST.sarafiOutbox.push({id:r.fxRef,sourceTxId:r.id,kind:out?'pay':'recv',a,date:{y,m,d:day},bank:q.p.bank||'',acc:getAccName(acc),createdAt:Date.now()});
     r.sarafiSent=1;ntf(out?'✅ پرداخت خرید ارز ثبت شد (انتقال به «ارز»)':'✅ دریافت فروش ارز ثبت شد');await done({act:'sarafi',txId:r.id});flushSarafiOutbox();return;
   }
   if(smsqTp==='deposit'){
@@ -4589,7 +4598,9 @@ function sfPushFromTransfer(fromId,toId,a,date){
   const out=isEuroAcc(toId);if(!out&&!isEuroAcc(fromId))return;const other=out?fromId:toId;const ac=(ST.accounts||[]).find(x=>x.id===other);
   if(!ST.sarafiOutbox)ST.sarafiOutbox=[];const source=[...ST.tx].reverse().find(t=>t.accId===other&&t.a===a&&t.day===date.d&&t.m===date.m&&t.y===date.y&&t.isTransfer&&t.tp===(out?'expense':'income'));
   if(!source)return;ST.tx.filter(t=>t.transferId===source.transferId).forEach(t=>t.sarafiSent=1);
-  ST.sarafiOutbox.push({id:uid(),sourceTxId:source.id,kind:out?'pay':'recv',a,date,bank:ac?ac.bank:'',acc:getAccName(other),createdAt:Date.now()});
+  if(source.fxRef)return;
+  source.fxRef=uid();
+  ST.sarafiOutbox.push({id:source.fxRef,sourceTxId:source.id,kind:out?'pay':'recv',a,date,bank:ac?ac.bank:'',acc:getAccName(other),createdAt:Date.now()});
 }
 
 async function qaSave(){
@@ -5398,7 +5409,10 @@ async function sendSarafiOutbox(){
   if(box.length<pending.length)ntf('یک ارسال قدیمی صرافی، ثبت مبدأ ندارد؛ برای بررسی در صف ماند و ارسال نشد.');
   if(!box.length||!ghOn())return 0;
   try{const ok=await ghInboxUpdate(d=>{box.forEach(it=>{const {sourceTxId,...payload}=it;d.items[it.id]=payload;});},'sarafi-inbox.json');
-    if(ok&&epoch===stateEpoch&&!stateReplacing){const n=box.length;const ids=new Set(box.map(x=>x.id));ST.sarafiOutbox=ST.sarafiOutbox.filter(x=>!ids.has(x.id));recordBridgeSuccess('sarafi',box);await sv();ntf(`💶 ${toFa(n)} مورد به «صرافی» ارسال شد`);return n;}}catch(e){}
+    if(ok&&epoch===stateEpoch&&!stateReplacing){
+      const refs=new Map(box.map(x=>[x.sourceTxId,x.id]));
+      for(const t of ST.tx)if(t.isTransfer&&refs.has(t.id)&&!t.fxRef)t.fxRef=refs.get(t.id);
+      const n=box.length;const ids=new Set(box.map(x=>x.id));ST.sarafiOutbox=ST.sarafiOutbox.filter(x=>!ids.has(x.id));recordBridgeSuccess('sarafi',box);await sv();ntf(`💶 ${toFa(n)} مورد به «صرافی» ارسال شد`);return n;}}catch(e){}
   if(epoch===stateEpoch)await recordBridgeFailure('sarafi');return 0;
 }
 // No fallback to an unsigned legacy report after pairing.
@@ -5702,6 +5716,54 @@ function sarafiParts(st){const S={EUR:'€',USD:'$'};
   return `${nf(st.eur||0)} € × ${nf(st.mkt||0)}`;}
 function sfSpendCat(name){const L=ST.cats.expense||(ST.cats.expense=[]);let c=L.find(x=>categoryNameMatches(x,name))||L.find(x=>categoryNameMatches(x,'خرج ارزی'));
   if(!c){c={id:'c'+uid(),n:'خرج ارزی',i:'more',c:'#B08D3E'};L.push(c);}return c.id;}
+// The bank leg is the source of truth. Delivery to the inbox is not settlement.
+// Keep the ID on this leg across reloads and pruning of the short activity log.
+function fxTransfers(){
+  const old=new Map((ST.sarafiOutbox||[]).map(x=>[x.sourceTxId,x.id]));
+  const rows=[];
+  for(const t of ST.tx){
+    const id=t.fxRef||old.get(t.id);
+    if(id&&t.isTransfer&&t.transferId)rows.push({id,t,delta:t.tp==='expense'?t.a:-t.a});
+  }
+  return rows;
+}
+function fxWaiting(){
+  return fxTransfers().filter(x=>!x.t.fxResult);
+}
+function fxReconcile(st){
+  const rows=fxTransfers(),r=st.receipts;
+  if(!r){
+    // A legacy status cannot say if it includes the transfer.
+    if(ST.fxRevision||rows.length||st.revision!=null||st.phase!=null)return null;
+    return {target:st.target,marks:[]};
+  }
+  if(st.v!==2||!Number.isSafeInteger(st.revision)||st.revision<1||
+     st.revision<=(ST.fxRevision||0)||!['advance','active','cleared'].includes(st.phase)||
+     (st.phase==='cleared'&&st.target!==0)||!Number.isSafeInteger(st.target))return null;
+  const states=new Map();
+  for(const key of ['settled','ignored','waiting']){
+    if(!Array.isArray(r[key]))return null;
+    for(const id of r[key]){
+      if(typeof id!=='string'||!id||states.has(id))return null;
+      states.set(id,key);
+    }
+  }
+  // Old deliveries only have a log entry. Adopt them when confirmed by the publisher.
+  const legacy=new Map((ST.bridgeLog||[]).filter(l=>l.target==='sarafi'&&states.has(l.id)).map(l=>[l.sourceTxId,l.id]));
+  if(legacy.size)for(const t of ST.tx)if(t.sarafiSent&&!t.fxRef&&t.isTransfer&&legacy.has(t.id)&&!rows.some(x=>x.t===t))
+    rows.push({id:legacy.get(t.id),t,delta:t.tp==='expense'?t.a:-t.a});
+  let target=st.target;
+  const marks=[],seen=new Set();
+  for(const {id,t,delta} of rows){
+    const state=states.get(id);
+    if(seen.has(id)||!Number.isSafeInteger(delta)||(t.fxResult&&!state))return null;
+    seen.add(id);
+    const result=state==='settled'||state==='ignored'?state:null;
+    if(!result)target+=delta;
+    marks.push({id,t,result});
+  }
+  return Number.isSafeInteger(target)?{target,marks}:null;
+}
 function sarafiSpends(list,eu){
   const ok=list.filter(x=>x&&x.id&&x.toman>0&&x.date);const ids=new Set(ok.map(x=>x.id));
   ST.tx=ST.tx.filter(t=>!(t.sfSpend&&!ids.has(t.sfSpend)));
@@ -5722,17 +5784,24 @@ async function sarafiSync(){
     if(st.v===2 && (!Array.isArray(st.spends)||new Set(st.spends.map(x=>x?.id)).size!==st.spends.length||
         st.spends.some(x=>!x?.id||!Number.isFinite(x.toman)||x.toman<=0||!x.date||!Number.isInteger(x.date.y)||x.date.y<1380||x.date.y>=1500||
           !Number.isInteger(x.date.m)||x.date.m<0||x.date.m>11||!Number.isInteger(x.date.d)||x.date.d<1||x.date.d>jMaxDay(x.date.m,x.date.y)))){sarafiDataInvalid=true;return false;}
+    const sync=fxReconcile(st);
+    if(!sync){sarafiDataInvalid=true;return false;}
     sarafiDataInvalid=false;
+    for(const {id,t,result} of sync.marks){
+      t.fxRef=id;
+      if(result)t.fxResult=result;else delete t.fxResult;
+    }
+    if(st.receipts){ST.fxRevision=st.revision;ST.fxPhase=st.phase;}
     const eu=sarafiAcc(true);
     if(Array.isArray(st.spends))sarafiSpends(st.spends,eu);   // v24.28: currency spent abroad = a real expense (before the revaluation)
-    const diff=Math.round(st.target-calcAccBalance(eu.id));
+    const diff=Math.round(sync.target-calcAccBalance(eu.id));
     if(Math.abs(diff)>=1){const t=today();ST.tx.push({id:uid(),tp:diff>0?'income':'expense',cat:'revaluation',a:Math.abs(diff),dsc:`به‌روزرسانی ارزش ارز (صرافی: ${sarafiParts(st)})`,day:t.d,m:t.m-1,y:t.y,accId:eu.id,nature:'revaluation',sarafi:1});}
     ST.sarafiAt=st.at;
     ST.fxSnapshot=null;
     if(st.v===2&&st.byCur&&Object.keys(st.byCur).every(c=>['USD','EUR'].includes(c))){
       const lots=Object.entries(st.byCur).map(([code,x])=>({code,qty:x?.amt,base:x?.mkt?x.value:x?.cost}));
       if(lots.every(x=>Number.isFinite(x.qty)&&x.qty>=0&&Number.isFinite(x.base)&&x.base>=0))
-        ST.fxSnapshot={account:eu.id,at:st.at,target:st.target,lots};
+        ST.fxSnapshot={account:eu.id,at:st.at,target:sync.target,lots};
     }
     await sv();rDash();return true;
   }catch(e){return false;}
@@ -8396,6 +8465,7 @@ function bridgeStateForTx(t){
   if(!t.amlakSent&&!t.sfSpend&&!t.sarafiSent)return '';
   if(t.sfSpend)return '<p class="ux-note">مرجع این هزینه «صرافی» است؛ مبلغ، تاریخ و حذف را آنجا اصلاح کنید.</p>';
   const pending=[...(ST.amlakOutbox||[]),...(ST.sarafiOutbox||[])].some(x=>x.sourceTxId===t.id);
+  if(!pending&&t.fxRef)return '<p class="ux-note">'+(t.fxResult==='settled'?'در صرافی تطبیق شد':t.fxResult==='ignored'?'در صرافی نادیده گرفته شد · مانده را بررسی کنید':'ارسال شده · در انتظار تطبیق در صرافی')+'</p>';
   const sent=(ST.bridgeLog||[]).some(x=>x.sourceTxId===t.id);
   return `<p class="ux-note">${pending?'در صف ارسال':sent?'به صندوق مقصد ارسال شده؛ ثبت نهایی را در مقصد بررسی کنید':'ارسال قدیمی؛ وضعیت نهایی از این نسخه مشخص نیست'}. اصلاح مبلغ یا حذف را در اپ مقصد نیز بررسی کنید.</p>`;
 }
@@ -8408,13 +8478,15 @@ function openBridgeStatus(target=null){
     const name=target==='amlak'?'املاک':'صرافی',queue=ST[target+'Outbox']||[],history=(ST.bridgeLog||[]).filter(x=>x.target===target).slice(-10).reverse();
     return `<div class="ux-section"><h3>${name}</h3><p class="ux-note">${ST.bridgeErrors?.[target]?'نیازمند بررسی اتصال؛ موارد ارسال‌نشده در صف حفظ شده‌اند.':queue.length?'در انتظار ارسال':'موردی در صف نیست'}</p>
       ${queue.map(x=>uxRow('در صف ارسال',money(x.a||0))).join('')}
+      ${target==='sarafi'?fxWaiting().filter(x=>!queue.some(q=>q.id===x.id)).map(x=>uxRow((x.delta>0?'پرداخت':'دریافت')+' · منتظر تطبیق',money(x.t.a))).join(''):''}
+      ${target==='sarafi'&&sarafiDataInvalid?'<p class="ux-note">گزارش قابل تطبیق نیست. نسخه و اتصال صرافی را بررسی کنید.</p>':''}
       ${history.map(x=>uxRow('ارسال به صندوق · '+new Date(x.at).toLocaleString('fa-IR'),money(x.a))).join('')}
       ${!history.length?'<p class="ux-note">هنوز ارسال تأییدشده‌ای در این نسخه ثبت نشده است.</p>':''}
       <button class="btn btns" onclick="retryBridge('${target}')">تلاش برای ارسال صف ${name}</button>${target==='amlak'&&(ST.amlakDep||depositLiability()>0)?`<button type="button" class="btn btns" onclick="cls('bridgem');openDepCompare()">مقایسهٔ ودیعه‌ها با «املاک»</button>`:''}${target==='amlak'&&(ST.rentalContracts||[]).length?`<button type="button" class="btn btns" onclick="exportRentForAmlak()">📤 خروجی قراردادهای قدیمی برای انتقال به «املاک»</button>`:''}</div>`;
   }).join('');if(bridgeView!=='sarafi'){box.insertAdjacentHTML('afterbegin',Suite.panel());box.insertAdjacentHTML('beforeend','<div class="ux-section" id="bc-status"></div>');BuildingCosts.status().catch(()=>{});}
   document.getElementById('bridgem').classList.add('on');checkBridgeAccess(bridgeView);
 }
-async function retryBridge(target){if(target==='amlak')await flushAmlakOutbox();else await flushSarafiOutbox();openBridgeStatus(bridgeView);}
+async function retryBridge(target){if(target==='amlak')await flushAmlakOutbox();else {await flushSarafiOutbox();await sarafiSync();}openBridgeStatus(bridgeView);}
 function openProtection(){
   const box=document.getElementById('protection-body');const ts=Number(ST._savedAt)||0,gh=Number(localStorage.getItem(GH_LAST))||0,file=getLastBackupTs();
   const when=t=>t?new Date(t).toLocaleString('fa-IR'):'هنوز ثبت نشده';
@@ -9590,9 +9662,12 @@ const BookPort=(()=>{
  const live=()=>ghOn()&&!__appLocked&&storageHealthy&&!stateReplacing;
  const day=(y,m,d)=>y*10000+m*100+d;
  const costs=t=>t.tp==='expense'&&isPnL(t)&&!t.sfSpend&&!t.loanId&&!t.fxId&&!t.isTransfer&&!t.isOpening&&!t.transferFeeFor&&!t.contractId;
+ function shareAt(t,p){
+   const when=day(t.y,t.m,t.day);
+   return p?.history?.filter(([date])=>!date||day(...date)<=when).at(-1)?.[1]??p?.share;
+ }
  function part(t,p){
-   const b=t.home,when=day(t.y,t.m,t.day);
-   const share=p?.history?.filter(([date])=>!date||day(...date)<=when).at(-1)?.[1]??p?.share;
+   const b=t.home,share=shareAt(t,p);
    if(b.mode==='ratio'&&!(share>0&&share<=100))throw Error('سهم در تاریخ هزینه مشخص نیست');
    const mine=b.mode==='mine'?t.a:b.mode==='ratio'?Math.round(t.a*share/100):b.mine;
    if(!Number.isSafeInteger(mine)||mine<0||mine>t.a)throw Error('سهم من باید بین صفر و مبلغ پرداختی باشد');
@@ -9734,8 +9809,49 @@ const BookPort=(()=>{
    }
    return `<p class="ux-note">${esc(p?.name||'ملک قبلی')} · ${desc} · ${Suite.current()?'طبق آخرین تبادل':'اتصال قطع است'}</p>`;
  }
- return {side:'flows',mount,toggle,apply,part,send,live,ready,receive,sent,summary,detail,
-    repaint(){if(el('bridgem')?.classList.contains('on')&&bridgeView!=='sarafi')openBridgeStatus(bridgeView);}};
+ // Informational allocation only. No receivable, partner settlement or posting is inferred.
+ function shares(rows,data=Suite.current()?.data){
+   const map=new Map(),catalog=new Map((data?.props||[]).map(p=>[p.id,p]));
+   const ack=new Map((data?.ack||[]).map(x=>[x[0],x]));
+   let missing=0;
+   for(const t of rows){
+     const b=t.home;
+     if(!b||!['rent','op','cap'].includes(b.kind)||!reportRecorded(t))continue;
+     const p=catalog.get(b.pid);
+     if(!p){missing++;continue;}
+     const s=shareAt(t,p),rent=b.kind==='rent';
+     let mine;
+     if(rent){
+       const r=ack.get(b.id);
+       if(!(s>0&&s<=100)||t.tp!=='income'||r?.[1]!=='matched'||
+          r[2]!==[p.id,'rent','in',t.a,t.y,t.m,t.day].join('|')){missing++;continue;}
+       mine=Math.round(t.a*s/100);
+     }else{
+       try{mine=part(t,p)[0];}catch{missing++;continue;}
+     }
+     if(!map.has(p.id))map.set(p.id,{name:p.name,rent:0,cost:0,myRent:0,myCost:0,shared:false});
+     const x=map.get(p.id);
+     x.shared ||= s<100||mine!==t.a;
+     x[rent?'rent':'cost']+=t.a;
+     x[rent?'myRent':'myCost']+=mine;
+   }
+   return {items:[...map.values()].filter(x=>x.shared),missing};
+ }
+ function renderShares(){
+   const box=el('report-shares');if(!box)return;
+   const {items,missing}=shares(reportPeriodRows(SM,SY));
+   box.hidden=!items.length&&!missing;
+   box.innerHTML=box.hidden?'':`<div class="card"><h3 class="report-section-title">سهم من از املاک · این ماه</h3>
+     ${items.map(x=>`<details class="ux-more"><summary>${esc(x.name)} · خالص سهم من ${money(x.myRent-x.myCost)}</summary>
+       ${uxRow('کل اجارهٔ دریافتی',money(x.rent))}${uxRow('کل هزینهٔ پرداختی',money(x.cost))}
+       ${uxRow('اجارهٔ من',money(x.myRent))}${uxRow('هزینهٔ من',money(x.myCost))}
+       ${uxRow('اجارهٔ شریک',money(x.rent-x.myRent))}${uxRow('پرداخت برای شریک',money(x.cost-x.myCost))}
+       </details>`).join('')}
+     ${missing?`<p class="ux-note">${toFa(missing)} مورد تا بررسی در املاک از تفکیک سهم کنار گذاشته شد.</p>`:''}
+     ${items.length?'<p class="ux-note">برآورد بر اساس سهم در تاریخ تراکنش و آخرین تبادل با املاک، پیش از تسویه. گردش بانک کامل است و طلبی خودکار ثبت نمی‌شود.</p>':''}</div>`;
+ }
+ return {side:'flows',mount,toggle,apply,part,shares,renderShares,send,live,ready,receive,sent,summary,detail,
+    repaint(){renderShares();if(el('bridgem')?.classList.contains('on')&&bridgeView!=='sarafi')openBridgeStatus(bridgeView);}};
 })();
 
 // One local key per portfolio. Separate authenticated snapshots and a single writer per direction.
@@ -10022,9 +10138,9 @@ if(reportTrendPanel&&window.matchMedia){
 
 init();
 </script>
-<script defer src="./ai-model.js?v=24.71.0"></script>
-<script defer src="./wealth.js?v=24.71.0"></script>
-<script defer src="./ai-drive.js?v=24.71.0"></script>
-<script defer src="./ai-ui.js?v=24.71.0"></script>
+<script defer src="./ai-model.js?v=24.72.0"></script>
+<script defer src="./wealth.js?v=24.72.0"></script>
+<script defer src="./ai-drive.js?v=24.72.0"></script>
+<script defer src="./ai-ui.js?v=24.72.0"></script>
 </body>
 </html>
