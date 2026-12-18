@@ -1,6 +1,6 @@
 {
   "name": "sarmaye-app",
-  "version": "24.69.1",
+  "version": "24.70.0",
   "private": true,
   "scripts": {
     "test": "node tests.js && node smoke.js && node --test reliability.test.cjs ai.test.cjs"

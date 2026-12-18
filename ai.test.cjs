@@ -867,3 +867,40 @@ test('home discloses future book entries and unknown legacy principal',t=>{
   assert.match(run("document.getElementById('home-assets-total').textContent"),/نامشخص/);
   assert.match(run("document.getElementById('cash-basis').textContent"),/شامل ثبت.*آینده/);
 });
+
+test('general transaction review is independent of property setup and reports pending debits without disclosing evidence',async t=>{
+  const {run,model,change,w,el}=depositPanel(t);
+  run(`delete ST.amlakDep;Suite.current=()=>null;
+    ST.tx=[record('original',350,{tp:'expense',cat:'e2',nature:'operating',depositRole:undefined,expenseUse:'durable'})];
+    openTxDetails('original');DepositReview.open('original')`);
+  assert.ok(el('tx-nature'));assert.equal(el('dep-opening'),null);
+  const balance=run("calcAccBalance('A')");
+  w.confirm=()=>false;await change('pending');assert.equal(run('totals(ST.tx).e'),350);
+  w.confirm=()=>true;await change('pending');
+  assert.equal(run('totals(ST.tx).e'),0);assert.equal(run('ST.tx[0].expenseUse'),undefined);
+  assert.equal(run('depositLiability()'),0);assert.equal(run("calcAccBalance('A')"),balance);
+  const data=await model.collect('full',salt);
+  assert.equal(data.Transactions[1][6],'pendingReceipt');
+  assert.equal(data.Position[1][8],null);assert.doesNotMatch(JSON.stringify(data),/secret-msg|secret-hash|private garden/);
+  run("DepositReview.open('original')");await change('operating','e2');
+  assert.equal(run('totals(ST.tx).e'),350);assert.equal(run('ST.tx[0].smsHash'),'secret-hash');
+  assert.equal(run("calcAccBalance('A')"),balance);
+});
+test('existing income becomes a deposit or a matched transfer without new cash, including a failed write',async t=>{
+  const {run,change}=depositPanel(t);
+  run(`ST.tx=[record('receipt',130,{nature:'operating',cat:ST.cats.income[0].id,depositRole:undefined}),
+    record('other',130,{tp:'expense',nature:'operating',cat:'e2',accId:'B',depositRole:undefined})];
+    DepositReview.open('receipt')`);
+  const balances="JSON.stringify(ST.accounts.map(a=>calcAccBalance(a.id)))",before=run(balances);
+  await change('deposit');assert.equal(run('depositLiability()'),130);assert.equal(run('totals(ST.tx).i'),0);
+  assert.equal(run(balances),before);
+  run("DepositReview.open('receipt')");await change('operating',run('ST.cats.income[0].id'));
+  assert.equal(run('totals(ST.tx).i'),130);
+  run("DepositReview.open('receipt');sv=async()=>{throw Error('disk')}");
+  const original=run('JSON.stringify(ST)');
+  await change('transfer','other');assert.equal(run('JSON.stringify(ST)'),original);
+  run("sv=async()=>{};DepositReview.open('receipt')");await change('transfer','other');
+  assert.equal(run('findTransferPair(ST.tx[0])?.id'),'other');
+  assert.equal(run('totals(ST.tx).e+totals(ST.tx).i'),0);
+  assert.equal(run(balances),before);assert.equal(run('ST.tx.length'),2);
+});

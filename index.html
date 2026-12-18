@@ -196,6 +196,18 @@ body{font-family:'Vazirmatn',-apple-system,sans-serif;color:var(--t1);min-height
 /* Modal / Bottom Sheet */
 .ov{position:fixed;inset:0;background:rgba(8,20,50,.44);z-index:200;display:none;align-items:flex-end;justify-content:center;backdrop-filter:blur(6px);-webkit-backdrop-filter:blur(6px)}
 .ov.on{display:flex}
+/* Reserve the safe top edge for undo while reviewing a receipt. */
+body:has(:is(#txdetailm,#depm,#loanhistorym,#loanpaym,#loanschedulem).on) #undobar{
+  bottom:auto!important;top:calc(6px + env(safe-area-inset-top));max-width:95vw;
+}
+#undolbl{overflow:hidden;text-overflow:ellipsis}
+body:has(#undobar[style*="display: flex"]) :is(#txdetailm,#depm,#loanhistorym,#loanpaym,#loanschedulem).on .mdl{
+  max-height:calc(100dvh - 64px - env(safe-area-inset-top));
+}
+#allocation-choices input{flex:0 0 22px;width:22px;height:22px;accent-color:var(--pr)}
+#allocation-choices label{min-height:48px;cursor:pointer}
+#loanhistory-body .ux-row,#allocation-preview,#tx-link-error{overflow-wrap:anywhere}
+#loanpay-error:not(:empty),#tx-link-error:not(:empty){color:var(--rd);margin-block:8px}
 .mdl{background:var(--mdl-bg);border:1px solid var(--border);border-radius:26px 26px 0 0;width:100%;max-width:480px;padding:20px 20px calc(20px + var(--sb));max-height:88vh;overflow-y:auto;-webkit-overflow-scrolling:touch;padding-left:calc(20px + var(--sl));padding-right:calc(20px + var(--sr));
   box-shadow:0 -8px 36px rgba(13,27,54,0.18)}
 .mh{width:44px;height:5px;background:var(--t3);opacity:.38;border-radius:3px;margin:0 auto 16px;cursor:grab;touch-action:none}
@@ -569,6 +581,7 @@ html[data-theme="dark"] #bch .part-durable,html[data-theme="dark"] #trend-legend
     <div class="frow" id="fltr-acc-row"></div>
     <div class="frow" id="fltr-tag-row"></div>
   </div>
+  <div id="pending-review" hidden><button type="button" class="btn btns" onclick="openPendingRows()"></button></div>
   <div id="tx-filter-summary" class="ux-note" aria-live="polite"></div>
   <div class="card" style="padding:6px 16px;margin-top:10px"><div id="txl"></div></div>
 </div>
@@ -1410,8 +1423,8 @@ html[data-theme="dark"] #bch .part-durable,html[data-theme="dark"] #trend-legend
   <div id="loanpay-selection-note" class="ux-note" hidden></div>
   <details id="loanpay-link-wrap" class="ux-more"><summary>برداشت قبلاً در تراکنش‌ها ثبت شده است؟</summary><p class="ux-note">انتخاب برداشت موجود، آن را به پرداخت قسط متصل می‌کند؛ موجودی دوباره کم نمی‌شود. هنگام حذف اتصال، برداشت اصلی برمی‌گردد.</p><div class="fg"><label for="loanpay-existing">برداشت جدید یا ثبت‌شده (۱۵۰ مورد اخیر)</label><select id="loanpay-existing" onchange="chooseLoanExisting()"></select></div></details>
   <p class="ux-note">تاریخ زیر، تاریخ واقعی پرداخت است؛ انتخاب ماه قبل، قسط انتخاب‌شده بالا را تغییر نمی‌دهد. اگر پرداخت قبلاً در مانده و موجودی شروع لحاظ شده، دوباره برداشت ثبت نکنید.</p>
-  <div class="fg"><label>مبلغ کل قسط (تومان)</label><input type="text" inputmode="numeric" id="loanpay-amt" oninput="this.value=this.value?nf(toLn(this.value)):'';loanSplitPreview()"></div>
-  <div id="loanpay-interest-wrap" class="fg"><label>سود/کارمزد واقعی این پرداخت طبق بانک (تومان؛ بدون سود = ۰)</label><input type="text" inputmode="numeric" id="loanpay-int" oninput="this.value=this.value?nf(toLn(this.value)):'';loanSplitPreview()"></div>
+  <div class="fg"><label>مبلغ کل قسط (تومان)</label><input type="text" inputmode="numeric" id="loanpay-amt" oninput="formatPaymentNumber(this)"></div>
+  <div id="loanpay-interest-wrap" class="fg"><label>سود/کارمزد واقعی این پرداخت طبق بانک (تومان؛ بدون سود = ۰)</label><input type="text" inputmode="numeric" id="loanpay-int" oninput="formatPaymentNumber(this)"></div>
   <div id="loanpay-split" style="font-size:12.5px;line-height:1.9;background:var(--bg);border-radius:12px;padding:10px 12px;margin-bottom:12px;color:var(--t2)"></div>
   <div class="dategrid">
     <div class="fg"><label>روز</label><input type="number" id="loanpay-day" inputmode="numeric"></div>
@@ -1419,7 +1432,8 @@ html[data-theme="dark"] #bch .part-durable,html[data-theme="dark"] #trend-legend
     <div class="fg"><label>سال</label><input type="number" id="loanpay-yr" inputmode="numeric"></div>
   </div>
   <div class="fg"><label>پرداخت از حساب</label><select id="loanpay-acc"></select></div>
-  <button class="btn btnp" onclick="confirmPayInstallment()">ثبت پرداخت</button>
+  <div id="loanpay-error" role="alert" class="warn"></div>
+  <button id="loanpay-submit" class="btn btnp" onclick="confirmPayInstallment()">ثبت پرداخت</button>
   <button class="btn btns" onclick="cls('loanpaym')">انصراف</button>
 </div>
 </div>
@@ -2203,7 +2217,7 @@ const BANK_STYLE={
 };
 // Fixed id for the auto-created savings account (savings modeled as a transfer, not an expense)
 const SAVINGS_ACC_ID='sav_main';
-const APP_VERSION='v24.69.1';
+const APP_VERSION='v24.70.0';
 const SCHEMA_VERSION=2;
 const BANK_LOGO={
   'بانک ملی':'bank-meli.png',
@@ -2795,6 +2809,10 @@ function setTxSearch(v){
   rTx();
 }
 function rTx(){
+  const pendingCount=ST.tx.filter(t=>natureOf(t)==='pendingReceipt').length;
+  const pendingBox=document.getElementById('pending-review');
+  pendingBox.hidden=!pendingCount;
+  if(pendingCount)pendingBox.querySelector('button').textContent=toFa(pendingCount)+' گردش نیازمند تعیین تکلیف · همهٔ ماه‌ها';
   document.getElementById('fltr-income').textContent=txAccFilter?'ورودی':'درآمد';document.getElementById('fltr-expense').textContent=txAccFilter?'خروجی':'هزینه';
   populateTxMonthPick();renderAccFilterChips();renderTagFilterChips();updateTxMoreFiltersBtn();renderFilterSummary();
   let txs=sortByDate(ST.tx.filter(t=>!t.isOpening&&t.nature!=='revaluation')); // v24.15: real money movements only
@@ -3001,7 +3019,7 @@ async function finishSaveTx(a,cat,dsc,day,m,y,accId){
   if(internalLeg(orig)||orig?.transferFeeFor){ntf('اصلاح را از جزئیات انتقال انجام دهید');return;}
   // v24.9: an edit used to rebuild the record from scratch and silently drop smsHash / stmtN / nature …
   const rec=Object.assign({},orig||{},{id:etx||uid(),tp:txtp,cat,a,dsc,day,m,y,accId});
-  if(orig?.nature==='pendingReceipt'){ntf('از تطبیق ودیعه‌ها، ماهیت گردش را تعیین کنید');return;}
+  if(orig?.nature==='pendingReceipt'){ntf('از جزئیات تراکنش، تغییر نوع تراکنش را بزنید');return;}
   if(orig?.nature==='deposit'&&orig.tp!==txtp){ntf('جهت ودیعه را نمی‌توان در ویرایش عادی تغییر داد');return;}
   if(orig&&orig.nature==='deposit'&&orig.contractId){
     const c=getContract(orig.contractId);
@@ -5235,11 +5253,19 @@ const DepositReview=(()=>{
       !t.isRent&&!t.home&&!t.loanId&&!t.sfSpend&&!t.sarafiSent&&!t.building&&!t.recId&&!t.installmentId&&
       !t.isInvestment&&!t.balanceCorrection&&!(ST.sarafiOutbox||[]).some(x=>x.sourceTxId===t.id);
   }
+  function standalone(t){
+    return editable(t)&&['income','expense'].includes(t.tp)&&!t.amlakSent&&!t.depositRole&&!t.depositPid&&
+      !t.loanOriginalTx&&!t.dueAllocations&&!t.priorDueAllocations&&
+      Number.isSafeInteger(t.a)&&t.a>0&&ST.accounts.some(a=>a.id===t.accId&&a.id!==SAVINGS_ACC_ID)&&
+      !(ST.amlakOutbox||[]).some(b=>b.sourceTxId===t.id);
+  }
+  function canChange(t){
+    return !!t&&(['deposit','pendingReceipt'].includes(natureOf(t))||isPnL(t)&&standalone(t));
+  }
   function candidates(t){
     if(!editable(t)||!ST.accounts.some(a=>a.id===t.accId))return [];
-    return ST.tx.filter(o=>editable(o)&&o.tp!==t.tp&&isPnL(o)&&o.a===t.a&&o.a>0&&
-      o.accId!==t.accId&&ST.accounts.some(a=>a.id===o.accId)&&o.y===t.y&&o.m===t.m&&o.day===t.day&&
-      !o.amlakSent&&!o.depositRole&&!(ST.amlakOutbox||[]).some(b=>b.sourceTxId===o.id));
+    return ST.tx.filter(o=>standalone(o)&&o.tp!==t.tp&&(isPnL(o)||o.nature==='pendingReceipt')&&o.a===t.a&&
+      o.accId!==t.accId&&o.y===t.y&&o.m===t.m&&o.day===t.day);
   }
   function matches(t,rows){
     const norm=s=>normDigits(String(s||'')).replace(/ي/g,'ی').replace(/ك/g,'ک').replace(/[\s‌]+/g,'');
@@ -5264,7 +5290,7 @@ const DepositReview=(()=>{
   }
   function change(id,mode,value){
     const t=ST.tx.find(x=>x.id===id);
-    if(!t||!['deposit','pendingReceipt'].includes(natureOf(t)))fail('رکورد تغییر کرده است. صفحه را دوباره باز کنید.');
+    if(!canChange(t))fail('رکورد تغییر کرده است. صفحه را دوباره باز کنید.');
     const item={...t,userEdited:1};
     let reason='',other,queue=ST.amlakOutbox;
     if(mode==='assign'){
@@ -5274,13 +5300,13 @@ const DepositReview=(()=>{
       reason='فقط برای تطبیق در سرمایه ذخیره شود؟ گردش جدیدی به املاک فرستاده نمی‌شود.';
     }else{
       if(!editable(t))fail('ثبت متصل را ابتدا در مبدأ بررسی کنید.');
-      if(mode==='pending'&&t.nature==='deposit'){
+      if(mode==='pending'&&t.nature!=='pendingReceipt'){
         item.nature='pendingReceipt';item.cat='pendingReceipt';
-        reason='این گردش از ودیعه خارج و تا تعیین تکلیف، فقط در گردش بانک نگهداری شود؟';
-      }else if(mode==='deposit'&&t.nature==='pendingReceipt'){
+        reason='تا تعیین تکلیف، این گردش فقط در ماندهٔ حساب لحاظ شود؟ در درآمد، هزینه و بدهی ودیعه منظور نمی‌شود.';
+      }else if(mode==='deposit'&&t.nature!=='deposit'){
         item.nature='deposit';item.cat='deposit';item.depositRole=t.tp==='income'?'received':'returned';
-        reason='گردش به ودیعه برگردد؟ برای تطبیق، ملک را جداگانه انتخاب کنید.';
-      }else if(mode==='operating'){
+        reason='بدهی ودیعه به اندازهٔ این مبلغ '+(t.tp==='income'?'افزایش':'کاهش')+' یابد؟ برای تطبیق، ملک را جداگانه انتخاب کنید.';
+      }else if(mode==='operating'&&!isPnL(t)){
         const cat=ST.cats[t.tp].find(c=>c.id===value);
         if(!cat)fail('دستهٔ درست را انتخاب کنید.');
         item.cat=cat.id;item.nature='operating';
@@ -5296,6 +5322,7 @@ const DepositReview=(()=>{
         }
         reason=`این گردش و ثبت ${getAccName(pair.accId)} به یک انتقال داخلی تبدیل شوند؟ هر دو از درآمد و هزینه خارج می‌شوند.`;
       }else fail('نوع اصلاح را انتخاب کنید.');
+      if(!isPnL(item))delete item.expenseUse;
       if(item.nature!=='deposit'){delete item.depositRole;delete item.depositPid;}
       if(t.amlakSent||queue?.some(b=>b.sourceTxId===t.id)){
         reason+=' سابقهٔ قبلی در املاک خودکار اصلاح نمی‌شود. ارسال معلق این ثبت لغو می‌شود.';
@@ -5304,14 +5331,14 @@ const DepositReview=(()=>{
     }
     const tx=ST.tx.map(x=>x===t?item:other&&x.id===other.id?other:x);
     if(other&&!findTransferPair(item,tx))fail('تطبیق دو طرف انتقال نامعتبر است.');
-    return {reason:nf(t.a)+' تومان · '+fmtDate(t.day,t.m,t.y)+'\n'+reason,patch:{tx,amlakOutbox:queue}};
+    return {reason:'ماندهٔ حساب تغییر نمی‌کند. '+nf(t.a)+' تومان · '+fmtDate(t.day,t.m,t.y)+'\n'+reason,patch:{tx,amlakOutbox:queue}};
   }
   const opts=(list,selected='')=>list.map(([id,n])=>`<option value="${esc(id)}" ${id===selected?'selected':''}>${esc(n)}</option>`).join('');
   const button=(act,txt)=>`<button type="button" class="btn btns" data-dep="${act}">${txt}</button>`;
   function txCard(t,rows,i){
     const held=t.nature==='deposit',pid=property(t),assigned=rows.find(p=>p.pid===pid);
     const proposed=!pid&&held&&matches(t,rows);
-    const label=held?assigned?.name||'ملک تعیین نشده':'نیازمند تعیین تکلیف';
+    const label=held?assigned?.name||'ملک تعیین نشده':isPnL(t)?getCat(t.tp,t.cat).n:'نیازمند تعیین تکلیف';
     const kinds=t.tp==='income'?'درآمد':'هزینه';
     const pairing=held&&!t.home&&!t.contractId&&rows.some(r=>r.known)?`
       <label>ملک برای تطبیق در سرمایه
@@ -5321,24 +5348,34 @@ const DepositReview=(()=>{
     const correction=editable(t)?`
       <label>اصلاح ماهیت بدون حذف ثبت
       <select data-field="mode"><option value="">انتخاب کنید</option>
-      ${held?'<option value="pending">نیازمند تعیین تکلیف</option>':'<option value="deposit">بازگرداندن به ودیعه</option>'}
-      <option value="operating">${kinds}</option><option value="transfer">انتقال بین حساب‌ها</option></select></label>
+      ${t.nature!=='pendingReceipt'?'<option value="pending">نیازمند تعیین تکلیف</option>':''}
+      ${held?'':`<option value="deposit">${t.tp==='income'?'دریافت':'بازپرداخت'} ودیعه</option>`}
+      ${isPnL(t)?'':`<option value="operating">${kinds}</option>`}<option value="transfer">انتقال بین حساب‌ها</option></select></label>
       <label hidden data-choice="operating">دستهٔ ${kinds}
         <select data-field="operating">${opts([['','انتخاب دسته'],...ST.cats[t.tp].map(c=>[c.id,c.n])])}</select></label>
       <label hidden data-choice="transfer">ثبت مقابل از حساب دیگر
         <select data-field="transfer">${opts([['','انتخاب ثبت مقابل'],...candidates(t).map(o=>[o.id,getAccName(o.accId)+' · '+(o.dsc||nf(o.a))])])}</select>
-        <small>فقط ثبت عادی هم‌مبلغ همان روز قابل انتخاب است. اگر طرف دیگر را پیدا نکردید، «نیازمند تعیین تکلیف» را بزنید.</small></label>
+        <small>ثبت عادی یا در انتظار تعیین تکلیف از حساب دیگر با مبلغ و تاریخ یکسان را انتخاب کنید.</small></label>
       ${button('change','بررسی و تأیید اصلاح')}`:
       '<small>این ثبت به عملیات دیگری متصل است. ابتدا اتصال آن را در جزئیات تراکنش بررسی کنید.</small>';
-    return `<details data-index="${i}"><summary>${fmtDate(t.day,t.m,t.y)} · ${t.tp==='income'?'دریافت':'بازپرداخت'} ${nf(t.a)}
+    return `<details data-index="${i}"><summary>${fmtDate(t.day,t.m,t.y)} · ${t.tp==='income'?'واریز':'برداشت'} ${nf(t.a)}
       <small>${esc(t.dsc||'بدون شرح')} · ${esc(label)}</small></summary>
       <small>${esc(getAccName(t.accId))} · مبلغ به تومان</small>${pairing}${correction}<div role="alert"></div></details>`;
   }
   let snapshot,working=false;
-  function render(note=''){
+  function render(note='',focus=''){
     const a=ST.amlakDep,book=depositLiability(),c=compare();
-    const rows=c.rows,tx=sortByDate(ST.tx.filter(t=>['deposit','pendingReceipt'].includes(natureOf(t))));
-    snapshot={epoch:stateEpoch,rev:savedRevision,state:ST,rows,tx,at:a?.at};
+    const rows=c.rows,tx=focus?ST.tx.filter(t=>t.id===focus):sortByDate(ST.tx.filter(t=>['deposit','pendingReceipt'].includes(natureOf(t))));
+    snapshot={epoch:stateEpoch,rev:savedRevision,write:ledgerWrite,state:ST,rows,tx,at:a?.at,focus};
+    el('depm').querySelector('h2').textContent=focus?'تغییر نوع تراکنش':'تطبیق ودیعه‌ها';
+    if(focus){
+      const t=tx[0];
+      el('depm-body').innerHTML=`<div role="status">${esc(note)}</div>`+
+        (canChange(t)?txCard(t,rows,0):'این تراکنش دیگر قابل تغییر نیست.')+
+        '<p class="ux-note">مبلغ، تاریخ، حساب و رسید حفظ می‌شود. در صورت تردید، «نیازمند تعیین تکلیف» را انتخاب کنید.</p>';
+      const card=el('depm-body').querySelector('details');if(card)card.open=true;
+      el('depm').classList.add('on');return;
+    }
     const valid=a?.at&&!a.incomplete,old=valid&&Date.now()-a.at>86400000;
     const diff=valid?Math.round(a.total-book):null;
     const line=(n,v)=>`<div class="dep-line"><span>${esc(n)}</span><b>${esc(v)}</b></div>`;
@@ -5380,10 +5417,10 @@ const DepositReview=(()=>{
       ${diff&&!old?button('ignore','اختلاف کل را بررسی کردم، یادآوری نشود'):''}`;
     el('depm').classList.add('on');
   }
-  function open(){
+  function open(focus=''){
     if(__appLocked||stateReplacing)return;
     el('depm-body').onchange=fields;el('depm-body').onclick=clicked;
-    render();el('depm').querySelector('.mdl').scrollTop=0;
+    render('',focus);el('depm').querySelector('.mdl').scrollTop=0;
   }
   function fields(e){
     const f=e.target;
@@ -5397,7 +5434,7 @@ const DepositReview=(()=>{
     if(working||__appLocked||stateReplacing||!snapshot)return;
     const pane=button.closest('details'),notice=pane?.querySelector('[role=alert]')||el('depm-body').querySelector('[role=status]');
     const snap=snapshot,area=el('depm').querySelector('.mdl'),action=button.dataset.dep;
-    const live=()=>storageHealthy&&!__appLocked&&!stateReplacing&&snap===snapshot&&snap.state===ST&&snap.epoch===stateEpoch&&snap.rev===savedRevision&&snap.at===ST.amlakDep?.at;
+    const live=()=>storageHealthy&&!__appLocked&&!stateReplacing&&snap===snapshot&&snap.state===ST&&snap.epoch===stateEpoch&&snap.rev===savedRevision&&snap.write===ledgerWrite&&snap.at===ST.amlakDep?.at;
     if(!live()){notice.textContent='اطلاعات تغییر کرده است. صفحه را ببندید و دوباره باز کنید.';return;}
     const field=n=>pane.querySelector('[data-field="'+n+'"]')?.value||'';
     let job;
@@ -5412,20 +5449,26 @@ const DepositReview=(()=>{
         job=change(t.id,mode,field(mode==='assign'?'pid':mode));
       }
     }catch(e){notice.textContent=e.name==='Error'?e.message:'اطلاعات را بررسی کنید.';return;}
-    if(!confirm(job.reason)||!live())return;
+    if(!confirm(job.reason))return;
+    if(!live()){notice.textContent='اطلاعات تغییر کرد. صفحه را دوباره باز کنید.';return;}
     working=true;button.disabled=true;
-    const old={},patch={amlakDepOk:null,...job.patch};
-    for(const k in patch)old[k]=ST[k];
+    const before=JSON.stringify(ST),old={},patch={...job.patch};
+    if(action!=='ignore'&&(action==='opening'||job.patch.tx.some((t,i)=>t!==ST.tx[i]&&(t.nature==='deposit'||ST.tx[i].nature==='deposit'))))patch.amlakDepOk=null;
+    for(const k in patch)if(Object.hasOwn(ST,k))old[k]=ST[k];
     Object.assign(ST,patch);
     try{
       await sv();
     }catch{
-      if(ST===snap.state)for(const k in patch)if(ST[k]===patch[k])ST[k]=old[k];
+      if(ST===snap.state)for(const k in patch)if(ST[k]===patch[k]){
+        if(Object.hasOwn(old,k))ST[k]=old[k];else delete ST[k];
+      }
       notice.textContent='ذخیره نشد. برنامه را دوباره باز کنید و مانده را بررسی کنید.';return;
     }finally{working=false;button.disabled=false;}
     if(__appLocked||stateReplacing||snap.state!==ST||snap.epoch!==stateEpoch)return;
-    rDash();rTx();
-    if(el('depm').classList.contains('on')){
+    rDash();rTx();if(curScreen===3)rRep();
+    if(action!=='ignore'&&patch.amlakOutbox===old.amlakOutbox)offerSnapshotUndo(snap.write,before,'اصلاح ذخیره شد');
+    if(snapshot===snap&&el('depm').classList.contains('on')){
+      if(snap.focus){cls('depm');openTxDetails(snap.focus);return;}
       render(action==='ignore'?'یادآوری اختلاف کل متوقف شد.':'ذخیره شد. موجودی بانک تغییری نکرد.');
       area.scrollTop=0;
     }
@@ -5435,7 +5478,7 @@ const DepositReview=(()=>{
     submit(b).catch(()=>ntf('صفحهٔ تطبیق را دوباره باز کنید و نتیجه را بررسی کنید.'));
   };
   window.addEventListener('sarmaye-pause',()=>{snapshot=null;el('depm-body').textContent='';cls('depm');});
-  return {open,validReport,validRows,compare};
+  return {open,validReport,validRows,compare,standalone,canChange};
 })();
 function openDepCompare(){DepositReview.open();}
 // v24.28: «صرافی» v2 publishes each spend at its average-cost toman. Each becomes ONE expense on the «ارز»
@@ -6355,11 +6398,54 @@ async function delLoan(){
 }
 // Pay one installment: MUST debit a real account, otherwise net worth would
 // wrongly rise (debt falls while cash stays). Opens a small pay sheet.
-let payLoanId=null;
+let payLoanId=null,paymentDraft=null;
+function paymentStamp(l){
+  return {state:ST,write:ledgerWrite,epoch:stateEpoch,loan:JSON.stringify(l)};
+}
+function checkPaymentStamp(stamp,l){
+  if(!stamp||stamp.state!==ST||stamp.write!==ledgerWrite||stamp.epoch!==stateEpoch||
+     stamp.loan!==JSON.stringify(l)||__appLocked||stateReplacing||!storageHealthy)
+    throw Error('دفتر یا برنامه تغییر کرده است. صفحه را ببندید و دوباره باز کنید.');
+}
+async function commitPayment(stamp,l,apply,refresh,label){
+  checkPaymentStamp(stamp,l);
+  const before=JSON.stringify(ST),start=ledgerWrite;
+  try{
+    apply();validateLoanSchedules(ST);syncLoanNoticeFlags();await sv();
+  }catch(e){
+    if(ST===stamp.state&&stateEpoch===stamp.epoch&&ledgerWrite<=start+1)ST=JSON.parse(before);
+    throw Error('ذخیره نشد. صفحه را دوباره باز کنید و وضعیت پرداخت را بررسی کنید.');
+  }
+  if(__appLocked||stateReplacing||stamp.state!==ST||stamp.epoch!==stateEpoch||ledgerWrite!==start+1)return;
+  rDash();rTx();if(curScreen===3)rRep();updateLoanCount();refresh();
+  offerSnapshotUndo(start,before,label);
+}
+const payEl=name=>document.getElementById('loanpay-'+name);
+function formatPaymentNumber(input){
+  const value=normDigits(input.value.trim());
+  const digits=value.replace(/[,،٬]/g,'');
+  if(/^\d+$/.test(digits)&&Number.isSafeInteger(Number(digits)))input.value=nf(Number(digits));
+  loanSplitPreview();
+}
+function paymentInterest(){
+  if(paymentIsUnsplit())return 0;
+  const value=normDigits(payEl('int').value.trim());
+  if(!/^(?:\d+|\d{1,3}(?:[,،٬]\d{3})+)$/.test(value))throw Error('سود واقعی را با عدد صحیح وارد کنید. اگر سود ندارد، ۰ بزنید.');
+  const interest=Number(value.replace(/[,،٬]/g,''));
+  if(!Number.isSafeInteger(interest))throw Error('مبلغ سود معتبر نیست.');
+  return interest;
+}
+function freezePaymentFacts(locked){
+  for(const name of ['amt','acc','day','mon','yr'])payEl(name).disabled=locked;
+}
+function paymentError(e){payEl('error').textContent=e.message;ntf(e.message);}
 function payInstallment(id,allowSettled=false,previousAccount='',dueId=''){
   editingInstallment=null;loanPaymentSelection=null;renderLoanPaymentSelection();const l=(ST.loans||[]).find(l=>l.id===id);if(!l)return;
   if(!allowSettled&&!Array.isArray(l.schedule)){openLoanSchedule(id);return;}
   if(!allowSettled&&!loanDueItems(l).some(s=>s.left>0)){ntf('قسط پرداخت‌نشده‌ای در برنامه نیست');return;}
+  paymentDraft=paymentStamp(l);freezePaymentFacts(false);
+  payEl('existing').disabled=false;payEl('link-wrap').open=false;
+  payEl('submit').textContent=allowSettled?'ذخیرهٔ اصلاح':'ثبت پرداخت';payEl('error').textContent='';
   payLoanId=id;const accs=activeAccounts().filter(a=>a.id!==SAVINGS_ACC_ID);
   if(allowSettled&&previousAccount&&!accs.some(a=>a.id===previousAccount)){const a=ST.accounts.find(a=>a.id===previousAccount);if(a)accs.push(a);}
   if(!accs.length){ntf('ابتدا یک حساب برای پرداخت ثبت کنید');return;}
@@ -6376,12 +6462,14 @@ function loanSplitPreview(){
   const box=document.getElementById('loanpay-split');
   if(!box) return;
   const total=toLn((document.getElementById('loanpay-amt')||{}).value)||0;
-  if(unsplit){box.textContent='کل پرداخت از حساب کم می‌شود و قسط انتخاب‌شده را پوشش می‌دهد. تفکیک اصل و سود نامعلوم است؛ این مبلغ جداگانه در گزارش نمایش داده می‌شود.';return;}
-  const intr=toLn((document.getElementById('loanpay-int')||{}).value)||0;
+  const note=payEl('existing').value?'این برداشت قبلاً ثبت شده است. موجودی دوباره کم نمی‌شود. ':editingInstallment?'همان پرداخت اصلاح می‌شود. ':'یک برداشت جدید ثبت می‌شود. ';
+  if(unsplit){box.textContent=note+'اصل و سود نامعلوم است. مبلغ جدا از هزینه‌های عادی گزارش می‌شود.';return;}
+  if(!payEl('int').value.trim()){box.textContent=note+'سود واقعی را طبق بانک وارد کنید.';return;}
+  let intr;try{intr=paymentInterest();}catch(e){box.textContent=e.message;return;}
   const principal=total-intr;
   if(total<=0){box.innerHTML='<span style="color:var(--t3)">مبلغ قسط را وارد کنید</span>';return;}
   if(intr<0||intr>total){box.innerHTML='<span style="color:var(--rd)">سهم سود نمی‌تواند بیشتر از کل قسط باشد</span>';return;}
-  box.innerHTML=`<div style="display:flex;justify-content:space-between"><span>بازپرداخت اصل (کاهش بدهی)</span><b style="color:var(--pr)">${nf(principal)} ت</b></div>
+  box.innerHTML=note+`<div style="display:flex;justify-content:space-between"><span>بازپرداخت اصل (کاهش بدهی)</span><b style="color:var(--pr)">${nf(principal)} ت</b></div>
     <div style="display:flex;justify-content:space-between"><span>سود/کارمزد (هزینهٔ مالی)</span><b style="color:var(--rd)">${nf(intr)} ت</b></div>
     <div style="border-top:1px dashed var(--border);margin-top:5px;padding-top:5px;font-size:12px;color:var(--t3)">فقط ${nf(intr)} تومان در هزینه‌های این ماه ثبت می‌شود؛ ${nf(principal)} تومان کاهش بدهی است.</div>`;
 }
@@ -6391,13 +6479,17 @@ function loanSplitPreview(){
 async function confirmPayInstallment(){
   if(editingInstallment)return saveInstallmentEdit();if(loanBusy||!storageHealthy||stateReplacing)return;loanBusy=true;
   try{
-    const l=ST.loans.find(l=>l.id===payLoanId);if(!l)return;if(!paymentIsUnsplit()&&!document.getElementById('loanpay-int').value.trim())throw Error('سود واقعی این پرداخت را وارد کنید؛ اگر سود ندارد، ۰ بزنید');const amount=toLn(document.getElementById('loanpay-amt').value),interest=paymentIsUnsplit()?0:toLn(document.getElementById('loanpay-int').value),accId=document.getElementById('loanpay-acc').value,date={d:+document.getElementById('loanpay-day').value,m:+document.getElementById('loanpay-mon').value,y:+document.getElementById('loanpay-yr').value};
+    const l=ST.loans.find(l=>l.id===payLoanId);if(!l)return;if(!paymentIsUnsplit()&&!document.getElementById('loanpay-int').value.trim())throw Error('سود واقعی این پرداخت را وارد کنید؛ اگر سود ندارد، ۰ بزنید');const amount=toLn(document.getElementById('loanpay-amt').value),interest=paymentInterest(),accId=document.getElementById('loanpay-acc').value,date={d:+document.getElementById('loanpay-day').value,m:+document.getElementById('loanpay-mon').value,y:+document.getElementById('loanpay-yr').value};
     if(!Number.isSafeInteger(amount)||amount<=0||!Number.isSafeInteger(interest)||interest<0||interest>amount||!paymentIsUnsplit()&&amount-interest>l.remaining||!ST.accounts.some(a=>a.id===accId)||!validLoanDate(date.y,date.m,date.d))throw Error('مبلغ، سود، حساب یا تاریخ پرداخت معتبر نیست؛ اصل نباید از مانده وام بیشتر باشد');
     const allocations=manualLoanAllocation(l,amount),existingId=document.getElementById('loanpay-existing').value;
+    if(paymentDraft?.existing&&(!existingId||paymentDraft.existing!==JSON.stringify(ST.tx.find(t=>t.id===existingId)))||
+       existingId&&!paymentDraft?.existing)throw Error('برداشت تغییر کرده است. دوباره انتخاب کنید.');
+    if(existingId&&!confirm(`برداشت ${money(amount)} از ${getAccName(accId)} در ${fmtDate(date.d,date.m,date.y)} به «${l.n}» وصل شود؟\n${allocationSummary(l,allocations)}\nماندهٔ حساب تغییر نمی‌کند.${paymentIsUnsplit()?' اصل و سود نامشخص می‌ماند.':' فقط '+money(interest)+' هزینهٔ سود خواهد بود.'}`))return;
     if(!existingId&&(ST.tx.some(t=>t.tp==='expense'&&t.a===amount&&t.accId===accId&&t.day===date.d&&t.m===date.m&&t.y===date.y)||loanInstallments(l.id).some(g=>g.accId===accId&&g.day===date.d&&g.m===date.m&&g.y===date.y&&loanGroupAmount(g)===amount))&&!confirm('برداشت مشابه قبلاً ثبت شده است. برای جلوگیری از تکرار، انصراف بزنید و آن را از «برداشت ثبت‌شده» متصل کنید. برداشت جدید ثبت شود؟'))return;
     if(!existingId&&calcAccBalance(accId)<amount&&!confirm('موجودی ثبت‌شده حساب از مبلغ کمتر است؛ پرداخت با برداشت جدید ثبت شود؟'))return;
-    const undoStart=ledgerWrite,before=JSON.stringify(ST);postLoanPayment(l,amount,interest,date,accId,allocations,null,existingId);syncLoanNoticeFlags();await sv();cls('loanpaym');rDash();rTx();updateLoanCount();openLoanSchedule(l.id);offerSnapshotUndo(undoStart,before,'پرداخت قسط ثبت شد');
-  }catch(e){ntf(e.message);}finally{loanBusy=false;}
+    await commitPayment(paymentDraft,l,()=>postLoanPayment(l,amount,interest,date,accId,allocations,null,existingId),
+      ()=>{cls('loanpaym');openLoanSchedule(l.id);},existingId?'برداشت به وام متصل شد':'پرداخت قسط ثبت شد');
+  }catch(e){paymentError(e);}finally{loanBusy=false;}
 }
 
 function updateLoanCount(){
@@ -7627,7 +7719,9 @@ function renderFilterSummary(){
   if(txSearchTerm)parts.push('جستجو: '+txSearchTerm);
   el.innerHTML=parts.length?`<span>${parts.map(esc).join(' · ')}</span><button type="button" class="qchip" onclick="clearTxFilters()">پاک‌کردن فیلترها</button>`:'همه تراکنش‌ها؛ انتقال‌های جفت‌شده در یک ردیف نمایش داده می‌شوند.';
 }
+function openPendingRows(){ledgerQuery={mode:'pending'};ledgerLimit=80;renderLedger();}
 function ledgerEntries(q){
+  if(q.mode==='pending')return sortByDate(ST.tx.filter(t=>natureOf(t)==='pendingReceipt'));
   if(q.mode==='investMonth')return sortByDate(investMonthRows(q.m,q.y)[q.series]);
   if(q.mode==='tag')return sortByDate(ST.tx.filter(t=>reportRecorded(t)&&!t.isOpening&&natureOf(t)!=='revaluation'&&!(t.isTransfer&&t.tp==='income'&&findTransferPair(t))&&txHasTag(t,q.tag)));
   const accountIds=new Set((ST.accounts||[]).map(a=>a.id));
@@ -7672,7 +7766,7 @@ function renderCategoryHistory(q,show){
 function renderLedger(){
   if(!ledgerQuery)return;const q=ledgerQuery,rows=ledgerEntries(q);
   const sum=rows.reduce((n,t)=>n+signedAmount(t),0);
-  const title=q.mode==='tag'?'برچسب #'+tagLabelFromKey(q.tag)+' · کل سابقه':q.mode==='investMonth'?investLabels[q.series]+' · '+reportMonthLabel(q.m,q.y):q.mode==='bankDay'?'گردش '+getAccName(q.id)+' · '+fmtDate(q.d,q.m,q.y):q.mode==='installmentCash'?'پرداخت اقساط · '+reportMonthLabel(q.m,q.y):q.mode==='cashflow'?'گردش وجوه حساب‌ها · '+fmtMonthYear(q.m,q.y):q.mode==='loanUnsplit'?'اقساط بدون تفکیک اصل و سود · '+fmtMonthYear(q.m,q.y):q.mode==='account'?'گردش '+getAccName(q.id):q.mode==='investment'?'ثبت‌های '+getAccName(q.id):q.mode==='assets'?'موجودی ثبت‌شده تا '+fmtMonthYear(q.m,q.y):
+  const title=q.mode==='pending'?'گردش‌های نیازمند تعیین تکلیف':q.mode==='tag'?'برچسب #'+tagLabelFromKey(q.tag)+' · کل سابقه':q.mode==='investMonth'?investLabels[q.series]+' · '+reportMonthLabel(q.m,q.y):q.mode==='bankDay'?'گردش '+getAccName(q.id)+' · '+fmtDate(q.d,q.m,q.y):q.mode==='installmentCash'?'پرداخت اقساط · '+reportMonthLabel(q.m,q.y):q.mode==='cashflow'?'گردش وجوه حساب‌ها · '+fmtMonthYear(q.m,q.y):q.mode==='loanUnsplit'?'اقساط بدون تفکیک اصل و سود · '+fmtMonthYear(q.m,q.y):q.mode==='account'?'گردش '+getAccName(q.id):q.mode==='investment'?'ثبت‌های '+getAccName(q.id):q.mode==='assets'?'موجودی ثبت‌شده تا '+fmtMonthYear(q.m,q.y):
     (q.use?useLabels[q.use]:q.cat?getCat(q.tp,q.cat).n:q.tp==='income'?'درآمد':q.tp==='expense'?'هزینه':'درآمد و هزینه')+' · '+(q.m===null?toFa(q.y):fmtMonthYear(q.m,q.y));
   document.getElementById('ledger-title').textContent=title;
   const cb=document.getElementById('ledger-bench');cb.hidden=!(q.mode==='report'&&q.m!==null&&(q.tp==='expense'||q.tp==='income')&&q.cat);
@@ -7686,7 +7780,9 @@ function renderLedger(){
     split.innerHTML+=uxRow('میانگین هزینهٔ جاری · '+(b.day?'تا همین روز در ':'')+'سه ماه قبل',b.ready?money(Math.round(b.history.reduce((n,h)=>n+h.parts.current,0)/3)):'سابقهٔ کافی نیست');}}
   const init=q.mode==='account'?(ST.accounts.find(a=>a.id===q.id)?.initBalance||0):q.mode==='assets'?(ST.accounts||[]).reduce((n,a)=>n+(a.initBalance||0),0):0;
   const displayed=q.mode==='investMonth'&&q.series==='outgoing'||q.mode==='installmentCash'||q.mode==='loanUnsplit'||(q.mode==='report'||q.mode==='cashflow')&&q.tp==='expense'?-sum:sum+init;
-  if(q.mode==='tag'){
+  if(q.mode==='pending'){
+    document.getElementById('ledger-summary').textContent=toFa(rows.length)+' گردش · در ماندهٔ حساب لحاظ شده است. برای تعیین نوع، ردیف را باز کنید.';
+  }else if(q.mode==='tag'){
     const tf=totals(rows);
     document.getElementById('ledger-summary').textContent=(tf.e&&tf.i?`هزینه: ${money(tf.e)} · درآمد: ${money(tf.i)} · خالص هزینه: ${money(tf.e-tf.i)}`:tf.e?`جمع هزینه: ${money(tf.e)}`:tf.i?`جمع درآمد: ${money(tf.i)}`:'بدون اثر درآمد/هزینه')+' · '+toFa(rows.length)+' ثبت';
   }else{
@@ -7713,18 +7809,20 @@ function openTxDetails(id){
   rows.push(uxRow('توضیح',t.dsc||'—'));
   const txTags=extractTags(t.dsc);
   if(txTags.length)rows.push('<div class="ux-chips" style="margin:6px 0">'+txTags.map(tg=>`<button type="button" class="qchip" data-tag="${esc(tg.key)}" onclick="filterByTagFromModal(this.dataset.tag)">#${esc(tg.label)} · مشاهده همه</button>`).join('')+'</div>');
-  rows.push(`<p class="ux-note">${nat==='loanUnsplit'?'کل مبلغ از موجودی کم شده است؛ چون اصل و سود مشخص نیست در هزینه‌های معمول نیامده و جداگانه در گزارش اقساط نمایش داده می‌شود.':isPnL(t)?'در جمع درآمد یا هزینه حساب می‌شود.':'درآمد یا هزینه روزمره نیست؛ اثر آن در موجودی و بدهی مربوط دیده می‌شود.'}</p>`);
+  rows.push(`<p class="ux-note">${nat==='pendingReceipt'?'این گردش در ماندهٔ حساب لحاظ شده است. تا تعیین نوع، در درآمد، هزینه و ودیعه منظور نمی‌شود.':nat==='loanUnsplit'?'کل مبلغ از موجودی کم شده است؛ چون اصل و سود مشخص نیست در هزینه‌های معمول نیامده و جداگانه در گزارش اقساط نمایش داده می‌شود.':isPnL(t)?'در جمع درآمد یا هزینه حساب می‌شود.':'درآمد یا هزینه روزمره نیست؛ اثر آن در موجودی و بدهی مربوط دیده می‌شود.'}</p>`);
   document.getElementById('txdetail-body').innerHTML=rows.join('')+(pair?[t,pair].filter(x=>x.src).map(x=>uxRow('رسید',getAccName(x.accId))+srcHtml(x)).join(''):srcHtml(t))+bridgeStateForTx(t)+BuildingCosts.entry(t);
-  if(['deposit','pendingReceipt'].includes(nat))document.getElementById('txdetail-body').insertAdjacentHTML('beforeend',`<button class="btn btns" onclick="cls('txdetailm');openDepCompare()">تطبیق ودیعه و اصلاح ماهیت</button>`);
+  if(DepositReview.canChange(t))document.getElementById('txdetail-body').insertAdjacentHTML('beforeend',
+    `<button type="button" class="btn btns" id="tx-nature" onclick="cls('txdetailm');cls('ledgerm');DepositReview.open(detailTxId)">تغییر نوع تراکنش</button>`+loanLinkAction(t));
   const regular=isPnL(t)&&!t.transferFeeFor&&!t.isRent&&!t.loanId&&!t.sfSpend&&!t.isTransfer&&!t.isOpening;
   document.getElementById('txdetail-repeat').hidden=!regular;
   document.getElementById('txdetail-edit').textContent=t.sfSpend?'اصلاح در صرافی':t.loanId?'مشاهده در وام':t.fxId?'مشاهده حواله':'ویرایش';
-  document.getElementById('txdetail-edit').disabled=!!t.sfSpend||nat==='pendingReceipt';
+  document.getElementById('txdetail-edit').disabled=!!t.sfSpend;
+  document.getElementById('txdetail-edit').hidden=nat==='pendingReceipt';
   document.getElementById('txdetailm').classList.add('on');
 }
 function editDetailedTx(){
   const t=ST.tx.find(x=>x.id===detailTxId);if(!t)return;cls('txdetailm');
-  cls('ledgerm');if(t.loanId){openLoanHistory(t.loanId);}
+  cls('ledgerm');if(t.loanId){openLoanHistory(t.loanId,t.installmentId);}
   else if(t.fxId)openFxList();else if(t.isTransfer)openTransfer(t.id);else edTx(t.id);
 }
 function reportRecorded(t,n=today()){
@@ -8118,37 +8216,162 @@ function loanInstallments(id){
   return [...groups.values()].sort((a,b)=>dateToInt(b.y,b.m,b.day)-dateToInt(a.y,a.m,a.day));
 }
 
-function openLoanHistory(id){
+function openLoanHistory(id,focusId=''){
   const l=ST.loans.find(l=>l.id===id);if(!l){ntf('وام در فهرست نیست؛ سوابق مالی حفظ شده‌اند');return;}
-  document.getElementById('loanhistory-title').textContent='پرداخت‌های '+l.n;document.getElementById('loanhistory-body').innerHTML=uxRow(isSimpleLoan(l)?'پیگیری اقساط':'مانده اصل بدهی',isSimpleLoan(l)?simpleLoanCaption(l):money(l.remaining))+loanInstallments(id).map(g=>`<div class="ux-section">${uxRow('تاریخ واقعی پرداخت',fmtDate(g.day,g.m,g.y))}${g.unsplit?uxRow('پرداخت بدون تفکیک اصل و سود',money(loanGroupAmount(g))):uxRow('مبلغ / اصل / سود',money(loanGroupAmount(g))+' / '+money(g.principal)+' / '+money(g.interest))}${uxRow('حساب',getAccName(g.accId))}${uxRow('بابت سررسید',loanAllocationsText(l,g))}<div class="ux-actions"><button class="btn btns" data-loan="${esc(id)}" data-payment="${esc(g.id)}" onclick="editInstallment(this.dataset.loan,this.dataset.payment)">اصلاح پرداخت</button><button class="btn btns" data-loan="${esc(id)}" data-payment="${esc(g.id)}" onclick="removeInstallment(this.dataset.loan,this.dataset.payment)">حذف اتصال/پرداخت</button></div></div>`).join('')+
-    '<p class="ux-note">پرداخت‌های قدیمی بدون تخصیص سررسید حفظ شده‌اند. آن‌ها خودکار به اقساط جدید نسبت داده نمی‌شوند.</p>';
+  const groups=loanInstallments(id),pending=groups.filter(g=>!loanGroupAllocations(g).length).length;
+  const hasOpen=loanDueItems(l).some(s=>s.left>0);
+  const target=document.getElementById('loanhistory-body');
+  document.getElementById('loanhistory-title').textContent='پرداخت‌های '+l.n;
+  target.innerHTML=uxRow(isSimpleLoan(l)?'پیگیری اقساط':'مانده اصل بدهی',isSimpleLoan(l)?simpleLoanCaption(l):money(l.remaining))+
+    `<div class="ux-actions"><button class="btn btns" data-loan="${esc(id)}" onclick="cls('loanhistorym');openLoanSchedule(this.dataset.loan)">برنامه اقساط</button>
+    ${hasOpen?`<button class="btn btnp" data-loan="${esc(id)}" onclick="payInstallment(this.dataset.loan)">ثبت پرداخت</button>`:''}</div>
+    ${pending?`<p class="ux-note">${nf(pending)} پرداخت بدون سررسید است. اگر در سابقهٔ اول دوره شمرده شده، آن را دوباره تخصیص ندهید.</p>`:''}`+
+    (groups.map(g=>{
+      const attrs=`data-loan="${esc(id)}" data-payment="${esc(g.id)}"`,linked=g.rows.some(t=>t.loanOriginalTx);
+      return `<section class="ux-section" ${g.id===focusId?'id="selected-payment"':''}>
+        ${uxRow(fmtDate(g.day,g.m,g.y),money(loanGroupAmount(g)))}
+        ${uxRow('حساب',getAccName(g.accId))}
+        ${g.unsplit?'<p class="ux-note">اصل و سود تفکیک نشده است.</p>':uxRow('اصل / سود',money(g.principal)+' / '+money(g.interest))}
+        ${uxRow('بابت سررسید',loanAllocationsText(l,g))}
+        ${loanPlan(l).length?`<button class="btn btns" ${attrs} onclick="PaymentAllocation.open(this.dataset.loan,this.dataset.payment)">${loanGroupAllocations(g).length?'تغییر تخصیص قسط':'تعیین قسط'}</button>`:''}
+        <details class="ux-more"><summary>ویرایش و اصلاح ثبت</summary>
+          ${linked?'<p class="ux-note">برداشت متصل است. برای تغییر مبلغ، تاریخ یا حساب ابتدا اتصال را بردارید.</p>':''}
+          ${linked&&g.unsplit?'':`<button class="btn btns" ${attrs} onclick="editInstallment(this.dataset.loan,this.dataset.payment)">${linked?'اصلاح تفکیک اصل و سود':'ویرایش پرداخت'}</button>`}
+          <button class="btn btns" ${attrs} onclick="removeInstallment(this.dataset.loan,this.dataset.payment)">${linked?'قطع اتصال و حفظ برداشت':'حذف پرداخت و برداشت از دفتر'}</button>
+        </details></section>`;
+    }).join('')||'<p class="ux-note">هنوز پرداختی در دفتر ثبت نشده است.</p>');
   cls('loanm');cls('loanschedulem');document.getElementById('loanhistorym').classList.add('on');
+  target.closest('.mdl').scrollTop=0;document.getElementById('selected-payment')?.scrollIntoView?.({block:'center'});
 }
 
+// Move only due references. Receipt rows and their split stay intact.
+const PaymentAllocation=(()=>{
+  let draft=null;
+  const el=id=>document.getElementById(id);
+  function open(id,groupId){
+    const l=ST.loans.find(l=>l.id===id),g=loanInstallments(id).find(g=>g.id===groupId);
+    if(!l||!g||!loanPlan(l).length||loanBusy||__appLocked||stateReplacing)return;
+    const old=loanGroupAllocations(g);
+    draft={id,groupId,stamp:paymentStamp(l),rows:JSON.stringify(g.rows)};
+    const box=el('loanhistory-body');
+    box.innerHTML=`${uxRow('پرداخت '+fmtDate(g.day,g.m,g.y),money(loanGroupAmount(g)))}
+      ${uxRow('تخصیص فعلی',loanAllocationsText(l,g))}
+      <p class="ux-note">یک یا چند قسط را انتخاب کنید. پرداخت به ترتیب تاریخ بین آن‌ها تقسیم می‌شود. حساب و تفکیک اصل و سود تغییر نمی‌کند.</p>
+      <div id="allocation-choices">${loanDueItems(l,g.id).filter(s=>s.left>0).map(s=>`<label class="ux-row">
+        <input type="checkbox" value="${esc(s.id)}" ${old.some(a=>a.dueId===s.id)?'checked':''} onchange="PaymentAllocation.preview()">
+        <span>${fmtDate(s.day,s.m,s.y)}</span><b>${money(s.left)}</b></label>`).join('')||'سررسید بازی وجود ندارد.'}</div>
+      <p class="ux-note" id="allocation-preview" role="status"></p>
+      <button class="btn btnp" id="allocation-save" onclick="PaymentAllocation.save()">ذخیرهٔ تخصیص</button>
+      ${old.length?'<button class="btn btns" id="allocation-clear" onclick="PaymentAllocation.save(true)">برداشتن تخصیص و حفظ پرداخت</button>':''}
+      <button class="btn btns" data-loan="${esc(id)}" onclick="openLoanHistory(this.dataset.loan)">انصراف</button>`;
+    box.closest('.mdl').scrollTop=0;preview();
+  }
+  function plan(clear){
+    const {id,groupId,stamp,rows}=draft;
+    const l=ST.loans.find(l=>l.id===id),g=loanInstallments(id).find(g=>g.id===groupId);
+    checkPaymentStamp(stamp,l);
+    if(!g||rows!==JSON.stringify(g.rows))throw Error('پرداخت تغییر کرده است. دوباره باز کنید.');
+    const ids=[...el('allocation-choices').querySelectorAll('input:checked')].map(e=>e.value);
+    if(!clear&&!ids.length)throw Error('حداقل یک قسط انتخاب کنید.');
+    const allocations=clear?[]:allocateSelected(l,loanGroupAmount(g),ids,g.id);
+    if(!clear&&allocations.length!==ids.length)throw Error('مبلغ زودتر تمام می‌شود. قسط‌های اضافی را از انتخاب خارج کنید.');
+    const old=loanGroupAllocations(g);
+    if(old.length===allocations.length&&old.every(a=>allocations.some(b=>a.dueId===b.dueId&&a.a===b.a)))throw Error('تخصیص تغییری نکرده است.');
+    return {l,g,stamp,allocations};
+  }
+  function preview(){
+    const save=el('allocation-save'),msg=el('allocation-preview');
+    try{const {l,allocations}=plan(false);msg.textContent='تخصیص جدید · '+allocationSummary(l,allocations);save.disabled=false;}
+    catch(e){msg.textContent=e.message;save.disabled=true;}
+  }
+  async function save(clear=false){
+    if(loanBusy||!draft||!el('allocation-preview')||!el('loanhistorym').classList.contains('on'))return;
+    const msg=el('allocation-preview'),current=draft;loanBusy=true;
+    try{
+      const {l,g,stamp,allocations}=plan(clear);
+      const note=clear?'تخصیص از سررسیدها برداشته شود؟ ماندهٔ پرداخت‌نشدهٔ اقساط بیشتر می‌شود.':'تخصیص جدید تأیید شود؟\n'+allocationSummary(l,allocations);
+      if(!confirm(note+'\nپرداخت حفظ می‌شود و ماندهٔ حساب تغییر نمی‌کند.'+(!loanGroupAllocations(g).length?' مطمئن شوید این پرداخت در سابقهٔ قبلی شمرده نشده است.':'')))return;
+      await commitPayment(stamp,l,()=>{
+        const row=g.rows.find(t=>Array.isArray(t.dueAllocations))||g.rows[0];
+        row.dueAllocations=allocations;
+        if(isSimpleLoan(l))l.active=loanDueItems(l).some(s=>s.left>0);
+      },()=>{if(current===draft&&msg.isConnected&&el('loanhistorym').classList.contains('on'))openLoanHistory(l.id,g.id);},clear?'تخصیص برداشته شد':'تخصیص ذخیره شد');
+      if(draft===current)draft=null;
+    }catch(e){msg.textContent=e.message;}finally{loanBusy=false;}
+  }
+  window.addEventListener('sarmaye-pause',()=>{
+    draft=null;paymentDraft=null;editingInstallment=null;
+    cls('loanhistorym');cls('loanpaym');el('loanhistory-body').textContent='';
+  });
+  return {open,preview,save};
+})();
+
 function editInstallment(id,groupId){
-  const l=ST.loans.find(l=>l.id===id),g=loanInstallments(id).find(g=>g.id===groupId);if(!l||!g)return;payInstallment(id,true,g.accId);editingInstallment={loanId:id,id:groupId};
-  document.getElementById('loanpay-title').textContent='اصلاح پرداخت واقعی';const allocations=loanGroupAllocations(g);if(allocations.length>1)loanPaymentSelection={loanId:id,ids:allocations.map(a=>a.dueId)};renderPaymentDues(l,allocations[0]?.dueId||'',g.id);renderLoanPaymentSelection();document.getElementById('loanpay-multi').checked=allocations.length>1;
-  if(!allocations.length)document.getElementById('loanpay-due-wrap').hidden=true;
+  const l=ST.loans.find(l=>l.id===id),g=loanInstallments(id).find(g=>g.id===groupId);if(!l||!g)return;payInstallment(id,true,g.accId);editingInstallment={loanId:id,id:groupId,rows:JSON.stringify(g.rows)};
+  if(g.rows.some(t=>t.loanOriginalTx))freezePaymentFacts(true);
+  payEl('title').textContent='ویرایش پرداخت';
+  payEl('due-wrap').hidden=true;
+  payEl('selection-note').hidden=false;
+  payEl('selection-note').textContent='سررسید فعلی · '+loanAllocationsText(l,g)+' · برای جابه‌جایی، از مدیریت پرداخت‌ها استفاده کنید.';
   document.getElementById('loanpay-acc').value=g.accId;document.getElementById('loanpay-amt').value=nf(loanGroupAmount(g));document.getElementById('loanpay-int').value=nf(g.interest);document.getElementById('loanpay-day').value=g.day;fillMon('loanpay-mon',g.m);document.getElementById('loanpay-yr').value=g.y;loanSplitPreview();
 }
 
 async function saveInstallmentEdit(){
   if(loanBusy||!storageHealthy||stateReplacing)return;const ref=editingInstallment,l=ST.loans.find(l=>l.id===ref?.loanId),g=l&&loanInstallments(l.id).find(g=>g.id===ref.id);if(!g)return;loanBusy=true;
   try{
-    const amount=toLn(document.getElementById('loanpay-amt').value),interest=paymentIsUnsplit()?0:toLn(document.getElementById('loanpay-int').value),accId=document.getElementById('loanpay-acc').value,date={d:+document.getElementById('loanpay-day').value,m:+document.getElementById('loanpay-mon').value,y:+document.getElementById('loanpay-yr').value};
+    const amount=toLn(document.getElementById('loanpay-amt').value),interest=paymentInterest(),accId=document.getElementById('loanpay-acc').value,date={d:+document.getElementById('loanpay-day').value,m:+document.getElementById('loanpay-mon').value,y:+document.getElementById('loanpay-yr').value};
     if(!Number.isSafeInteger(amount)||amount<=0||!Number.isSafeInteger(interest)||interest<0||interest>amount||!paymentIsUnsplit()&&amount-interest>l.remaining+g.principal||!ST.accounts.some(a=>a.id===accId)||!validLoanDate(date.y,date.m,date.d))throw Error('مبلغ، سود، حساب یا تاریخ معتبر نیست؛ اصل نباید از مانده بیشتر باشد');
-    const allocations=loanGroupAllocations(g).length?manualLoanAllocation(l,amount,g.id):[];
-    if(!confirm(paymentIsUnsplit()?`پرداخت به ${money(amount)} اصلاح شود؟ موجودی و پوشش قسط اصلاح می‌شود.`:`پرداخت به ${money(amount)} اصلاح شود؟ مانده اصل ${money(l.remaining+g.principal-(amount-interest))} خواهد شد.`))return;
-    const undoStart=ledgerWrite,before=JSON.stringify(ST),source=g.rows.find(t=>t.dueAllocations||t.smsHash)||g.rows[0],oldInterest=g.rows.find(t=>isPnL(t)),ids=new Set(g.rows.map(t=>t.id));ST.tx=ST.tx.filter(t=>!ids.has(t.id));l.remaining+=g.principal;
-    const first=postLoanPayment(l,amount,interest,date,accId,allocations,source),newId=first.installmentId;ST.tx.filter(t=>t.installmentId===newId).forEach(t=>t.installmentId=g.id);first.id=source.id;if(oldInterest&&oldInterest.id!==source.id&&interest>0&&first.tp==='expense'&&first.nature==='loanPrincipal'){const row=ST.tx.find(t=>t.installmentId===g.id&&isPnL(t));if(row)row.id=oldInterest.id;}
-    if(ST.bankBal?.[g.accId])ST.bankBal[g.accId].ok=false;syncLoanNoticeFlags();await sv();editingInstallment=null;cls('loanpaym');openLoanHistory(l.id);rDash();rTx();offerSnapshotUndo(undoStart,before,'پرداخت قسط اصلاح شد');
-  }catch(e){ntf(e.message);}finally{loanBusy=false;}
+    const current=loanGroupAllocations(g);
+    const allocations=!current.length||amount===loanGroupAmount(g)?current:
+      allocateSelected(l,amount,current.map(a=>a.dueId),g.id);
+    if(ref.rows!==JSON.stringify(g.rows))throw Error('پرداخت تغییر کرده است. دوباره باز کنید.');
+    const linked=g.rows.find(t=>t.loanOriginalTx);
+    if(linked&&(amount!==loanGroupAmount(g)||accId!==g.accId||date.d!==g.day||date.m!==g.m||date.y!==g.y))
+      throw Error('ابتدا اتصال برداشت را بردارید.');
+    const old=loanGroupAmount(g),change=accId===g.accId?
+      'ماندهٔ '+getAccName(accId)+' پس از اصلاح '+money(calcAccBalance(accId)+old-amount):
+      'بازگشت '+money(old)+' به '+getAccName(g.accId)+' و کسر '+money(amount)+' از '+getAccName(accId);
+    if(!confirm(`پرداخت ${money(old)} به ${money(amount)} اصلاح شود؟\n${change}\n${allocationSummary(l,allocations)}${paymentIsUnsplit()?'':'\nماندهٔ اصل '+money(l.remaining+g.principal-(amount-interest))}`))return;
+    await commitPayment(paymentDraft,l,()=>{
+      const source=linked||g.rows.find(t=>t.dueAllocations||t.smsHash)||g.rows[0],oldInterest=g.rows.find(t=>isPnL(t));
+      ST.tx=ST.tx.filter(t=>!g.rows.includes(t));l.remaining+=g.principal;
+      const first=postLoanPayment(l,amount,interest,date,accId,allocations,source),newId=first.installmentId;
+      ST.tx.filter(t=>t.installmentId===newId).forEach(t=>t.installmentId=g.id);first.id=source.id;
+      if(oldInterest&&oldInterest.id!==source.id&&interest>0&&first.nature==='loanPrincipal'){
+        const row=ST.tx.find(t=>t.loanId===l.id&&t.installmentId===g.id&&isPnL(t));if(row)row.id=oldInterest.id;
+      }
+      if(ST.bankBal?.[g.accId])ST.bankBal[g.accId].ok=false;
+    },()=>{editingInstallment=null;cls('loanpaym');openLoanHistory(l.id,g.id);},'پرداخت قسط اصلاح شد');
+  }catch(e){paymentError(e);}finally{loanBusy=false;}
 }
 
 async function removeInstallment(id,groupId){
-  if(loanBusy||!storageHealthy||stateReplacing)return;const l=ST.loans.find(l=>l.id===id),g=loanInstallments(id).find(g=>g.id===groupId);if(!l||!g)return;const original=g.rows.find(t=>t.loanOriginalTx)?.loanOriginalTx;
-  if(!confirm(g.unsplit?(original?'اتصال حذف شود؟ برداشت اصلی باقی می‌ماند و قسط دوباره پرداخت‌نشده می‌شود.':'پرداخت حذف شود؟ برداشت از حساب حذف و قسط دوباره پرداخت‌نشده می‌شود.'):original?'اتصال این برداشت به وام حذف شود؟ برداشت اصلی در تراکنش‌ها باقی می‌ماند و اصل به بدهی برمی‌گردد.':`پرداخت ${money(loanGroupAmount(g))} حذف شود؟ برداشت حذف و اصل به بدهی برمی‌گردد.`))return;loanBusy=true;
-  try{const undoStart=ledgerWrite,before=JSON.stringify(ST),ids=new Set(g.rows.map(t=>t.id));ST.tx=ST.tx.filter(t=>!ids.has(t.id));if(original)ST.tx.push(JSON.parse(JSON.stringify(original)));l.remaining+=g.principal;l.active=isSimpleLoan(l)?loanDueItems(l).some(s=>s.left>0):l.remaining>0;if(ST.bankBal?.[g.accId])ST.bankBal[g.accId].ok=false;syncLoanNoticeFlags();await sv();openLoanHistory(id);rDash();rTx();offerSnapshotUndo(undoStart,before,'پرداخت/اتصال وام حذف شد');}finally{loanBusy=false;}
+  if(loanBusy||__appLocked||!storageHealthy||stateReplacing)return;
+  const l=ST.loans.find(l=>l.id===id),g=loanInstallments(id).find(g=>g.id===groupId);
+  if(!l||!g)return;
+  const original=g.rows.find(t=>t.loanOriginalTx)?.loanOriginalTx,total=loanGroupAmount(g);
+  if(g.rows.filter(t=>t.loanOriginalTx).length>1||g.rows.some(t=>t.tp!=='expense'||t.accId!==g.accId||t.day!==g.day||t.m!==g.m||t.y!==g.y)||
+    g.rows.reduce((n,t)=>n+t.a,0)!==total||original&&(original.a!==total||original.accId!==g.accId||
+    original.day!==g.day||original.m!==g.m||original.y!==g.y||original.tp!=='expense'||
+    ST.tx.some(t=>t.id===original.id&&!g.rows.includes(t)))){ntf('برداشت با ثبت اصلی سازگار نیست. تغییری انجام نشد.');return;}
+  const stamp=paymentStamp(l),effect=original?
+    'اتصال به وام برداشته شود؟ برداشت اصلی با نوع '+(original.nature==='pendingReceipt'?'نیازمند تعیین تکلیف':'هزینه')+' برمی‌گردد. ماندهٔ حساب تغییر نمی‌کند.':
+    'پرداخت و برداشت از دفتر حذف شوند؟ ماندهٔ دفتر به '+money(calcAccBalance(g.accId)+total)+' می‌رسد. فقط برای ثبت اشتباه استفاده کنید.';
+  if(!confirm(`${fmtDate(g.day,g.m,g.y)} · ${getAccName(g.accId)} · ${money(total)}\n${effect}${g.principal?'\nبازگشت به اصل بدهی '+money(g.principal):''}${loanGroupAllocations(g).length?'\nپوشش این پرداخت از سررسیدها برداشته می‌شود.':''}`))return;
+  loanBusy=true;
+  try{
+    await commitPayment(stamp,l,()=>{
+      ST.tx=ST.tx.filter(t=>!g.rows.includes(t));
+      if(original){
+        const restored=JSON.parse(JSON.stringify(original));
+        for(const row of g.rows)for(const key of ['src','smsHash','stmt','stmtN'])
+          if(restored[key]===undefined&&row[key]!==undefined)restored[key]=row[key];
+        ST.tx.push(restored);
+      }
+      l.remaining+=g.principal;l.active=isSimpleLoan(l)?loanDueItems(l).some(s=>s.left>0):l.remaining>0;
+      if(!original&&ST.bankBal?.[g.accId])ST.bankBal[g.accId].ok=false;
+    },()=>openLoanHistory(id),original?'اتصال برداشته شد':'پرداخت و برداشت حذف شد');
+  }catch(e){ntf(e.message);}finally{loanBusy=false;}
 }
 
 // v24.33 — explicit SMS dismissal, stable category names and suggestion-only rules.
@@ -8273,7 +8496,10 @@ function loanAllocation(l,amount,dueId,multiple=false,excludeGroup=null){
   return allocations;
 }
 function loanAllocationsText(l,g){
-  const allocations=loanGroupAllocations(g);return allocations.length?allocations.map(a=>{const s=loanPlan(l).find(s=>s.id===a.dueId);return (s?fmtDate(s.day,s.m,s.y):'سررسید ناموجود')+' · '+money(a.a);}).join('، '):'پرداخت قدیمی؛ بابت قسط مشخص نشده است';
+  return allocationSummary(l,loanGroupAllocations(g));
+}
+function allocationSummary(l,allocations){
+  return allocations.length?allocations.map(a=>{const s=loanPlan(l).find(s=>s.id===a.dueId);return (s?fmtDate(s.day,s.m,s.y):'سررسید ناموجود')+' · '+money(a.a);}).join('، '):'بدون تخصیص به سررسید';
 }
 function loanNoticeState(n){
   const l=(ST.loans||[]).find(l=>l.id===n.loanId),s=l&&loanDueItems(l).find(s=>s.id===n.dueId);
@@ -8328,7 +8554,7 @@ const LoanRelink=(()=>{
   }
   function entry(l){
     draft=null;undo=null;
-    return options(l).length?'<button class="btn btns" id="relink-open" onclick="LoanRelink.open()">اصلاح پرداخت تکراری</button>':'';
+    return options(l).length?'<details class="ux-more"><summary>بررسی ثبت تکراری</summary><p class="ux-note">فقط در صورت تأیید یک برداشت در بانک، ثبت اضافه را بررسی کنید. برای تغییر سررسید از مدیریت پرداخت‌ها استفاده کنید.</p><button class="btn btns" id="relink-open" onclick="LoanRelink.open()">اصلاح پرداخت تکراری</button></details>':'';
   }
   function pane(html){
     const box=document.getElementById('loan-schedule-body');
@@ -8463,11 +8689,11 @@ function renderLoanSchedule(){
   const shownTracked=loanViewFilter==='paid'?Math.min(loanViewLimit,trackedVisible.length):Math.max(0,loanViewLimit-Math.min(historyTotal,loanViewLimit));
   const historyShown=includeHistory?loanHistoricalCardsHtml(l,Math.max(0,loanViewLimit-shownTracked),loanViewFilter==='paid'):'';
   const trackedHtml=trackedVisible.slice(0,shownTracked).map(s=>loanDueCardHtml(l,s)).join('');
-  box.innerHTML=loanOverviewHtml(l)+LoanRelink.entry(l)+`<div class="ux-actions"><button class="btn btns" data-loan="${esc(l.id)}" onclick="cls('loanschedulem');openLoanForm(this.dataset.loan)">ویرایش مشخصات وام</button>${isSimpleLoan(l)?'<button class="btn btns" onclick="openLoanHistoricalSetup()">سابقه قبل از شروع پیگیری</button>':''}</div>`+filter+
+  box.innerHTML=loanOverviewHtml(l)+`<button class="btn btns" data-loan="${esc(l.id)}" onclick="openLoanHistory(this.dataset.loan)">مدیریت پرداخت‌ها</button>`+`<div class="ux-actions"><button class="btn btns" data-loan="${esc(l.id)}" onclick="cls('loanschedulem');openLoanForm(this.dataset.loan)">ویرایش مشخصات وام</button>${isSimpleLoan(l)?'<button class="btn btns" onclick="openLoanHistoricalSetup()">سابقه قبل از شروع پیگیری</button>':''}</div>`+filter+
     (historyCount?`<p class="ux-note">${toFa(historyCount)} قسط پیش از شروع پیگیری، با سابقه اعلام‌شده و بدون تراکنش متصل.${historyPending?' '+toFa(historyPending)+' مورد نیازمند بررسی سابقه است.':''}</p>`:'')+
     `<p class="ux-note">${toFa(historyTotal+trackedVisible.length)} قسط در این فهرست</p><div class="loan-due-list">${historyTotal+trackedVisible.length?(loanViewFilter==='paid'?trackedHtml+historyShown:historyShown+trackedHtml):'<p class="ux-note">قسطی با این وضعیت وجود ندارد.</p>'}</div>`+
     (trackedVisible.length+historyTotal>loanViewLimit?'<button class="btn btns" onclick="loanViewLimit+=24;renderLoanSchedule()">نمایش اقساط بیشتر</button>':'')+
-    `<button class="btn btns" onclick="cls('loanschedulem');openLoanHistory('${l.id}')">سابقه پرداخت‌های واقعی</button>`+
+    LoanRelink.entry(l)+
     (document.getElementById('smsqm').classList.contains('on')?'<button class="btn btns" onclick="returnToSmsReview()">بازگشت به پیامک و ثبت قسط</button>':'')+
     '<div id="loan-payment-bar" class="loan-payment-bar"></div>';
   updateLoanPaymentBar();
@@ -8510,12 +8736,53 @@ function renderPaymentDues(l,selected='',exclude=null){
   document.getElementById('loanpay-multi').checked=false;
 }
 function paymentDueChanged(){
-  const l=ST.loans.find(l=>l.id===payLoanId),s=l&&loanDueItems(l,editingInstallment?.id).find(s=>s.id===document.getElementById('loanpay-due').value);if(!s||editingInstallment)return;
+  const l=ST.loans.find(l=>l.id===payLoanId),s=l&&loanDueItems(l,editingInstallment?.id).find(s=>s.id===document.getElementById('loanpay-due').value);if(!s||editingInstallment||payEl('existing').value)return;
   document.getElementById('loanpay-amt').value=nf(s.left);document.getElementById('loanpay-int').value=s.paid>0?'':nf(Math.min(s.interest||0,s.left));loanSplitPreview();
 }
-function linkableLoanTx(t){return t.tp==='expense'&&isPnL(t)&&!t.loanId&&!t.isRent&&!t.sfSpend&&!t.isTransfer&&!t.contractId&&!t.fxId;}
+function linkableLoanTx(t){
+  return t?.tp==='expense'&&(isPnL(t)||t.nature==='pendingReceipt')&&DepositReview.standalone(t)&&
+    ST.accounts.some(a=>a.id===t.accId&&accKind(a)!=='invest');
+}
+function loanLinkAction(t){
+  if(!linkableLoanTx(t))return '';
+  const choices=(ST.loans||[]).filter(l=>loanPlan(l).length&&loanDueItems(l).some(s=>s.left>0));
+  if(!choices.length)return '';
+  return `<details class="ux-more"><summary>اتصال این برداشت به قسط وام</summary>
+    <div class="fg"><label for="tx-loan">وام دارای سررسید باز</label><select id="tx-loan"><option value="">انتخاب وام</option>${choices.map(l=>`<option value="${esc(l.id)}">${esc(l.n)}</option>`).join('')}</select></div>
+    <button class="btn btns" id="tx-link" onclick="startLoanLink()">انتخاب قسط بدون برداشت جدید</button>
+    <div id="tx-link-error" role="alert"></div></details>`;
+}
+function startLoanLink(){
+  const el=id=>document.getElementById(id),l=ST.loans.find(l=>l.id===el('tx-loan').value),t=ST.tx.find(t=>t.id===detailTxId);
+  if(!l||!loanDueItems(l).some(s=>s.left>0)){el('tx-link-error').textContent='وام دارای قسط باز انتخاب کنید.';return;}
+  if(!linkableLoanTx(t)||!activeAccounts().some(a=>a.id===t.accId)){el('tx-link-error').textContent='وضعیت برداشت و فعال بودن حساب را بررسی کنید.';return;}
+  payInstallment(l.id);
+  const sel=el('loanpay-existing');
+  sel.replaceChildren(new Option(fmtDate(t.day,t.m,t.y)+' · '+money(t.a)+' · '+getAccName(t.accId),t.id,true,true));
+  sel.disabled=true;el('loanpay-link-wrap').hidden=true;
+  const due=el('loanpay-due'),prompt=new Option('انتخاب سررسید','',true,true);
+  prompt.disabled=true;due.prepend(prompt);due.selectedIndex=0;
+  el('loanpay-title').textContent='اتصال برداشت به «'+l.n+'»';
+  chooseLoanExisting();cls('txdetailm');cls('ledgerm');
+}
 function renderLoanLinkOptions(){const el=document.getElementById('loanpay-existing');el.innerHTML='<option value="">برداشت جدید ثبت شود</option>'+sortByDate(ST.tx.filter(linkableLoanTx)).slice(0,150).map(t=>`<option value="${esc(t.id)}">${esc(fmtDate(t.day,t.m,t.y)+' · '+money(t.a)+' · '+getAccName(t.accId))}</option>`).join('');el.value='';}
-function chooseLoanExisting(){const t=ST.tx.find(t=>t.id===document.getElementById('loanpay-existing').value);if(!t||!linkableLoanTx(t))return;const sel=document.getElementById('loanpay-acc');if(![...sel.options].some(o=>o.value===t.accId)){ntf('حساب این برداشت فعال نیست؛ از سابقه حساب بررسی کنید');document.getElementById('loanpay-existing').value='';return;}sel.value=t.accId;document.getElementById('loanpay-amt').value=nf(t.a);document.getElementById('loanpay-day').value=t.day;fillMon('loanpay-mon',t.m);document.getElementById('loanpay-yr').value=t.y;loanSplitPreview();}
+function chooseLoanExisting(){
+  const el=payEl,id=el('existing').value,t=ST.tx.find(t=>t.id===id);
+  el('error').textContent='';
+  if(!id){
+    if(el('existing').disabled||!paymentDraft)return;
+    paymentDraft.existing=null;freezePaymentFacts(false);el('submit').textContent='ثبت پرداخت';
+    const now=today();el('day').value=now.d;fillMon('loanpay-mon',now.m-1);el('yr').value=now.y;
+    el('amt').value='';el('int').value='';paymentDueChanged();loanSplitPreview();return;
+  }
+  if(!linkableLoanTx(t)||![...el('acc').options].some(o=>o.value===t.accId)){
+    el('error').textContent='برداشت معتبر و دارای حساب فعال انتخاب کنید.';return;
+  }
+  paymentDraft.existing=JSON.stringify(t);
+  el('acc').value=t.accId;el('amt').value=nf(t.a);el('day').value=t.day;
+  fillMon('loanpay-mon',t.m);el('yr').value=t.y;el('int').value='';
+  freezePaymentFacts(true);el('submit').textContent='اتصال بدون برداشت جدید';loanSplitPreview();
+}
 function postLoanPayment(l,amount,interest,date,accId,allocations,source=null,existingId=''){
   const unsplit=isSimpleLoan(l)&&(!source?.installmentId||natureOf(source)==='loanUnsplit'),principal=unsplit?0:amount-interest;if(!Number.isSafeInteger(amount)||!Number.isSafeInteger(interest)||interest<0||interest>amount||principal<0||principal>l.remaining||!(amount>0))throw Error('اصل پرداخت از مانده بدهی بیشتر است یا مبلغ معتبر نیست');
   let original=null;if(existingId){const t=ST.tx.find(t=>t.id===existingId);if(!t||!linkableLoanTx(t)||t.a!==amount||t.accId!==accId||t.day!==date.d||t.m!==date.m||t.y!==date.y)throw Error('برداشت انتخابی با مبلغ، حساب و تاریخ پرداخت یکسان نیست');original=JSON.parse(JSON.stringify(t));}
@@ -8800,7 +9067,10 @@ function renderLoanPaymentSelection(){
 function manualLoanAllocation(l,amount,excludeGroup=null){
   if(!loanPaymentSelection)return loanAllocation(l,amount,document.getElementById('loanpay-due').value,document.getElementById('loanpay-multi').checked,excludeGroup);
   if(loanPaymentSelection.loanId!==l.id)throw Error('انتخاب اقساط با وام پرداخت یکسان نیست');
-  const list=loanDueItems(l,excludeGroup),ids=new Set(loanPaymentSelection.ids);if(!ids.size||[...ids].some(id=>!list.some(s=>s.id===id)))throw Error('قسط انتخابی دیگر در برنامه نیست؛ دوباره انتخاب کنید');
+  return allocateSelected(l,amount,loanPaymentSelection.ids,excludeGroup);
+}
+function allocateSelected(l,amount,selected,excludeGroup){
+  const list=loanDueItems(l,excludeGroup),ids=new Set(selected);if(!ids.size||[...ids].some(id=>!list.some(s=>s.id===id)))throw Error('قسط انتخابی دیگر در برنامه نیست؛ دوباره انتخاب کنید');
   let left=amount;const result=[];for(const s of list.filter(s=>ids.has(s.id))){const a=Math.min(left,s.left);if(a>0){result.push({dueId:s.id,a});left-=a;}if(left<=0)break;}
   if(left>0)throw Error('مبلغ از مانده اقساط انتخاب‌شده بیشتر است؛ انتخاب یا مبلغ را اصلاح کنید');return result;
 }
@@ -9433,9 +9703,9 @@ window.addEventListener('sarmaye-saved',Suite.schedule);
 
 init();
 </script>
-<script defer src="./ai-model.js?v=24.69.1"></script>
-<script defer src="./wealth.js?v=24.69.1"></script>
-<script defer src="./ai-drive.js?v=24.69.1"></script>
-<script defer src="./ai-ui.js?v=24.69.1"></script>
+<script defer src="./ai-model.js?v=24.70.0"></script>
+<script defer src="./wealth.js?v=24.70.0"></script>
+<script defer src="./ai-drive.js?v=24.70.0"></script>
+<script defer src="./ai-ui.js?v=24.70.0"></script>
 </body>
 </html>

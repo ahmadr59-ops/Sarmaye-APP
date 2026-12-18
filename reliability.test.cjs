@@ -1763,3 +1763,108 @@ test('bank review invalidates stale acknowledgements without changing transactio
   assert.equal(f.run('balIssues().length'),1);
   assert.equal(f.run('JSON.stringify(ST.tx)'),tx);
 });
+
+// Payment facts, allocation and the original bank record have different lifetimes.
+function chooseAllocation(f,indices){
+  f.run("openLoanHistory('l');PaymentAllocation.open('l',loanInstallments('l')[0].id)");
+  const boxes=f.w.document.querySelectorAll('#allocation-choices input');
+  boxes.forEach((box,i)=>box.checked=indices.includes(i));
+  f.run('PaymentAllocation.preview()');
+  return f.w.document.getElementById('allocation-save');
+}
+test('moving an unsplit payment to non-adjacent dues preserves cash, identity, history and can be undone',async t=>{
+  const f=await simpleLoan(t,{'loan-left-count':'3','loan-total-count':'6'});
+  await payLoan(f,175,0,1,5,true);
+  const facts="JSON.stringify(ST.tx.map(({dueAllocations,...t})=>t))",before=f.run(facts);
+  assert.equal(chooseAllocation(f,[0,2]).disabled,false);
+  await f.run('PaymentAllocation.save()');
+  assert.equal(f.run(facts),before);
+  assert.deepEqual(copy(f.run('loanDueItems(ST.loans[0]).map(s=>s.left)')),[0,100,25]);
+  assert.equal(f.run("calcAccBalance('a')"),1825);
+  assert.equal(f.run("ST.loans[0].paidBefore"),3);
+  assert.doesNotThrow(()=>f.run('validateBackup(ST)'));
+  await f.run('doUndo()');
+  assert.deepEqual(copy(f.run('loanDueItems(ST.loans[0]).map(s=>s.left)')),[0,25,100]);
+});
+test('removing allocation reopens a settled simple schedule while retaining the actual payment',async t=>{
+  const f=await simpleLoan(t);await payLoan(f,200,0,1,5,true);
+  assert.equal(f.run('ST.loans[0].active'),false);
+  chooseAllocation(f,[]);await f.run('PaymentAllocation.save(true)');
+  assert.equal(f.run('ST.loans[0].active'),true);
+  assert.equal(f.run("loanGroupAmount(loanInstallments('l')[0])"),200);
+  assert.equal(f.run('loanProgress(ST.loans[0]).remaining'),2);
+  assert.equal(chooseAllocation(f,[0,1]).disabled,false);
+  await f.run('PaymentAllocation.save()');
+  assert.equal(f.run('ST.loans[0].active'),false);assert.equal(f.run("calcAccBalance('a')"),1800);
+});
+test('moving a split payment does not repost interest or reduce principal again',async t=>{
+  const f=setup(t);await f.run('init()');f.run(scheduledLoanBase);await configureLoan(f);await payLoan(f,100,20);
+  chooseAllocation(f,[1]);await f.run('PaymentAllocation.save()');
+  assert.deepEqual(copy(f.run("loanDueItems(ST.loans[0]).slice(0,2).map(s=>s.left)")),[100,0]);
+  assert.equal(f.run('ST.tx.filter(t=>t.dueAllocations).length'),1);
+  chooseAllocation(f,[]);await f.run('PaymentAllocation.save(true)');
+  assert.deepEqual(copy(f.run("[calcAccBalance('a'),ST.loans[0].remaining,totals(ST.tx).e]")),[1900,920,20]);
+  assert.doesNotThrow(()=>f.run('validateBackup(ST)'));
+});
+test('allocation refuses excess, cancellation, stale changes, lost storage and a paused form',async t=>{
+  const f=await simpleLoan(t);await payLoan(f,100);
+  const initial=f.run('JSON.stringify(ST)');
+  assert.equal(chooseAllocation(f,[0,1]).disabled,true);
+  await f.run('PaymentAllocation.save()');
+  chooseAllocation(f,[1]);f.w.confirm=()=>false;await f.run('PaymentAllocation.save()');
+  assert.equal(f.run('JSON.stringify(ST)'),initial);f.w.confirm=()=>true;
+  f.run('ST.loans[0].schedule[1].a=45');await f.run('PaymentAllocation.save()');
+  assert.match(f.w.document.getElementById('allocation-preview').textContent,/تغییر/);
+  assert.equal(chooseAllocation(f,[1]).disabled,true);
+  await f.run('PaymentAllocation.save()');assert.equal(f.run('loanDueItems(ST.loans[0])[1].paid'),0);
+  f.run('ST.loans[0].schedule[1].a=100;sv=async()=>{throw Error("disk")}');
+  chooseAllocation(f,[1]);await f.run('PaymentAllocation.save()');
+  assert.match(f.w.document.getElementById('allocation-preview').textContent,/ذخیره نشد/);
+  assert.equal(f.run('JSON.stringify(ST)'),initial);
+  chooseAllocation(f,[1]);f.run("window.dispatchEvent(new Event('sarmaye-pause'))");
+  assert.equal(f.w.document.getElementById('loanhistory-body').textContent,'');
+  await f.run('PaymentAllocation.save()');assert.equal(f.run('JSON.stringify(ST)'),initial);
+});
+test('an older pending debit links directly, requires a due and cannot be changed into another withdrawal',async t=>{
+  const f=await simpleLoan(t),el=id=>f.w.document.getElementById(id);
+  f.run(`ST.tx.push({id:'older',a:70,tp:'expense',cat:'pendingReceipt',nature:'pendingReceipt',accId:'a',y:1404,m:1,day:1,smsHash:'test',src:{k:'sms',raw:'sample'}});
+    for(let i=0;i<151;i++)ST.tx.push({id:'n'+i,a:1,tp:'expense',cat:'e2',accId:'a',y:1405,m:0,day:2});
+    rTx();openPendingRows();openTxDetails('older')`);
+  assert.equal(el('pending-review').hidden,false);assert.equal(el('ledger-list').querySelectorAll('.txi').length,1);
+  const old=copy(f.run("ST.tx.find(t=>t.id==='older')")),balance=f.run("calcAccBalance('a')");
+  el('tx-loan').value='l';f.run('startLoanLink()');
+  assert.equal(el('loanpay-existing').disabled,true);assert.equal(el('loanpay-amt').disabled,true);
+  await f.run('confirmPayInstallment()');assert.equal(f.run("loanInstallments('l').length"),0);
+  el('loanpay-due').selectedIndex=2;f.run('paymentDueChanged()');
+  assert.equal(f.run("toLn(payEl('amt').value)"),70);
+  await f.run('confirmPayInstallment()');assert.equal(f.run('loanDueItems(ST.loans[0])[1].paid'),70);
+  f.run("editInstallment('l',loanInstallments('l')[0].id);payEl('amt').value='80'");
+  await f.run('saveInstallmentEdit()');assert.equal(f.run("calcAccBalance('a')"),balance);
+  assert.equal(f.run("loanGroupAmount(loanInstallments('l')[0])"),70);
+  assert.doesNotThrow(()=>f.run('validateBackup(ST)'));
+  await f.run("removeInstallment('l',loanInstallments('l')[0].id)");
+  assert.deepEqual(copy(f.run("ST.tx.find(t=>t.id==='older')")),old);
+  assert.equal(f.run("calcAccBalance('a')"),balance);
+});
+test('protected records never become candidate loan withdrawals or general corrections',async t=>{
+  const f=await simpleLoan(t);
+  f.run("const probe={id:'probe',tp:'expense',cat:'e2',a:23,accId:'a',m:0,day:1,y:1405}");
+  assert.equal(f.run('linkableLoanTx(probe)'),true);
+  for(const key of ['transferFeeFor','recId','fxId','home','building','loanId','amlakSent','sarafiSent','isRent','isTransfer','isOpening','balanceCorrection']){
+    assert.equal(f.run("DepositReview.canChange({...probe,"+key+":true})||linkableLoanTx({...probe,"+key+":true})"),false,key);
+  }
+  f.run("ST.amlakOutbox=[{sourceTxId:'probe'}]");
+  assert.equal(f.run("linkableLoanTx(probe)"),false);
+});
+test('a split edit preserves the existing distribution and rejects invalid interest instead of substituting zero',async t=>{
+  const f=setup(t);await f.run('init()');f.run(scheduledLoanBase);await configureLoan(f);
+  f.run(`const parts=ST.loans[0].schedule.slice(0,2).map(s=>({dueId:s.id,a:50}));
+    postLoanPayment(ST.loans[0],100,30,{y:1405,m:1,d:5},'a',parts);
+    editInstallment('l',loanInstallments('l')[0].id);payEl('int').value='oops'`);
+  const before=f.run('JSON.stringify(ST)');
+  await f.run('saveInstallmentEdit()');assert.equal(f.run('JSON.stringify(ST)'),before);
+  await f.run("payEl('int').value='۲۰';saveInstallmentEdit()");
+  assert.equal(f.run('totals(ST.tx).e'),20);
+  assert.deepEqual(copy(f.run("loanGroupAllocations(loanInstallments('l')[0])")),copy(f.run('parts')));
+  assert.equal(f.run("calcAccBalance('a')"),1900);
+});
