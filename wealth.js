@@ -24,6 +24,7 @@ const Wealth=(()=>{
   }
   function save(data){
     localStorage.setItem(key,JSON.stringify(data));
+    pricesChanged();
     window.dispatchEvent(new Event('sarmaye-saved'));
   }
   function parseLatest(json){
@@ -188,6 +189,42 @@ const Wealth=(()=>{
   }
   function linked(a){return a.id===ST.fxSnapshot?.account||a.bank==='ارز'||a.bank==='ارز (یورو)'||
     accKind(a)==='invest'&&/یورو/.test((a.bank||'')+(a.name||''));}
+  function source(a){
+    if(linked(a))return 'FX';
+    // An unconfigured dedicated account needs a choice, not a presumed link.
+    return config(a.id).code||(a.bank==='سرمایه‌گذاری املاک'&&!valLast(a.id)?'SETUP':'');
+  }
+  function estimates(accounts){
+    const data=cache(),values=new Map();
+    for(const a of accounts)if(source(a))values.set(a.id,valueOf(a,data));
+    return values;
+  }
+  // Do not repeatedly parse the full price history to draw Home and the bell.
+  let priceSnapshot;
+  function taskPrices(){return priceSnapshot??=cache();}
+  function pricesChanged(){
+    priceSnapshot=null;
+    refreshInvestmentViews();
+  }
+  function tasks(add){
+    const sources=new Set((ST.accounts||[]).filter(a=>!a.archived&&accKind(a)==='invest').map(source));
+    if(sources.has('PROPERTY')){
+      const p=propertyState(),report=ST.amlakDep;
+      if(p.mapped!==1)add('','املاک · چند حساب متصل',"reviewInvestment('hold')",'بررسی');
+      else if(!p.ok){
+        const reason=!report?'گزارش دریافت نشده':report.incomplete?'گزارش ناقص':
+          Date.now()-report.at>dayMs?'گزارش قدیمی':!report.portfolio?'ارزش دریافت نشده':
+          report.portfolio.covered!==report.portfolio.count?'ارزیابی ناقص':
+          p.age>90?'ارزیابی قدیمی':'بررسی ارزیابی';
+        add('','املاک · '+reason,"reviewInvestment('sync')",'همگام‌سازی');
+      }
+    }else if(sources.has('SETUP'))add('','املاک · انتخاب روش ارزش‌گذاری',"reviewInvestment('hold')",'تنظیم');
+    const codes=[...sources].filter(c=>Object.hasOwn(symbols,c));
+    if(codes.length){
+      const data=taskPrices();
+      if(codes.some(c=>!rate(data,c)))add('','نرخ روز در دسترس نیست',"reviewInvestment('market')",'بررسی نرخ');
+    }
+  }
   function settlement(a){
     const fx=ST.fxSnapshot;
     if(fx?.account!==a.id||fx.at!==ST.sarafiAt||!Array.isArray(fx.lots)||!Number.isFinite(fx.target)||
@@ -198,7 +235,7 @@ const Wealth=(()=>{
     const a=ST.amlakDep?.portfolio,day=nowDay();
     const mapped=ST.accounts.filter(a=>accKind(a)==='invest'&&!linked(a)&&config(a.id).code==='PROPERTY');
     const age=a&&validDay(a.oldest)?(Date.parse(day)-Date.parse(a.oldest))/dayMs:null;
-    const ok=!!(a&&a.covered===a.count&&a.count>0&&Number.isSafeInteger(a.value)&&a.value>0&&
+    const ok=!!(a&&!ST.amlakDep.incomplete&&a.covered===a.count&&a.count>0&&Number.isSafeInteger(a.value)&&a.value>0&&
       age!=null&&age>=0&&age<=90&&ST.amlakDep.at<=Date.now()+300000&&Date.now()-ST.amlakDep.at<=dayMs&&mapped.length===1);
     return {mapped:mapped.length,ok,value:ok?a.value:null,age};
   }
@@ -306,7 +343,20 @@ const Wealth=(()=>{
   const block=(id,title,body)=>`<details id="w-${id}"><summary>${esc(title)}</summary>${body}</details>`;
   const message=s=>{$('wm-status').textContent=s;};
   let unit='TOMAN',editing=false,session,revision,accountIds=[],issues=[],loanIds=[];
-  let checkingProperty=false,propertyNote='';
+  let checkingProperty=false,propertyNote='',propertyOnly=false;
+  function propertyControl(){
+    return `<div><button type="button" class="btn btns" id="w-property-refresh" data-act="refresh-property" aria-describedby="w-property-status" ${checkingProperty?'disabled':''}>${checkingProperty?'در حال دریافت از املاک…':'دریافت وضعیت از املاک'}</button>
+      <div id="w-property-status" role="status" aria-atomic="true">${esc(propertyNote)}</div></div>`;
+  }
+  function propertySheet(){
+    const p=propertyState(),a=ST.amlakDep?.portfolio;
+    session=stateEpoch;revision=savedRevision;editing=false;
+    $('wm-body').innerHTML=`<div class="wbox">
+      ${row('ارزش سهم من',p.ok?fmt(p.value)+' تومان':'در انتظار گزارش معتبر')}
+      ${a?row('پوشش ارزیابی',fmt(a.covered)+' از '+fmt(a.count)+' ملک'):''}
+      ${ST.amlakDep?.at?row('آخرین گزارش',dateText(ST.amlakDep.at)):''}
+      </div>${propertyControl()}${link('property-details','تنظیمات ارزش‌گذاری')}`;
+  }
   function propertyResult({error,at,status},previous){
     if(error)return error;
     if(!status)return 'گزارش کامل نیست. در «املاک»، گردش ودیعه‌های قدیمی را بررسی کنید و «ارسال وضعیت» را بزنید.';
@@ -317,6 +367,7 @@ const Wealth=(()=>{
     if(status.portfolio===null)return stamp+'ارزش ملک‌ها ارسال نشده است. در املاک «اتصال جمع ارزش سهم به سرمایه» را فعال کنید. اگر فعال است، «ارسال وضعیت» را بزنید.';
     if(!a||!status.portfolio)return stamp+'گزارش ارزش معتبر نیست. قیمت، تاریخ و سهم را در املاک بررسی کنید.';
     const p=propertyState();
+    if(propertyOnly&&p.ok)return 'ارزش سهم شما در برآورد اعمال شد.';
     const prefix=(at===previous?'گزارش تغییری نکرده است. ':'گزارش دریافت شد. ')+stamp+fmt(a.covered)+' از '+fmt(a.count)+' ملک. ';
     if(!a.count)return prefix+'ملکی در سبد ارزش‌گذاری نیست.';
     if(a.covered!==a.count||p.age==null||p.age<0||p.age>90)return prefix+'تاریخ، قیمت و سهم ملک‌ها را در املاک به‌روز کنید و دوباره وضعیت بفرستید.';
@@ -330,7 +381,7 @@ const Wealth=(()=>{
     button.disabled=checkingProperty;
     button.textContent=checkingProperty?'در حال دریافت از املاک…':'دریافت وضعیت از املاک';
     node.textContent=note;
-    if($('w-hold').open&&$('wm').classList.contains('on')){
+    if($('w-hold')?.open&&$('wm').classList.contains('on')){
       const rect=button.getBoundingClientRect(),box=$('wm').querySelector('.mdl').getBoundingClientRect();
       if(rect.bottom>=box.top&&rect.top<=box.bottom)node.parentElement.scrollIntoView?.({block:'nearest'});
     }
@@ -354,6 +405,8 @@ const Wealth=(()=>{
   }
   function render(preserve=false){
     if(__appLocked||stateReplacing)return;
+    $('wm-title').textContent=propertyOnly?'همگام‌سازی املاک':'ثروت و نقدینگی';
+    if(propertyOnly)return propertySheet();
     const drafts=preserve?[...$('wm-body').querySelectorAll('input:not([type=checkbox]),select')].map(e=>[e.id,e.value]):[];
     const opened=[...$('wm-body').querySelectorAll('details[open]')].map(e=>e.id);
     const data=cache(),p=plan(data),w=ST.wealth||{},debt=depositLiability(),g=nwGroups();
@@ -397,19 +450,19 @@ const Wealth=(()=>{
         ${linked(a)?'<p>مقدار ارز و تعدیلات از صرافی می‌آید. وضعیت باید حداکثر یک روز قبل و بدون انتقال معلق باشد.</p>':
         `<div class="wfields"><label>واحد دارایی<select id="w-code${i}">${options({'':'ارزش دفتر',USD:'دلار',EUR:'یورو',GOLD:'گرم طلای ۱۸',BTC:'بیت‌کوین',SEKE:'سکه امامی',BAHAR:'بهار آزادی',HALF:'نیم سکه',QUARTER:'ربع سکه',PROPERTY:'جمع سهم از املاک'},c.code)}</select></label>
          ${input('qty'+i,'تعداد یا وزن',c.qty??'','decimal')}</div>
-         ${!c.code?row('آخرین ارزش‌گذاری',ageTxt(valAge(a.id)))+link('value-'+i,'ثبت ارزش امروز سبد بورسی یا حساب') : ''}`}
+         ${!c.code?row('آخرین ارزش‌گذاری',ageTxt(valAge(a.id)))+link('value-'+i,'ثبت دستی ارزش کل حساب') : ''}`}
         <label>زمان نقد شدن<select id="w-band${i}">${options(Object.fromEntries(days.map((k,i)=>[k,bands[i]])),c.band)}</select></label></div>`;
     }).join('');
     const prop=ST.amlakDep?.portfolio;
-    const holdings=block('hold','ارزش‌گذاری سرمایه‌گذاری‌ها',`<p>مقدار کل هر حساب تک‌دارایی را پس از خرید و فروش اصلاح کنید. ارزش تخمینی جایگزین مبلغ همان حساب در برآورد می‌شود. ذخیرهٔ مشخصات سندی ثبت نمی‌کند. برای بورس، «ارزش دفتر» و ارزش کل سبد همان کارگزاری را انتخاب کنید. طلای ۱۸ را با وزن خالص و هر نوع سکه را در حساب جدا وارد کنید.</p>
+    const holdings=block('hold','ارزش‌گذاری سرمایه‌گذاری‌ها',`<details id="w-guide"><summary>راهنمای ارزش‌گذاری</summary><p>مقدار کل هر حساب تک‌دارایی را پس از خرید و فروش اصلاح کنید. ارزش تخمینی جایگزین مبلغ همان حساب در برآورد می‌شود. ذخیرهٔ مشخصات سندی ثبت نمی‌کند. برای بورس، «ارزش دفتر» و ارزش کل سبد همان کارگزاری را انتخاب کنید. طلای ۱۸ را با وزن خالص و هر نوع سکه را در حساب جدا وارد کنید.</p>
       <p>«جمع سهم از املاک» را فقط به یک حساب سرمایه‌گذاری مخصوص کل املاک وصل کنید. مقدار از املاک می‌آید. اگر ملک‌ها در حساب دیگری هم هستند، ابتدا هم‌پوشانی را رفع کنید. ارزش با ارزیابی بیش از ۹۰ روز یا گزارش قدیمی‌تر از یک روز استفاده نمی‌شود.</p>
+      </details>
       ${row('پوشش در آخرین گزارش املاک',prop?fmt(prop.covered)+' از '+fmt(prop.count):'دریافت نشده')}
       ${row('قدیمی‌ترین تاریخ معتبر در گزارش',prop?.oldest||'—')}
       ${prop?.covered>0&&prop.covered<prop.count?row('جمع ناقص سهم‌های ارزیابی‌شده · خارج از ارزش کل',fmt(prop.value)):''}
       ${prop?.covered>0&&prop.covered===prop.count?row('جمع سهم در گزارش املاک · تومان',fmt(prop.value)):''}
       ${prop?row('اعمال ارزش در برآورد',p.property.ok?'در حساب املاک':Date.now()-ST.amlakDep.at>dayMs?'گزارش قدیمی':prop.covered!==prop.count||!prop.count?'پوشش ناقص':!p.property.mapped?'حساب تعیین نشده':'نیاز به بررسی'):''}
-      <div><button type="button" class="btn btns" id="w-property-refresh" data-act="refresh-property" aria-describedby="w-property-status" ${checkingProperty?'disabled':''}>${checkingProperty?'در حال دریافت از املاک…':'دریافت وضعیت از املاک'}</button>
-      <div id="w-property-status" role="status" aria-atomic="true">${esc(propertyNote)}</div></div>
+      ${propertyControl()}
       ${link('new-account','افزودن حساب سرمایه‌گذاری')}
       ${row('حساب‌های قیمت‌گذاری‌شده',fmt(p.priced))}${row('سایر سرمایه‌گذاری‌ها با مبلغ دفتر',fmt(p.unpriced))}
       ${forms?forms+btn('save','ذخیرهٔ مشخصات',true):'هنوز حساب سرمایه‌گذاری ندارید.'}`);
@@ -482,6 +535,7 @@ const Wealth=(()=>{
     message('');
     if(action==='fetch'||action==='history')return update(action==='history');
     if(action==='refresh-property')return refreshProperty();
+    if(action==='property-details')return review('hold');
     if(action.startsWith('principal-')){
       if(!storageHealthy||revision!==savedRevision)return message('دفتر تغییر کرد. صفحه را دوباره باز کنید.');
       const i=+action.slice(10),l=ST.loans.find(x=>x.id===loanIds[i]),value=num('w-principal'+i);
@@ -515,7 +569,7 @@ const Wealth=(()=>{
       const dest=positions.filter(p=>p.code==='PROPERTY');
       if(dest.length>1)return message('جمع سهم املاک فقط به یک حساب وصل می‌شود.');
       if(dest.length&&config(dest[0].id).code!=='PROPERTY'&&!confirm('این حساب، نمایندهٔ تمام املاک است و ارزش آن‌ها در حساب دیگری تکرار نشده است؟ در صورت همگام‌سازی، برآورد کل و پوشش ارزیابی در گزارش تحلیلی می‌آید.'))return;
-      ST.wealth={monthly,positions};await sv();propertyNote='';render();message('سناریو و مشخصات ذخیره شد.');return;
+      ST.wealth={monthly,positions};await sv();propertyNote='';render();refreshInvestmentViews();message('سناریو و مشخصات ذخیره شد.');return;
     }
     cls('wm');
     if(action==='new-account'){openAccForm();document.getElementById('acc-bank').value='سرمایه‌گذاری املاک';return;}
@@ -526,12 +580,29 @@ const Wealth=(()=>{
     if(action==='deposits')return openDepCompare();
     if(['sarafi','amlak'].includes(action))openBridgeStatus(action);
   }
+  function review(mode){
+    if(__appLocked||stateReplacing)return;
+    if(!openPanel(mode==='sync'))return;
+    if(propertyOnly){
+      $('w-property-refresh').click();
+      $('wm').querySelector('.x-close').focus({preventScroll:true});
+      return;
+    }
+    const target=mode==='market'?$('w-market'):$('w-hold');
+    target.open=true;
+    const setup=mode==='hold'?accountIds.findIndex(id=>ST.accounts.some(a=>a.id===id&&!a.archived&&source(a)==='SETUP')):-1;
+    const anchor=setup>=0?$('w-code'+setup):target.querySelector('summary');
+    anchor.focus({preventScroll:true});
+    anchor.scrollIntoView?.({block:'center'});
+  }
   $('wealth-open').disabled=false;
-  $('wealth-open').onclick=()=>{
-    if(__appLocked)return;
+  $('wealth-open').onclick=()=>openPanel(false);
+  function openPanel(compact){
+    if(__appLocked||stateReplacing)return false;
+    propertyOnly=compact;
     message('');
     if(!checkingProperty)propertyNote='';
-    try{render();$('wm').classList.add('on');$('wm').querySelector('.mdl').scrollTop=0;}
+    try{render();$('wm').classList.add('on');$('wm').querySelector('.mdl').scrollTop=0;return true;}
     catch{ntf('بررسی ثروت ممکن نشد. تاریخ و اطلاعات دفتر را بررسی کنید.');}
   };
   $('wm-body').onclick=e=>{
@@ -556,8 +627,10 @@ const Wealth=(()=>{
   };
   window.addEventListener('sarmaye-pause',()=>{cls('wm');$('wm-body').textContent='';});
   window.addEventListener('online',tick);
-  window.addEventListener('storage',e=>{if(e.key===key)window.dispatchEvent(new Event('sarmaye-saved'));});
-  document.addEventListener('visibilitychange',tick);
+  window.addEventListener('storage',e=>{if(e.key===key||e.key===null)pricesChanged();if(e.key===key)window.dispatchEvent(new Event('sarmaye-saved'));});
+  document.addEventListener('visibilitychange',()=>{if(!document.hidden)pricesChanged();tick();});
+  // A deferred script can finish after the first dashboard render.
+  setTimeout(()=>{if(ST?.accounts?.length)refreshInvestmentViews();},0);
   setTimeout(tick,4000);setInterval(tick,15*60000);
-  return {audit,reconcile,parseLatest,parseHistory,converted,plan,exportTables,update,quote};
+  return {source,estimates,tasks,review,audit,reconcile,parseLatest,parseHistory,converted,plan,exportTables,update,quote};
 })();
