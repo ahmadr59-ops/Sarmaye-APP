@@ -1928,3 +1928,35 @@ test('24.71 secondary settings and weekly content stay inside their own screens'
  assert.equal(d.querySelectorAll('.app>.scr').length,4);
  assert.equal(d.querySelectorAll('.app .ov').length,0);
 });
+
+test('24.72 linked FX legs keep their signed effect until receipt, even when the delivery log rolls over',async t=>{
+  const f=setup(t);await f.boot();
+  f.run(`ST=migrateState(def());const eur=sarafiAcc(true),date={y:1405,m:0,d:1};
+    for(const [id,kind,a] of [['b','expense',5000000],['s','income',2000000]]){
+      const base={a,y:1405,m:0,day:1,transferId:id,isTransfer:true,nature:'transfer'};
+      ST.tx.push({...base,id,tp:kind,accId:'cash'}, {...base,id:id+'2',tp:kind==='expense'?'income':'expense',accId:eur.id});
+      sfPushFromTransfer(kind==='expense'?'cash':eur.id,kind==='expense'?eur.id:'cash',a,date);
+    }
+    const [buy,sale]=ST.sarafiOutbox.map(x=>x.id);
+    ST.sarafiOutbox=[];ST.bridgeLog=[];ST=migrateState(JSON.parse(JSON.stringify(ST)));
+    const status={v:2,phase:'active',revision:1,target:10000000,receipts:{settled:[],ignored:[],waiting:[buy,sale]}};`);
+  assert.equal(f.run('fxReconcile(status).target'),13000000);
+  assert.equal(f.run('fxReconcile({...status,target:15000000,receipts:{settled:[buy],ignored:[],waiting:[sale]}}).target'),13000000);
+  assert.equal(f.run('fxReconcile({...status,target:13000000,receipts:{settled:[buy,sale],ignored:[],waiting:[]}}).target'),13000000);
+  assert.equal(f.run('fxReconcile({...status,receipts:{settled:[buy],ignored:[],waiting:[buy]}})'),null);
+  assert.equal(f.run('fxReconcile({v:2,target:10000000})'),null);
+  assert.equal(f.run('ST.fxRevision=1;fxReconcile(status)'),null);
+});
+
+test('24.72 property allocation uses dated ownership and does not change bank transactions or net worth',async t=>{
+  const f=setup(t);await f.boot();
+  f.run(`today=()=>({y:1405,m:9,d:26});const data={props:[{id:'p',name:'ملک',share:80,history:[[null,60],[[1405,8,20],80]]}],ack:[['r','matched','p|rent|in|10000000|1405|8|15']]};
+    const base={m:8,y:1405,nature:'operating',accId:'bank'};
+    ST.tx=[{...base,day:15,tp:'income',a:10000000,home:{id:'r',pid:'p',kind:'rent'}},
+      {...base,day:21,tp:'expense',a:5000000,home:{pid:'p',kind:'op',mode:'ratio'}}];
+    const before=JSON.stringify(ST),nw=netWorth();`);
+  assert.deepEqual(copy(f.run('BookPort.shares(ST.tx,data).items[0]')),{name:'ملک',rent:10000000,cost:5000000,myRent:6000000,myCost:4000000,shared:true});
+  assert.equal(f.run('JSON.stringify(ST)===before&&netWorth()===nw'),true);
+  assert.equal(f.run("data.ack[0][1]='conflict';BookPort.shares(ST.tx,data).missing"),1);
+  assert.equal(f.run('BookPort.shares(ST.tx,null).missing'),2);
+});
