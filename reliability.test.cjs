@@ -1553,14 +1553,15 @@ test('Bank balance reconciliation v24.60: suppresses minor/queued/corrected nois
  // 1) While smsQueue has pending items, Home suppresses bank balance alerts
  assert.equal(f.run('homeBalIssues().length'),0);
  assert.doesNotMatch(d.getElementById('dashTodo').textContent,/مغایرت|بانک ملت|بانک سامان/);
- // Once SMS queue is cleared: minor 12,000 diff on a1 stays suppressed on Home, while 450,000 diff on a2 surfaces with specific name + amount
+ // Once SMS queue is cleared: minor 12,000 diff on a1 stays suppressed on Home, while 450,000 diff on a2 surfaces with account and date only
  f.run(`NW_SHOW=false;ST.smsQueue=[];rDash()`);
- assert.match(d.getElementById('dashTodo').textContent,/••••••/);
+ assert.match(d.getElementById('dashTodo').textContent,/بانک سامان · بررسی مانده/);
  assert.doesNotMatch(d.getElementById('dashTodo').textContent,/۴۵۰٬۰۰۰/);
  f.run('NW_SHOW=true;rDash()');
  assert.equal(f.run('homeBalIssues().length'),1);
  assert.equal(f.run('balIssues().length'),2);
- assert.match(d.getElementById('dashTodo').textContent,/بانک سامان: بانک ۴۵۰٬۰۰۰ ت کمتر از اپ/);
+ assert.match(d.getElementById('dashTodo').textContent,/بانک سامان · بررسی مانده/);
+ assert.doesNotMatch(d.getElementById('dashTodo').textContent,/کمتر از اپ|۴۵۰٬۰۰۰/);
  assert.doesNotMatch(d.getElementById('dashTodo').textContent,/بانک ملت/);
  // 2) Accounts sheet still exposes "تطبیق با بانک" even for the minor 12,000 discrepancy on a1
  f.run(`openAccList()`);
@@ -1984,4 +1985,79 @@ test('24.73 next installment review shows the funding account and amount before 
  const impact=d.getElementById('pay-impact').textContent;
  assert.ok(impact.includes(d.getElementById('loanpay-acc').selectedOptions[0].textContent));
  assert.ok(impact.includes(f.run("money(toLn(payEl('amt').value))")));
+});
+
+const bankReview74=`
+ ST=migrateState(def());ghSchedule=()=>{};ST.smsAuditDone=true;setLastBackupTs();
+ ST.accounts=[{id:'bank',bank:'بانک نمونه',initBalance:50000000},{id:'broker',bank:'کارگزاری',kind:'invest',initBalance:0}];
+ const sampleDay={day:16,m:8,y:1405},sampleLeg={...sampleDay,isTransfer:true,transferId:'pair',nature:'transfer',a:50000000};
+ ST.tx=[{...sampleDay,id:'salary',accId:'bank',tp:'income',a:1010397,cat:'i1'},
+   {...sampleLeg,id:'debit',accId:'bank',tp:'expense'},
+   {...sampleLeg,id:'credit',accId:'broker',tp:'income'},
+   {...sampleDay,id:'later',day:17,accId:'bank',tp:'expense',balanceCorrection:true,nature:'revaluation',a:100}];
+ ST.bankBal={bank:{d:{d:16,m:8,y:1405},time:'09:10',bal:51010397,delta:1010397}};
+`;
+test('24.74 a matching transfer can be reviewed and undone without rewriting either leg or a later adjustment',async t=>{
+ const f=setup(t);await f.run('init()');f.run(bankReview74);
+ const d=f.w.document,tx=f.run("JSON.stringify(ST.tx)"),worth=f.run("netWorth()");
+ f.run("rDash();openBalIssues()");
+ assert.ok(d.querySelector('#balm-body [data-bank="afterSMS"]'));
+ assert.match(d.getElementById('balm-body').textContent,/انتقال به کارگزاری/);
+ assert.equal(f.run('balIssues()[0].app'),1010397);
+ assert.equal(f.run('balIssues()[0].diff'),50000000);
+ assert.equal(d.querySelector('#balm-body [data-bank="align"]'),null);
+ f.run("openBankDay('bank','bankAdjustments')");
+ assert.deepEqual(copy(f.run("ledgerEntries(ledgerQuery).map(t=>t.id)")),['later']);
+ f.run("returnToBankReview();prepareBankReview('bank','afterSMS')");
+ assert.equal(f.run('balIssues().length'),1);
+ await f.run("confirmBankReview()");
+ assert.equal(f.run("balIssues().length"),0);
+ assert.match(f.run("accountCheckText('bank')"),/انتقال پس از پیامک/);
+ assert.equal(f.run('JSON.stringify(ST.tx)'),tx);assert.equal(f.run('netWorth()'),worth);
+ await f.run("doUndo()");assert.equal(f.run('balIssues().length'),1);
+ assert.equal(f.run('JSON.stringify(ST.tx)'),tx);
+});
+test('24.74 checks transfer direction, pairing, overlapping amounts, SMS origin and fees before suggesting timing',async t=>{
+ const f=setup(t);await f.run('init()');f.run(bankReview74);
+ const hint=()=>f.run('!!bankTransferHint(balIssues()[0])');
+ assert.ok(hint());
+ f.run("ST.bankBal.bank.sourceTxId='debit'");assert.equal(hint(),false);
+ f.run("delete ST.bankBal.bank.sourceTxId; ST.tx[2].a--");assert.equal(hint(),false);
+ f.run("ST.tx[2].a++;ST.tx[3].transferFeeFor='pair'");assert.equal(hint(),false);
+ f.run("delete ST.tx[3].transferFeeFor;ST.tx.push({...ST.tx[1],id:'dup',transferId:'other'});ST.accounts[0].initBalance+=50000000");
+ assert.equal(hint(),false);
+ f.run("ST.tx.pop();ST.accounts[0].initBalance-=50000000;ST.bankBal.bank.bal-=100000000");
+ assert.equal(hint(),false);
+ f.run("ST.bankBal.bank.bal+=100000000;ST.bankBal.bank.time='';openBalIssues()");
+ assert.equal(f.w.document.querySelector('[data-bank=afterSMS]'),null);
+});
+test('24.74 prevents an expired confirmation and reopens after offsetting edits or transfer changes',async t=>{
+ const f=setup(t);await f.run('init()');f.run(bankReview74);
+ f.run("prepareBankReview('bank','afterSMS');ST.bankBal.bank.time='09:11'");
+ await f.run("confirmBankReview()");assert.equal(f.run('balIssues().length'),1);
+ await f.run("prepareBankReview('bank','afterSMS');confirmBankReview()");
+ assert.equal(f.run('balIssues().length'),0);
+ f.run("ST.tx[2].accId='other'");assert.equal(f.run('balIssues().length'),1);
+ f.run("ST.tx[2].accId='broker';ST.tx.push({...ST.tx[0],id:'adj1',a:100},{...ST.tx[0],id:'adj2',a:100,tp:'expense'})");
+ assert.equal(f.run('balIssues()[0].diff'),50000000);
+});
+test('24.74 uncertain transfer is never posted as missing income, auto-balanced or bulk dismissed',async t=>{
+ const f=setup(t);await f.run('init()');f.run(bankReview74);
+ const before=f.run("ST.tx.pop();ST.tx.shift();ST.bankBal.bank.bal=50000000;JSON.stringify(ST.tx)");
+ assert.equal(f.run("bankCheck('bank',ST.bankBal.bank.d,50000000)"),'uncertain');
+ f.run("balRecordMissing('bank')");assert.equal(f.w.document.getElementById('qam').classList.contains('on'),false);
+ await f.run("balSyncToBank('bank')");await f.run('balOkAll()');
+ assert.equal(f.run('balIssues().length'),1);assert.equal(f.run('JSON.stringify(ST.tx)'),before);
+ f.run("ST.bankBal.bank.bal=0");assert.equal(f.run("balIssues().length"),0);
+});
+test('24.74 dashboard keeps SMS in quick entry, monthly bars respect privacy, no monetary claim on alert',async t=>{
+ const f=setup(t);await f.run('init()');const d=f.w.document;
+ f.run(bankReview74+"SY=1405;SM=8;NW_SHOW=false;rDash()");
+ assert.equal(d.querySelector('#s0 [onclick*=smsPasteQuick]'),null);
+ assert.ok(d.querySelector('#qam #quick-sms'));
+ assert.equal(d.getElementById('di-bar').style.width,'0%');
+ assert.doesNotMatch(d.getElementById('dashTodo').textContent,/۵۰٬۰۰۰٬۰۰۰|بیشتر از اپ/);
+ f.run("openQuick();document.getElementById('qa-amt').value='123';smsPasteQuick()");
+ assert.ok(d.querySelector('#qam.on'));assert.equal(d.activeElement.id,'smst');
+ f.run("cls('smsm')");assert.equal(d.getElementById('qa-amt').value,'123');
 });
