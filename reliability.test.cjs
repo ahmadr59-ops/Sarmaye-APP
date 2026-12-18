@@ -222,8 +222,9 @@ test('valid network HTML updates cache; first offline navigation gives a readabl
 
 test('in-flight currency response cannot mutate state after a restore epoch changes',async t=>{
   const f=setup(t);await f.boot();let release;
-  f.w.__get=()=>new Promise(r=>release=r);f.run('ghOn=()=>true;ghFetch=__get');const task=f.run('sarafiSync()');
-  f.run('stateEpoch++');release({ok:true,json:async()=>({content:Buffer.from(JSON.stringify({target:500,at:100})).toString('base64')})});
+  f.w.__get=()=>new Promise(r=>release=r);f.run("ghOn=()=>true;ghCfg=()=>({owner:'test',repo:'mock',token:'mock'});verifyPrivate=async()=>{};ghFetch=__get");const task=f.run('sarafiSync()');
+  await new Promise(r=>setImmediate(r));
+  f.run('stateEpoch++');release({ok:true,json:async()=>({type:'file',encoding:'base64',content:Buffer.from(JSON.stringify({target:500,at:100})).toString('base64')})});
   assert.equal(await task,false);assert.equal(f.run(`ST.accounts.some(a=>a.bank==='ارز')`),false);
 });
 
@@ -905,8 +906,9 @@ test('modal scroll lock persists through stacked sheets and restores previous pa
  f.run(`cls('accm');syncModalScroll()`);assert.equal(f.w.document.body.style.position,'');assert.equal(restored,230);
 });
 test('connection badge requires successful read and never claims destination import',async t=>{
- const f=setup(t);f.run(`ghOn=()=>true;ghFetch=async()=>({ok:true,json:async()=>({type:'file'})})`);
+ const f=setup(t);f.run(`ghOn=()=>true;ghCfg=()=>({owner:'example',repo:'demo',token:'mock'});verifyPrivate=async()=>{};ghFetch=async()=>({ok:true,json:async()=>({type:'file',sha:'a'.repeat(40),encoding:'base64',content:ghB64(JSON.stringify({items:{}}))})})`);
  f.w.document.getElementById('bridge-body').innerHTML='<div id="bridge-access"></div>';await f.run("checkBridgeAccess('sarafi')");assert.ok(f.w.document.getElementById('bridge-access').classList.contains('ok'));
+ f.run(`ghFetch=async()=>({ok:true,json:async()=>({type:'file'})})`);await f.run("checkBridgeAccess('sarafi')");assert.equal(f.w.document.getElementById('bridge-access').classList.contains('ok'),false);
  f.run(`ghFetch=async()=>({ok:false,status:403})`);await f.run("checkBridgeAccess('sarafi')");assert.equal(f.w.document.getElementById('bridge-access').classList.contains('ok'),false);
 });
 

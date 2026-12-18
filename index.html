@@ -891,9 +891,13 @@ html body,html[data-theme=dark] body{background:var(--bg)}
     <div class="stt-sec-lbl">برنامه و امنیت</div>
     <div class="stt-list">
       <details class="ux-more release" id="release"><summary>تازه‌های نسخه <span id="release-badge" hidden>جدید</span></summary>
-        <h3>نسخهٔ ۲۴٫۷۵٫۰</h3>
+        <h3>نسخهٔ ۲۴٫۷۵٫۱</h3>
+        <p>مشخصات سرمایه‌گذاری و هزینهٔ سناریو جدا ذخیره می‌شوند. تا وقتی صفحه باز است، پیش‌نویس فرم دیگر باقی می‌ماند.</p>
+        <p>برای دارایی متصل، ارزش را از مبدأ به‌روز کنید. اگر صندوق صرافی خوانا نباشد، ارسال در صف می‌ماند.</p>
+        <details><summary>نسخهٔ ۲۴٫۷۵٫۰</summary>
         <p>ارزش سهم شما از املاک متصل در گزارش سرمایه‌گذاری‌ها دیده می‌شود. در «کارهای من» فقط وقتی گزارش نیاز به بررسی دارد، «همگام‌سازی» را بزنید.</p>
         <p>برای دارایی‌های متصل به نرخ بازار، دیگر لازم نیست ارزش کل را دوباره وارد کنید.</p>
+        </details>
         <details><summary>نسخهٔ ۲۴٫۷۴٫۰</summary>
         <p>ماندهٔ پیامک را کنار ماندهٔ پایان روز ببینید. اگر اختلاف با انتقالی هم‌مبلغ باشد، پس از بررسی می‌توانید هشدار را بدون تغییر موجودی ببندید.</p>
         <p>برای ورود پیامک روی «ثبت» بزنید. انتخاب ماه در «گزارش ماه» است.</p>
@@ -2437,7 +2441,7 @@ const BANK_STYLE={
 };
 // Fixed id for the auto-created savings account (savings modeled as a transfer, not an expense)
 const SAVINGS_ACC_ID='sav_main';
-const APP_VERSION='v24.75.0';
+const APP_VERSION='v24.75.1';
 const SCHEMA_VERSION=2;
 const BANK_LOGO={
   'بانک ملی':'bank-meli.png',
@@ -4463,18 +4467,51 @@ async function smsqSaveImpl(){
   ntf('✅ ثبت شد');await done({act:smsqTp,txId:rec.id});
   flushAmlakOutbox();
 }
-// ---------- bridge to «املاک» (same Firebase account) ----------
-// v24.5: the inbox is a small JSON file in the same private repo (works without VPN)
-async function ghInboxUpdate(mut,file){
-  if(file!=='sarafi-inbox.json')throw Error('صندوق املاک فقط با اتصال رمزدار سبد فعال است');const dest=CostLink.destination();
+// Legacy Sarafi inbox. Private repository required. This format is not encrypted.
+function validSarafiInbox(data){
+  const record=x=>x!==null&&typeof x==='object'&&!Array.isArray(x);
+  if(!record(data)||Object.keys(data).length!==1||!record(data.items))return false;
+  return Object.entries(data.items).every(([id,it])=>{
+    const d=it?.date;
+    return /^[\w.:-]{1,249}$/.test(id)&&!Object.hasOwn(Object.prototype,id)&&record(it)&&it.id===id&&
+      ['pay','recv'].includes(it.kind)&&Number.isSafeInteger(it.a)&&it.a>0&&record(d)&&
+      [d.y,d.m,d.d].every(Number.isInteger)&&d.y>=1300&&d.y<1500&&d.m>=0&&d.m<12&&d.d>=1&&d.d<=jMaxDay(d.m,d.y)&&
+      typeof it.bank==='string'&&typeof it.acc==='string'&&Number.isSafeInteger(it.createdAt)&&it.createdAt>0;
+  });
+}
+function readSarafiInbox(file){
+  // An unreadable file is never an empty inbox. Preserve the remote revision.
+  try{
+    if(file.type!=='file'||file.encoding!=='base64'||typeof file.sha!=='string'||!/^[a-f0-9]{40}$/.test(file.sha)||typeof file.content!=='string')throw Error();
+    const bytes=Uint8Array.from(atob(file.content),c=>c.charCodeAt(0));
+    const data=JSON.parse(new TextDecoder('utf-8',{fatal:true}).decode(bytes));
+    if(validSarafiInbox(data))return data;
+  }catch{}
+  throw Error('صندوق صرافی خوانا یا سازگار نیست. نسخهٔ فایل را بررسی کنید.');
+}
+async function ghInboxUpdate(mut,file,unchanged=()=>true){
+  if(file!=='sarafi-inbox.json')throw Error('صندوق املاک فقط با اتصال رمزدار سبد فعال است');
+  const dest=CostLink.destination(),epoch=stateEpoch;
+  function check(){
+    if(!dest||dest!==CostLink.destination()||epoch!==stateEpoch||__appLocked||stateReplacing||!storageHealthy||!unchanged())throw Error('ارسال متوقف شد');
+  }
+  check();await verifyPrivate(dest);
   for(let i=0;i<3;i++){
-    const g=await ghFetch('/contents/'+file);let sha,data={items:{}};
-    if(g.ok){const j=await g.json();sha=j.sha;try{data=JSON.parse(new TextDecoder().decode(Uint8Array.from(atob(j.content.replace(/\n/g,'')),c=>c.charCodeAt(0))));}catch(e){}}
-    else if(g.status!==404)throw new Error(ghErr(g));
-    if(!data.items)data.items={};mut(data);
-    await verifyPrivate(dest);
-    const p=await ghFetch('/contents/'+file,{method:'PUT',body:JSON.stringify({message:file.startsWith('sarafi')?'صندوق صرافی':'صندوق املاک',content:ghB64(JSON.stringify(data)),sha})});
-    if(p.ok)return true;if(p.status!==409&&p.status!==422)throw new Error(ghErr(p));
+    check();
+    const controller=new AbortController(),timer=setTimeout(()=>controller.abort(),30000);
+    try{
+      const g=await ghFetch('/contents/'+file,{signal:controller.signal});
+      let sha,data={items:{}};
+      if(g.ok){const j=await g.json();data=readSarafiInbox(j);sha=j.sha;}
+      else if(g.status!==404)throw new Error(ghErr(g));
+      check();const changed=mut(data);
+      if(changed===false)return true;
+      if(!validSarafiInbox(data))throw Error('ردیف صندوق معتبر نیست');
+      await verifyPrivate(dest);check();
+      const p=await ghFetch('/contents/'+file,{signal:controller.signal,method:'PUT',body:JSON.stringify({message:'صندوق صرافی',content:ghB64(JSON.stringify(data)),sha})});
+      check();
+      if(p.ok)return true;if(p.status!==409&&p.status!==422)throw new Error(ghErr(p));
+    }finally{clearTimeout(timer);}
   }
   return false;
 }
@@ -5239,9 +5276,17 @@ let valAcc=null;
 // fall back to manual entry while the deferred pricing module is loading.
 function investmentSource(a){
   if(typeof Wealth!=='undefined')return Wealth.source(a);
-  if(a.id===ST.fxSnapshot?.account||/یورو/.test((a.bank||'')+(a.name||''))||a.bank==='ارز')return 'FX';
+  if(a.id===ST.fxSnapshot?.account||accKind(a)==='invest'&&/یورو/.test((a.bank||'')+(a.name||''))||a.bank==='ارز'||a.bank==='ارز (یورو)')return 'FX';
   const w=Array.isArray(ST.wealth?.positions)&&ST.wealth.positions.find(p=>p?.id===a.id);
   return w?.code||(a.bank==='سرمایه‌گذاری املاک'&&!valLast(a.id)?'SETUP':'');
+}
+function balanceSourceHint(a){
+  if(!a)return '';
+  const src=investmentSource(a);
+  if(!src||src==='SETUP')return '';
+  if(src==='FX')return 'مقدار ارز را در صرافی بررسی کنید.';
+  if(src==='PROPERTY')return 'ارزش ملک را در املاک به‌روز کنید.';
+  return 'مقدار دارایی را در ارزش‌گذاری سرمایه‌گذاری‌ها بررسی کنید.';
 }
 function manualInv(){return (ST.accounts||[]).filter(a=>!a.archived&&accKind(a)==='invest'&&!investmentSource(a));}
 function reviewInvestment(mode){
@@ -5441,6 +5486,7 @@ function openBalIssues(preferred){
  const bulk=L.length>1&&!L.some(bankNeedsReview)?`<button type="button" class="qchip" onclick="balOkAll()">نادیده‌گرفتن همه (${toFa(L.length)})</button>`:'';
  box.innerHTML=L.map(x=>{
    const {b,id}=x,amt=editableAmount(Math.abs(x.diff)),hint=bankTransferHint(x);
+   const sourceHint=balanceSourceHint(ST.accounts.find(a=>a.id===id));
    const name=esc(getAccName(id)),day=fmtDate(b.d.d,b.d.m,b.d.y);
    const uncertain=bankCheck(id,b.d,b.bal,b.delta)==='uncertain';
    const timing=hint&&b.time;
@@ -5458,10 +5504,10 @@ function openBalIssues(preferred){
        <button class="btn btnp" data-bank="${timing?'afterSMS':'checked'}">${timing?'بله، بعد از پیامک بود':'مانده را بررسی کردم'}</button>
        <button class="btn btns" data-bank="day">${timing?'قبل بود یا مطمئن نیستم · گردش روز':'بررسی گردش همان روز'}</button>`:
      `<button class="btn btns" data-bank="day">بررسی گردش همان روز</button>
-       <details class="ux-more"><summary>گزینه‌های اصلاح</summary>
+       ${sourceHint?`<p>${esc(sourceHint)}</p>`:`<details class="ux-more"><summary>گزینه‌های اصلاح</summary>
        <p>فقط اگر صورتحساب این اختلاف را تأیید می‌کند، اقدام کنید.</p>
        <button class="btn btns" data-bank="missing">ثبت ${x.diff<0?'هزینه':'درآمد'} جامانده</button>
-       <button class="btn btns" data-bank="align">هم‌تراز کردن با بانک · بدون اثر در درآمد و هزینه</button></details>`}
+       <button class="btn btns" data-bank="align">هم‌تراز کردن با بانک · بدون اثر در درآمد و هزینه</button></details>`}`}
      <button class="bank-link" data-bank="dismiss">نادیده گرفتن این هشدار</button>
    </section>`;
  }).join('')+bulk||'<p class="ux-note">موردی برای بررسی وجود ندارد.</p>';
@@ -5512,6 +5558,8 @@ document.getElementById('balm-body')?.addEventListener('click',e=>{
  prepareBankReview(id,action);
 });
 function balRecordMissing(id){
+  if(__appLocked||stateReplacing||!storageHealthy)return;
+  const hint=balanceSourceHint(ST.accounts.find(a=>a.id===id));if(hint)return ntf(hint);
   const x=balIssues().find(i=>i.id===id);if(!x||bankNeedsReview(x))return;
   const amt=Math.abs(x.diff);if(!(amt>0))return;
   const tp=x.diff<0?'expense':'income';
@@ -5534,6 +5582,8 @@ function balRecordMissing(id){
   ntf('مبلغ اختلاف و حساب آماده شد؛ دسته‌بندی را انتخاب و ثبت کنید');
 }
 async function balSyncToBank(id){
+  if(__appLocked||stateReplacing||!storageHealthy)return;
+  const hint=balanceSourceHint(ST.accounts.find(a=>a.id===id));if(hint)return ntf(hint);
   const x=balIssues().find(i=>i.id===id);if(!x||bankNeedsReview(x))return;
   const amt=Math.abs(x.diff);if(!(amt>0))return;
   const undoStart=ledgerWrite,before=JSON.stringify(ST),d=x.b.d;
@@ -5545,6 +5595,8 @@ async function balSyncToBank(id){
   offerSnapshotUndo(undoStart,before,'✅ موجودی حساب با پیامک بانک هم‌تراز شد');
 }
 async function balFixOpening(id){
+  if(__appLocked||stateReplacing||!storageHealthy)return;
+  const hint=balanceSourceHint(ST.accounts.find(a=>a.id===id));if(hint)return ntf(hint);
   const x=balIssues().find(i=>i.id===id);if(!x||x.corrected)return;const a=ST.accounts.find(z=>z.id===id);
   let o=ST.tx.find(t=>t.id===a.openTxId);
   if(!o){const first=ST.tx.filter(t=>t.accId===id).sort((p,q)=>jalOrdinal(p.y,p.m,p.day)-jalOrdinal(q.y,q.m,q.day))[0]||{y:x.b.d.y,m:x.b.d.m,day:x.b.d.d};
@@ -5583,7 +5635,7 @@ function sarafiAcc(create){
 }
 let sarafiFlushing=false;
 async function flushSarafiOutbox(){
-  if(sarafiFlushing||!storageHealthy||stateReplacing)return 0;
+  if(sarafiFlushing||__appLocked||!storageHealthy||stateReplacing)return 0;
   sarafiFlushing=true;
   try{return await sendSarafiOutbox();}finally{sarafiFlushing=false;}
 }
@@ -5592,12 +5644,35 @@ async function sendSarafiOutbox(){
   const epoch=stateEpoch;const pending=(ST.sarafiOutbox||[]);const box=pending.filter(it=>!it.sourceTxId||ST.tx.some(t=>t.id===it.sourceTxId));
   if(box.length<pending.length)ntf('یک ارسال قدیمی صرافی، ثبت مبدأ ندارد؛ برای بررسی در صف ماند و ارسال نشد.');
   if(!box.length||!ghOn())return 0;
-  try{const ok=await ghInboxUpdate(d=>{box.forEach(it=>{const {sourceTxId,...payload}=it;d.items[it.id]=payload;});},'sarafi-inbox.json');
-    if(ok&&epoch===stateEpoch&&!stateReplacing){
+  const snapshots=new Map(box.map(item=>[item,JSON.stringify(item)]));
+  const unchanged=()=>box.every(item=>ST.sarafiOutbox.includes(item)&&JSON.stringify(item)===snapshots.get(item)&&
+    (!item.sourceTxId||ST.tx.some(t=>t.id===item.sourceTxId)));
+  try{
+    const ok=await ghInboxUpdate(d=>{
+      let changed=false;
+      for(const {id,kind,a,date,bank,acc,createdAt} of box){
+        if(Object.hasOwn(Object.prototype,id))throw Error('invalid id');
+        const payload={id,kind,a,date:date&&{y:date.y,m:date.m,d:date.d},bank,acc,createdAt};
+        if(Object.hasOwn(d.items,id)){
+          const existing=d.items[id];
+          if(['kind','a','bank','acc','createdAt'].some(k=>existing[k]!==payload[k])||
+            ['y','m','d'].some(k=>existing.date[k]!==date[k]))throw Error('conflicting id');
+          continue;
+        }
+        d.items[id]=payload;changed=true;
+      }
+      return changed;
+    },'sarafi-inbox.json',unchanged);
+    if(ok&&epoch===stateEpoch&&!stateReplacing&&!__appLocked&&unchanged()){
       const refs=new Map(box.map(x=>[x.sourceTxId,x.id]));
       for(const t of ST.tx)if(t.isTransfer&&refs.has(t.id)&&!t.fxRef)t.fxRef=refs.get(t.id);
-      const n=box.length;const ids=new Set(box.map(x=>x.id));ST.sarafiOutbox=ST.sarafiOutbox.filter(x=>!ids.has(x.id));recordBridgeSuccess('sarafi',box);await sv();ntf(`💶 ${toFa(n)} مورد به «صرافی» ارسال شد`);return n;}}catch(e){}
-  if(epoch===stateEpoch)await recordBridgeFailure('sarafi');return 0;
+      ST.sarafiOutbox=ST.sarafiOutbox.filter(x=>!snapshots.has(x));
+      recordBridgeSuccess('sarafi',box);await sv();
+      if(epoch===stateEpoch&&!__appLocked)ntf(`💶 ${toFa(box.length)} مورد به «صرافی» ارسال شد`);
+      return box.length;
+    }
+  }catch{}
+  if(epoch===stateEpoch&&!__appLocked)await recordBridgeFailure('sarafi');return 0;
 }
 // No fallback to an unsigned legacy report after pairing.
 async function amlakDepSync(){return Suite.sync();}
@@ -5958,11 +6033,14 @@ function sarafiSpends(list,eu){
 }
 let sarafiDataInvalid=false;
 async function sarafiSync(){
-  if(!ghOn()||stateReplacing||!storageHealthy)return false;
-  const epoch=stateEpoch;
-  try{const g=await ghFetch('/contents/sarafi-status.json');if(!g.ok)return false;const j=await g.json();
-    const st=JSON.parse(new TextDecoder().decode(Uint8Array.from(atob(j.content.replace(/\n/g,'')),c=>c.charCodeAt(0))));
-    if(epoch!==stateEpoch||stateReplacing)return false;
+  if(!ghOn()||__appLocked||stateReplacing||!storageHealthy)return false;
+  const epoch=stateEpoch,dest=CostLink.destination();
+  const current=()=>epoch===stateEpoch&&dest===CostLink.destination()&&!__appLocked&&!stateReplacing&&storageHealthy;
+  try{
+    await verifyPrivate(dest);if(!current())return false;
+    const j=await CostLink.request(dest,'/contents/sarafi-status.json');
+    if(!current()||j?.type!=='file'||j.encoding!=='base64'||typeof j.content!=='string')return false;
+    const st=JSON.parse(new TextDecoder('utf-8',{fatal:true}).decode(Uint8Array.from(atob(j.content),c=>c.charCodeAt(0))));
     if(!st||!Number.isFinite(st.target)||!Number.isSafeInteger(st.at)||st.at>Date.now()+300000||!(st.at>(ST.sarafiAt||0))||st.ready===false)return false;
     if(st.v!=null&&![1,2].includes(st.v))return false;
     if(st.v===2 && (!Array.isArray(st.spends)||new Set(st.spends.map(x=>x?.id)).size!==st.spends.length||
@@ -7220,7 +7298,7 @@ function openAccList(){
             ?`<button onclick="unarchiveAcc('${a.id}')" style="background:var(--grl);border:none;border-radius:9px;padding:7px 14px;font-size:12px;color:var(--gr);cursor:pointer;font-family:'Vazirmatn',sans-serif;font-weight:700">فعال‌سازی</button>`
             :`<button class="account-action" onclick="archiveAcc('${a.id}')">آرشیو</button>`)}
           ${(!a.archived&&balIssues().some(x=>x.id===a.id))?`<button type="button" class="account-action" style="color:var(--am);border-color:rgba(143,71,0,0.28);background:var(--aml)" onclick="cls('acclist');openBalIssues()">تطبیق با بانک</button>`:''}
-          <button class="account-action" data-id="${esc(a.id)}" onclick="openBalanceCorrection(this.dataset.id)">اصلاح موجودی</button><button onclick="openAccForm('${a.id}')" style="background:var(--prl);border:none;border-radius:9px;padding:7px 14px;font-size:12px;color:var(--pr);cursor:pointer;font-family:'Vazirmatn',sans-serif;font-weight:700">ویرایش</button>
+          ${balanceSourceHint(a)?`<small>${esc(balanceSourceHint(a))}</small>`:`<button class="account-action" data-id="${esc(a.id)}" onclick="openBalanceCorrection(this.dataset.id)">اصلاح موجودی</button>`}<button onclick="openAccForm('${a.id}')" style="background:var(--prl);border:none;border-radius:9px;padding:7px 14px;font-size:12px;color:var(--pr);cursor:pointer;font-family:'Vazirmatn',sans-serif;font-weight:700">ویرایش</button>
         </div>
       </div>`;
     }).join('');
@@ -7276,6 +7354,10 @@ function openAccForm(id){
   document.getElementById('accmt').textContent=id?'ویرایش حساب':'حساب جدید';
   document.getElementById('daccb').style.display=id?'flex':'none';
   document.getElementById('maccb').style.display=id&&(ST.accounts||[]).length>1?'flex':'none';
+  const hint=id?balanceSourceHint(ST.accounts.find(a=>a.id===id)):'';
+  for(const key of ['acc-init','acc-init-d','acc-init-m','acc-init-y']){
+    const field=document.getElementById(key);field.disabled=!!hint;field.title=hint;
+  }
   // Populate month selects
   fillMon('acc-init-m',today().m-1);
   if(id){
@@ -7364,15 +7446,18 @@ async function saveAcc(){
   if(!initD||initD<1||initD>31){ntf('⚠️ روز تاریخ موجودی اولیه نامعتبر است');hiErr('acc-init-d');return;}
   if(!initY||initY<1380||initY>1450){ntf('⚠️ سال تاریخ موجودی اولیه نامعتبر است');hiErr('acc-init-y');return;}
   const rec={bank,name,accno,cardno,last4,exp,iban,color,initDate};
-  let acc;
+  let acc,protectOpening=false;
   if(eAccId){
     const idx=ST.accounts.findIndex(a=>a.id===eAccId);
-    if(idx>=0){ ST.accounts[idx]={...ST.accounts[idx],...rec}; acc=ST.accounts[idx]; }
+    if(idx<0)return ntf('حساب تغییر کرده است. فهرست را دوباره باز کنید.');
+    protectOpening=!!balanceSourceHint(ST.accounts[idx])||!!balanceSourceHint({...ST.accounts[idx],...rec});
+    if(protectOpening)delete rec.initDate;
+    ST.accounts[idx]={...ST.accounts[idx],...rec};acc=ST.accounts[idx];
   } else {
     acc={id:uid(),...rec,initBalance:0,openTxId:null};
     ST.accounts.push(acc);
   }
-  if(acc) upsertOpeningTx(acc,initBalance);
+  if(acc&&!protectOpening) upsertOpeningTx(acc,initBalance);
   await sv();cls('accm');ntf('✅ حساب ذخیره شد');
   updateAccCountDisplay();
   fillAccSelects();
@@ -9673,7 +9758,10 @@ function syncModalScroll(){
 if(typeof MutationObserver!=='undefined'){const modalObserver=new MutationObserver(syncModalScroll);document.querySelectorAll('.ov').forEach(el=>modalObserver.observe(el,{attributes:true,attributeFilter:['class']}));}
 let balanceCorrection=null,balanceCorrectionBusy=false;
 function openBalanceCorrection(id){
- const a=ST.accounts.find(a=>a.id===id);if(!a)return;
+ if(balanceCorrectionBusy)return;
+ balanceCorrection=null;
+ const a=ST.accounts.find(a=>a.id===id);if(!a||__appLocked||stateReplacing)return;
+ const hint=balanceSourceHint(a);if(hint)return ntf(hint);
  balanceCorrection={id,balance:calcAccBalance(id),epoch:stateEpoch};
  document.getElementById('balancecorrection-current').textContent=getAccName(id)+' · موجودی ثبت‌شده: '+money(balanceCorrection.balance);
  document.getElementById('balancecorrection-amount').value=balanceCorrection.balance;
@@ -9687,12 +9775,24 @@ async function saveBalanceCorrection(){
   const c=balanceCorrection,raw=normDigits(document.getElementById('balancecorrection-amount').value).replace(/[,٬\s]/g,'');
   if(!/^-?\d+$/.test(raw))throw Error('موجودی را به تومان و بدون اعشار وارد کنید');
   const target=Number(raw);if(!Number.isSafeInteger(target)||Math.abs(target)>100000000000)throw Error('موجودی خارج از محدوده مجاز است');
-  if(!storageHealthy||stateReplacing||c.epoch!==stateEpoch||!ST.accounts.some(a=>a.id===c.id)||calcAccBalance(c.id)!==c.balance)throw Error('اطلاعات حساب تغییر کرده؛ فرم را دوباره باز کنید');
+  const account=ST.accounts.find(a=>a.id===c.id),hint=balanceSourceHint(account);
+  if(hint)throw Error(hint);
+  if(__appLocked||!storageHealthy||stateReplacing||c.epoch!==stateEpoch||!account||calcAccBalance(c.id)!==c.balance)throw Error('اطلاعات حساب تغییر کرده؛ فرم را دوباره باز کنید');
   const diff=target-c.balance;if(!diff){cls('balancecorrectionm');return;}
   if(!confirm('موجودی ثبت‌شده: '+money(c.balance)+'\nموجودی صحیح: '+money(target)+'\nتعدیل: '+money(diff)+'\nاصلاح ثبت شود؟'))return;
-  const d=today();ST.tx.push({id:uid(),tp:diff>0?'income':'expense',cat:'revaluation',nature:'revaluation',balanceCorrection:true,a:Math.abs(diff),accId:c.id,day:d.d,m:d.m-1,y:d.y,dsc:'اصلاح دستی موجودی حساب'});
-  if(ST.bankBal&&ST.bankBal[c.id]&&jalOrdinal(ST.bankBal[c.id].d.y,ST.bankBal[c.id].d.m,ST.bankBal[c.id].d.d)<=jalOrdinal(d.y,d.m-1,d.d))acknowledgeBank(c.id);
-  await sv();balanceCorrection=null;cls('balancecorrectionm');openAccList();rDash();rTx();ntf('اصلاح موجودی در گردش حساب ثبت شد');
+  const state=ST,bank=state.bankBal?.[c.id],before=bank&&{...bank};
+  const d=today(),entry={id:uid(),tp:diff>0?'income':'expense',cat:'revaluation',nature:'revaluation',balanceCorrection:true,a:Math.abs(diff),accId:c.id,day:d.d,m:d.m-1,y:d.y,dsc:'اصلاح دستی موجودی حساب'};
+  state.tx.push(entry);
+  try{
+    if(bank?.d&&jalOrdinal(bank.d.y,bank.d.m,bank.d.d)<=jalOrdinal(d.y,d.m-1,d.d))acknowledgeBank(c.id);
+    await sv();
+  }catch{
+    const i=state.tx.indexOf(entry);if(i>=0)state.tx.splice(i,1);
+    if(bank&&state.bankBal?.[c.id]===bank)state.bankBal[c.id]=before;
+    throw Error('تعدیل ذخیره نشد. دفتر را دوباره باز کنید.');
+  }
+  if(__appLocked||stateReplacing||ST!==state||stateEpoch!==c.epoch)return;
+  balanceCorrection=null;cls('balancecorrectionm');openAccList();rDash();rTx();ntf('اصلاح موجودی در گردش حساب ثبت شد');
  }catch(e){error.textContent=e.message||'ذخیره انجام نشد';error.hidden=false;}
  finally{balanceCorrectionBusy=false;button.disabled=false;}
 }
@@ -9708,10 +9808,12 @@ async function checkBridgeAccess(target){
      el.textContent=!l?'اتصال سبد هنوز فعال نیست':Suite.failed()||l.dest!==CostLink.destination()?'نیاز به بررسی اتصال':l.read?'آخرین دریافت فهرست · '+new Date(l.read).toLocaleString('fa-IR'):'در انتظار فهرست';
      return;
    }
-   const file='sarafi-inbox.json';
+   const file='sarafi-inbox.json',dest=CostLink.destination();
+   await verifyPrivate(dest);
+   if(seq!==bridgeCheckSequence||dest!==CostLink.destination()||__appLocked||stateReplacing)return;
   const r=await ghFetch('/contents/'+file,{signal:controller.signal});if(!r.ok)throw Error(r.status===404?'صندوق مقصد یافت نشد؛ اتصال نیازمند بررسی است':ghErr(r));
-  const data=await r.json();if(data.type!=='file')throw Error('صندوق مقصد معتبر نیست');
-  if(seq!==bridgeCheckSequence)return;
+  readSarafiInbox(await r.json());
+  if(seq!==bridgeCheckSequence||dest!==CostLink.destination()||__appLocked||stateReplacing)return;
   el.className='connection-badge ok';el.textContent='✓ ارتباط با صندوق '+(target==='sarafi'?'صرافی':'املاک')+' برقرار است';
   const note=document.createElement('small');note.style.display='block';note.textContent='دسترسی خواندن بررسی شد؛ دریافت نهایی اطلاعات در اپ مقصد جداگانه انجام می‌شود.';el.appendChild(note);
  }catch(e){if(seq===bridgeCheckSequence){el.className='connection-badge';el.textContent='اتصال تأیید نشد؛ '+(e.name==='AbortError'?'زمان پاسخ به پایان رسید':e.message);}}
@@ -10361,9 +10463,9 @@ if(reportTrendPanel&&window.matchMedia){
 
 init();
 </script>
-<script defer src="./ai-model.js?v=24.75.0"></script>
-<script defer src="./wealth.js?v=24.75.0"></script>
-<script defer src="./ai-drive.js?v=24.75.0"></script>
-<script defer src="./ai-ui.js?v=24.75.0"></script>
+<script defer src="./ai-model.js?v=24.75.1"></script>
+<script defer src="./wealth.js?v=24.75.1"></script>
+<script defer src="./ai-drive.js?v=24.75.1"></script>
+<script defer src="./ai-ui.js?v=24.75.1"></script>
 </body>
 </html>

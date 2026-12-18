@@ -403,15 +403,34 @@ const Wealth=(()=>{
       if(epoch===stateEpoch&&!__appLocked&&!stateReplacing)showPropertyNote(note);
     }
   }
-  function render(preserve=false){
+  let savingSection=false,defaults=new Map(),panelWrite=0;
+  function draftsExcept(committed){
+    const drafts=[];
+    for(const field of $('wm-body').querySelectorAll('input:not([type=checkbox]),select')){
+      if(!field.id||field.closest('details')?.id===committed||field.value===defaults.get(field.id))continue;
+      drafts.push([field.id,field.value,field.getAttribute('aria-invalid')==='true'?field.nextElementSibling?.textContent:'']);
+    }
+    return drafts;
+  }
+  function fieldIssue(field,text){
+    if(field.id)$(field.id+'-error')?.remove();
+    field.removeAttribute('aria-invalid');field.removeAttribute('aria-errormessage');
+    if(!text)return;
+    const hint=document.createElement('small');hint.id=field.id+'-error';hint.className='warn';
+    hint.textContent=text;field.after(hint);
+    field.setAttribute('aria-invalid','true');field.setAttribute('aria-errormessage',hint.id);
+  }
+  function render(preserve=false,committed=''){
     if(__appLocked||stateReplacing)return;
     $('wm-title').textContent=propertyOnly?'همگام‌سازی املاک':'ثروت و نقدینگی';
     if(propertyOnly)return propertySheet();
-    const drafts=preserve?[...$('wm-body').querySelectorAll('input:not([type=checkbox]),select')].map(e=>[e.id,e.value]):[];
+    if(preserve&&!committed&&savingSection)return;
+    const drafts=preserve?draftsExcept(committed):[];
+    const previousIds=accountIds.slice(),previousLoans=loanIds.slice();
     const opened=[...$('wm-body').querySelectorAll('details[open]')].map(e=>e.id);
     const data=cache(),p=plan(data),w=ST.wealth||{},debt=depositLiability(),g=nwGroups();
     const [,,,dues,,,balance]=p.rows[3];
-    session=stateEpoch;revision=savedRevision;editing=false;
+    session=stateEpoch;revision=savedRevision;panelWrite=ledgerWrite;editing=false;
     const summary=`<div class="wbox">${row('دارایی ثبت‌شده · تومان',fmt(assetsTotal()))}
       ${row('برآورد با آخرین قیمت معتبر و ماندهٔ دفتر',p.estimated==null?'محاسبه نشده':fmt(p.estimated))}
       ${row('معادل دلاری برآورد',p.estimated!=null&&rate(data,'USD')?fmt(p.estimated/rate(data,'USD'),2):'نامعلوم')}
@@ -465,11 +484,11 @@ const Wealth=(()=>{
       ${propertyControl()}
       ${link('new-account','افزودن حساب سرمایه‌گذاری')}
       ${row('حساب‌های قیمت‌گذاری‌شده',fmt(p.priced))}${row('سایر سرمایه‌گذاری‌ها با مبلغ دفتر',fmt(p.unpriced))}
-      ${forms?forms+btn('save','ذخیرهٔ مشخصات',true):'هنوز حساب سرمایه‌گذاری ندارید.'}`);
+      ${forms?forms+btn('save-hold','ذخیرهٔ مشخصات',true)+'<div id="w-hold-status" role="status"></div>':'هنوز حساب سرمایه‌گذاری ندارید.'}`);
     const scenario=block('plan','پیش‌بینی کسری نقدینگی',`<p>سناریوی بدون درآمد تازه، با خرج یکنواخت و فروش دارایی انتخابی به ارزش نمایش‌داده‌شده، بدون هزینهٔ فروش. بازپرداخت ودیعه و خرج‌های پیش‌بینی‌نشده لحاظ نشده‌اند.</p>
       ${debt>0?row('ودیعهٔ قابل استرداد',fmt(debt)):''}
       ${input('monthly','هزینهٔ ۳۰ روز بدون اقساط · تومان',Number.isSafeInteger(w.monthly)?w.monthly:'')}
-      ${btn('save','محاسبه و ذخیره',true)}
+      ${btn('save-plan','محاسبه و ذخیره',true)}<div id="w-plan-status" role="status"></div>
       ${p.rows.map(([n,,avail,due,spend,less,rest],i)=>`<div class="wbox"><strong>${bands[i]}</strong>
         ${row('اقساط تجمعی',fmt(due))}${row('وجه نقد پس از اقساط',fmt(less))}
         ${row('قابل فروش تا این تاریخ',fmt(avail))}${row('هزینهٔ سناریو',fmt(spend))}
@@ -516,7 +535,16 @@ const Wealth=(()=>{
       ST.tx.some(t=>t.nature==='pendingReceipt')&&'گردش بانکی تعیین‌تکلیف‌نشده دارید. بدهی و درآمد را بررسی کنید.',
       depMismatch()?'مبلغ ودیعه با املاک اختلاف دارد.':DepositReview.compare().different&&'تطبیق ودیعه به تفکیک ملک کامل نیست.'].filter(Boolean);
     $('wm-body').innerHTML=summary+alerts.map(s=>`<p class="warn">${s}</p>`).join('')+quality+market+holdings+reports+scenario;
-    for(const [id,v] of drafts)if($(id))$(id).value=v;
+    defaults=new Map([...$('wm-body').querySelectorAll('input,select')].map(e=>[e.id,e.value]));
+    for(let [id,v,issue] of drafts){
+      // Row order can change during refresh. Never attach a draft to a different account.
+      id=id.replace(/^w-(qty|code|band|principal)(\d+)$/,(_,type,i)=>{
+        const loan=type==='principal',key=(loan?previousLoans:previousIds)[+i];
+        return 'w-'+type+(loan?loanIds:accountIds).indexOf(key);
+      });
+      const field=$(id);if(!field)continue;
+      field.value=v;if(issue)fieldIssue(field,issue);
+    }
     for(const select of $('wm-body').querySelectorAll('select[id^="w-code"]')){
       const n=select.id.slice(6);
       if(select.value==='PROPERTY')$('w-qty'+n).disabled=$('w-band'+n).disabled=true;
@@ -525,14 +553,69 @@ const Wealth=(()=>{
     for(const id of opened)if(id&&$(id))$(id).open=true;
   }
   function num(id){
-    const v=normDigits($(id).value).replace(/[, ]/g,'').replace('٫','.');
-    if(!v)return null;
+    const raw=normDigits($(id).value).trim();
+    if(!raw)return null;
+    if(/[,٬ ]/.test(raw)&&!/^\d{1,3}(?:[,٬ ]\d{3})+(?:[.٫]\d+)?$/.test(raw))throw Error('number');
+    const v=raw.replace(/[,٬ ]/g,'').replace('٫','.');
     if(!/^\d+(?:\.\d{1,10})?$/.test(v)||!Number.isFinite(+v)||+v>1e14)throw Error('number');
     return +v;
   }
+  async function saveSection(hold){
+    const section=hold?'w-hold':'w-plan',status=$(section+'-status');
+    const note=(text,bad=true)=>{status.className=bad?'warn':'';status.textContent=text;};
+    if(savingSection||checkingProperty)return note('عملیات قبلی هنوز تمام نشده است. دوباره تلاش کنید.');
+    if(!storageHealthy||revision!==savedRevision||panelWrite!==ledgerWrite)return note('وضعیت دفتر تغییر کرده یا ذخیره ممکن نیست. صفحه را دوباره باز کنید.');
+    const invalid=(field,text)=>{fieldIssue(field,text);field.focus({preventScroll:true});field.scrollIntoView?.({block:'center'});note(text);};
+    let patch;
+    if(!hold){
+      const field=$('w-monthly');let monthly;
+      try{monthly=num(field.id);}catch{monthly=NaN;}
+      if(monthly!==null&&!Number.isSafeInteger(monthly))return invalid(field,'هزینه را به تومان، بدون اعشار و با مقدار صفر یا بیشتر وارد کنید یا خالی بگذارید.');
+      patch={monthly};
+    }else{
+      const positions=[];
+      for(const [i,id] of accountIds.entries()){
+        const a=ST.accounts.find(x=>x.id===id),unitField=$('w-code'+i),bandField=$('w-band'+i);
+        if(!a||!bandField||(linked(a)?!!unitField:!unitField))return note('اطلاعات حساب تغییر کرده است. صفحه را دوباره باز کنید.');
+        if(unitField&&unitField.selectedIndex<0)return invalid(unitField,'واحد دارایی را انتخاب کنید.');
+        const code=unitField?.value||'',band=code==='PROPERTY'?31:Number(bandField.value);
+        if(bandField.value===''||!days.includes(band))return invalid(bandField,'زمان نقد شدن را انتخاب کنید.');
+        let qty=null;
+        if(code==='PROPERTY'){
+          if(positions.some(p=>p.code==='PROPERTY'))return invalid(unitField,'جمع سهم املاک فقط به یک حساب وصل می‌شود.');
+        }else if(code){
+          const field=$('w-qty'+i);
+          try{qty=num(field.id);}catch{qty=NaN;}
+          if(!Object.hasOwn(symbols,code)||!pos(qty)||coin(code)&&!Number.isSafeInteger(qty))
+            return invalid(field,coin(code)?'تعداد سکه باید عدد صحیح مثبت باشد.':'تعداد یا وزن را بزرگ‌تر از صفر وارد کنید.');
+        }
+        positions.push({id,band,code,qty});
+      }
+      const dest=positions.find(p=>p.code==='PROPERTY');
+      if(dest&&config(dest.id).code!=='PROPERTY'&&!confirm('این حساب، نمایندهٔ تمام املاک است و ارزش آن‌ها در حساب دیگری تکرار نشده است؟ در صورت همگام‌سازی، برآورد کل و پوشش ارزیابی در گزارش تحلیلی می‌آید.'))return;
+      patch={positions};
+    }
+    const state=ST,epoch=stateEpoch,previous=state.wealth,next={...previous,...patch};
+    const controls=[...$(section).querySelectorAll('input:enabled,select:enabled')];
+    savingSection=true;controls.forEach(e=>e.disabled=true);note('در حال ذخیره…',false);
+    state.wealth=next;
+    try{await sv();}
+    catch{
+      if(state.wealth===next){if(previous===undefined)delete state.wealth;else state.wealth=previous;}
+      return note('ذخیره نشد. فضای دستگاه و تغییر هم‌زمان دفتر را بررسی کنید.');
+    }finally{savingSection=false;controls.forEach(e=>e.disabled=false);}
+    if(__appLocked||stateReplacing||epoch!==stateEpoch||ST!==state||!status.isConnected)return;
+    if(state.wealth!==next||ledgerWrite!==panelWrite+1)return note('دفتر هم‌زمان تغییر کرد. نتیجه را با باز کردن دوباره بررسی کنید.');
+    if(hold)propertyNote='';
+    render(true,section);
+    $(section+'-status').textContent=hold?'مشخصات سرمایه‌گذاری ذخیره شد.':'هزینهٔ سناریو ذخیره شد.';
+    refreshInvestmentViews();
+  }
   async function act(action){
     if(__appLocked||stateReplacing||session!==stateEpoch){cls('wm');return;}
+    if(savingSection)return message('ذخیره در حال انجام است.');
     message('');
+    if(action==='save-hold'||action==='save-plan')return saveSection(action==='save-hold');
     if(action==='fetch'||action==='history')return update(action==='history');
     if(action==='refresh-property')return refreshProperty();
     if(action==='property-details')return review('hold');
@@ -554,22 +637,6 @@ const Wealth=(()=>{
       data.manual[c]??={};
       if(v===null)delete data.manual[c][d];else data.manual[c][d]={v,day:d,source:'manual',at:Date.now()};
       save(data);render(true);message('نرخ دستی روی دستگاه به‌روز شد.');return;
-    }
-    if(action==='save'){
-      if(!storageHealthy||revision!==savedRevision)return message('دفتر تغییر کرد. صفحه را ببندید و دوباره باز کنید.');
-      const monthly=num('w-monthly');
-      if(monthly!==null&&!Number.isSafeInteger(monthly))throw Error('budget');
-      const positions=accountIds.map((id,i)=>{
-        const band=Number($('w-band'+i).value),code=$('w-code'+i)?.value||'',qty=code&&code!=='PROPERTY'?num('w-qty'+i):null;
-        if(code==='PROPERTY')return {id,band:31,code,qty:null};
-        if(coin(code)&&!Number.isSafeInteger(qty))throw Error('coin');
-        if(!days.includes(band)||code&&(!Object.hasOwn(symbols,code)||!pos(qty)))throw Error('qty');
-        return {id,band,code,qty};
-      });
-      const dest=positions.filter(p=>p.code==='PROPERTY');
-      if(dest.length>1)return message('جمع سهم املاک فقط به یک حساب وصل می‌شود.');
-      if(dest.length&&config(dest[0].id).code!=='PROPERTY'&&!confirm('این حساب، نمایندهٔ تمام املاک است و ارزش آن‌ها در حساب دیگری تکرار نشده است؟ در صورت همگام‌سازی، برآورد کل و پوشش ارزیابی در گزارش تحلیلی می‌آید.'))return;
-      ST.wealth={monthly,positions};await sv();propertyNote='';render();refreshInvestmentViews();message('سناریو و مشخصات ذخیره شد.');return;
     }
     cls('wm');
     if(action==='new-account'){openAccForm();document.getElementById('acc-bank').value='سرمایه‌گذاری املاک';return;}
@@ -611,7 +678,12 @@ const Wealth=(()=>{
     button.disabled=true;
     act(button.dataset.act).catch(()=>message('ذخیره نشد. مقدار، تاریخ و فضای ذخیره‌سازی را بررسی کنید.')).finally(()=>button.disabled=false);
   };
-  $('wm-body').oninput=e=>{if(!['w-unit','w-auto'].includes(e.target.id))editing=true;};
+  $('wm-body').oninput=e=>{
+    if(['w-unit','w-auto'].includes(e.target.id))return;
+    fieldIssue(e.target,'');
+    const status=$(e.target.closest('details')?.id+'-status');if(status)status.textContent='';
+    editing=draftsExcept('').length>0;
+  };
   $('wm-body').onchange=e=>{
     if(e.target.id.startsWith('w-code')){
       const n=e.target.id.slice(6),property=e.target.value==='PROPERTY';

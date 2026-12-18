@@ -404,8 +404,8 @@ test('market units, Sarafi v3.1 board, stale records, excessive differences, his
 test('Sarafi v2 payload from v3.1 preserves overpayment, avoids duplicate posting and ignores stale status',async t=>{
   const {run,w}=fixture(t);
   const st={v:2,at:Date.now(),target:12500,ready:true,byCur:{EUR:{amt:100,mkt:120,value:12000,cost:11000}},spends:[]};
-  w.__read=async()=>({ok:true,json:async()=>({content:Buffer.from(JSON.stringify(st)).toString('base64')})});
-  run("ghOn=()=>true;ghSchedule=()=>{};ghFetch=__read;rDash=()=>{}");
+  w.__read=async path=>({ok:true,json:async()=>path?{type:'file',encoding:'base64',content:Buffer.from(JSON.stringify(st)).toString('base64')}:{private:true,full_name:'test/mock'}});
+  run("ghCfg=()=>({owner:'test',repo:'mock',token:'mock'});ghOn=()=>true;ghSchedule=()=>{};ghFetch=__read;rDash=()=>{}");
   assert.ok(await run('sarafiSync()'));
   assert.equal(await run('sarafiSync()'),false);
   assert.equal(run('ST.tx.filter(t=>t.sarafi).length'),1);
@@ -996,4 +996,190 @@ test('24.75 an unassigned property offers setup. A manual draft cannot revalue a
   assert.match(el('valm-err').textContent,/تغییر/);
   assert.equal(run('ST.tx.length'),0);
   assert.equal(run("valLast('p')"),null);
+});
+
+function sectionEditor(t){
+  const f=homePortfolio(t),{run,el,w}=f;
+  run(`
+    ST.accounts.push({id:'g',bank:'طلا',kind:'invest',initBalance:0});
+    ST.wealth.positions.push({id:'g',code:'GOLD',qty:2,band:7});
+    ST.wealth.monthly=3100;ST.wealth.extension='keep';
+  `);
+  el('wealth-open').click();
+  el('w-plan').open=el('w-hold').open=true;
+  const input=(key,v)=>{
+    const field=el('w-'+key);field.value=v;
+    field.dispatchEvent(new w.Event('input',{bubbles:true}));
+    field.dispatchEvent(new w.Event('change',{bubbles:true}));
+  };
+  const submit=async key=>{
+    const button=el('w-'+key).querySelector('[data-act="save-'+key+'"]');
+    button.click();await run('saveQueue');
+    await new Promise(resolve=>setImmediate(resolve));
+    return el('w-'+key+'-status')?.textContent;
+  };
+  return {...f,input,submit};
+}
+test('24.75.1 holding and monthly edits are independent on disk and preserve unsaved input',async t=>{
+  const {run,el,input,submit}=sectionEditor(t);
+  await run('openDB()');
+  input('monthly','۹٬۱۰۰');input('qty1','۲٫۷۵');
+  assert.match(await submit('hold'),/ذخیره شد/);
+  const a=await run("dbGet('state')");
+  assert.equal(a.wealth.monthly,3100);assert.equal(a.wealth.positions[1].qty,2.75);
+  assert.equal(el('w-monthly').value,'۹٬۱۰۰');assert.equal(el('w-plan').open,true);
+  input('qty1','');assert.match(await submit('hold'),/وزن/);
+  assert.equal(el('w-qty1').getAttribute('aria-invalid'),'true');
+  assert.match(await submit('plan'),/ذخیره شد/);
+  const b=await run("dbGet('state')");
+  assert.equal(b.wealth.monthly,9100);assert.equal(b.wealth.extension,'keep');
+  assert.deepEqual(copy(b.wealth.positions),copy(a.wealth.positions));
+  assert.equal(el('w-qty1').value,'');assert.match(el('w-qty1-error').textContent,/وزن/);
+  assert.ok(el('w-hold').open&&el('w-band0').disabled);
+  assert.equal(b.tx.length,0);
+});
+test('24.75.1 invalid monthly draft never blocks holdings, zero differs from blank',async t=>{
+  const {run,el,input,submit}=sectionEditor(t);
+  input('monthly','-2');input('qty1','3');
+  assert.match(await submit('plan'),/هزینه/);assert.match(await submit('hold'),/ذخیره شد/);
+  assert.equal(run('ST.wealth.monthly'),3100);assert.equal(el('w-monthly').value,'-2');
+  input('monthly','۰');await submit('plan');assert.equal(run('ST.wealth.monthly'),0);
+  input('monthly','');await submit('plan');assert.equal(run('ST.wealth.monthly'),null);
+  input('code1','PROPERTY');assert.match(await submit('hold'),/یک حساب/);
+  assert.equal(run('ST.wealth.positions[1].code'),'GOLD');
+});
+test('24.75.1 storage failure preserves drafts and does not commit or show success',async t=>{
+  const {run,el,input,submit}=sectionEditor(t);
+  const before=run('JSON.stringify(ST.wealth)');
+  input('monthly','7000');input('qty1','30');run("sv=async()=>{throw Error('quota')}");
+  assert.match(await submit('hold'),/ذخیره نشد/);
+  assert.equal(run('JSON.stringify(ST.wealth)'),before);
+  assert.equal(el('w-qty1').value,'30');assert.equal(el('w-monthly').value,'7000');
+  await submit('plan');assert.equal(run('JSON.stringify(ST.wealth)'),before);
+});
+test('24.75.1 stale forms refuse writes and lock during save suppresses success',async t=>{
+  const {run,el,input,submit}=sectionEditor(t);
+  input('monthly','444');await run('sv()');assert.match(await submit('plan'),/تغییر/);
+  assert.equal(run('ST.wealth.monthly'),3100);
+  el('wealth-open').click();input('monthly','500');run('sv=async()=>{__appLocked=true}');
+  assert.doesNotMatch(await submit('plan'),/ذخیره شد/);
+});
+test('24.75.1 block correction for linked positions including stale and direct entry, preserve original opening',async t=>{
+  const {run,el}=homePortfolio(t);
+  run(`
+    upsertOpeningTx(ST.accounts[0],550);
+    ST.accounts.push({id:'fx',bank:'ارز',kind:'invest'},{id:'gold',bank:'طلا',kind:'invest'},{id:'b',bank:'بانک ملی',kind:'bank'});
+    ST.wealth.positions.push({id:'gold',code:'GOLD',qty:2});
+    openAccList();
+  `);
+  const before=run('JSON.stringify(ST.tx)');
+  for(const id of ['p','fx','gold']){
+    assert.equal(el('acclist').querySelector('[onclick*=openBalanceCorrection][data-id="'+id+'"]'),null);
+    run("openBalanceCorrection('"+id+"')");assert.equal(run('balanceCorrection'),null);
+  }
+  assert.ok(el('acclist').querySelector('[onclick*=openBalanceCorrection][data-id="b"]'));
+  run("openAccForm('p')");assert.equal(el('acc-init').disabled,true);
+  el('acc-init').value='777';el('acc-name').value='نمونه';await run('saveAcc()');
+  assert.equal(run('ST.accounts[0].name'),'نمونه');assert.equal(run('JSON.stringify(ST.tx)'),before);
+  run("openAccForm('b')");assert.equal(el('acc-init').disabled,false);
+  run("ST.wealth.positions=[];openBalanceCorrection('p');ST.wealth.positions=[{id:'p',code:'PROPERTY'}]");
+  el('balancecorrection-amount').value='900';await run('saveBalanceCorrection()');
+  assert.match(el('balancecorrection-error').textContent,/املاک/);assert.equal(run('JSON.stringify(ST.tx)'),before);
+});
+test('24.75.1 failed bank correction rolls back both adjustment and SMS review',async t=>{
+  const {run,el}=homePortfolio(t);
+  run(`ST.accounts.push({id:'cash',bank:'بانک ملی',kind:'bank',initBalance:0});
+    ST.bankBal={cash:{d:{y:1405,m:7,d:1},bal:700}};openBalanceCorrection('cash');sv=async()=>{throw Error('quota')}`);
+  const before=run('JSON.stringify([ST.tx,ST.bankBal])');
+  el('balancecorrection-amount').value='700';await run('saveBalanceCorrection()');
+  assert.match(el('balancecorrection-error').textContent,/ذخیره نشد/);
+  assert.equal(run('JSON.stringify([ST.tx,ST.bankBal])'),before);
+});
+
+function mockInbox(t){
+  const f=homePortfolio(t);
+  f.run(`
+    ghCfg=()=>({owner:'test',repo:'mock',token:'mock'});
+    const item={id:'one',kind:'pay',a:100,date:{y:1405,m:1,d:10},acc:'نمونه',bank:'آزمایش',createdAt:1000};
+    const envelope=data=>({type:'file',sha:'a'.repeat(40),encoding:'base64',content:ghB64(JSON.stringify(data))});
+    let reads=0,puts=[],file=envelope({items:{}}),privateRepo=true;
+    CostLink.request=async()=>({private:privateRepo,full_name:'test/mock'});
+    ghFetch=async(path,opt)=>{
+      if(!opt?.method){reads++;return file?{ok:true,json:async()=>file}:{ok:false,status:404};}
+      puts.push(JSON.parse(opt.body));return {ok:true};
+    };
+    const write=()=>ghInboxUpdate(d=>{d.items.one=item},'sarafi-inbox.json');
+  `);
+  return f;
+}
+test('24.75.1 incompatible, encrypted, missing SHA and unreadable inboxes are never overwritten',async t=>{
+  const {run}=mockInbox(t);
+  for(const bad of ['{}','{items:[]}','{items:null}','{items:{},encrypted:true}','{items:{one:{}}}','{items:{x:item}}','{items:{one:{...item,a:-1}}}']){
+    await assert.rejects(run('file=envelope('+bad+');write()'),/صندوق/);
+  }
+  for(const bad of ["{sha:''}","{type:'dir'}","{encoding:'none'}","{content:'???'}","{content:btoa('{')}"]){
+    await assert.rejects(run('file={...envelope({items:{}}),...'+bad+'};write()'),/صندوق/);
+  }
+  assert.equal(run('puts.length'),0);
+});
+test('24.75.1 private repo is verified before read and again before PUT, including replacement during GET',async t=>{
+  const {run}=mockInbox(t);
+  await assert.rejects(run('privateRepo=false;write()'));assert.equal(run('reads'),0);
+  await assert.rejects(run('privateRepo=true;const get=ghFetch;ghFetch=async(...args)=>{const r=await get(...args);privateRepo=false;return r};write()'));
+  await assert.rejects(run('privateRepo=true;ghFetch=async(...args)=>{const r=await get(...args);stateEpoch++;return r};write()'));
+  assert.equal(run('puts.length'),0);
+});
+test('24.75.1 create only on 404 and preserve concurrent items on conflict',async t=>{
+  const {run}=mockInbox(t);
+  assert.ok(await run('file=null;write()'));assert.equal(run('puts[0].sha'),undefined);
+  assert.ok(await run(`file=envelope({items:{}});const original=ghFetch;
+    ghFetch=async(...args)=>{const r=await original(...args);if(args[1]?.method&&puts.length===2){
+      file={...envelope({items:{two:{...item,id:'two'}}}),sha:'b'.repeat(40)};return {ok:false,status:409};}return r};
+    write()`));
+  assert.equal(run('puts[2].sha'),'b'.repeat(40));
+  assert.deepEqual(copy(run('Object.keys(readSarafiInbox({...file,content:puts[2].content}).items)')),['two','one']);
+});
+test('24.75.1 conflicting transfer id stays queued, identical retry does not duplicate it',async t=>{
+  const {run}=mockInbox(t);
+  assert.equal(await run('ST.sarafiOutbox=[item];file=envelope({items:{one:{...item,a:200}}});flushSarafiOutbox()'),0);
+  assert.equal(run('ST.sarafiOutbox.length'),1);assert.equal(run('puts.length'),0);
+  assert.equal(await run('file=envelope({items:{one:item}});flushSarafiOutbox()'),1);
+  assert.equal(run('ST.sarafiOutbox.length'),0);
+});
+test('24.75.1 status cannot post ledger entries from a public or switched destination',async t=>{
+  const {run}=mockInbox(t);const original=run('JSON.stringify(ST)');
+  assert.equal(await run('privateRepo=false;sarafiSync()'),false);
+  assert.equal(run('reads'),0);
+  assert.equal(await run(`privateRepo=true;const get=ghFetch;
+    file=envelope({target:500,at:Date.now()});
+    CostLink.request=async(dest,path)=>{
+      if(!path)return {private:true,full_name:'test/mock'};
+      ghCfg=()=>({owner:'another',repo:'demo',token:'mock'});return file;
+    };sarafiSync()`),false);
+  assert.equal(run('JSON.stringify(ST)'),original);
+});
+test('24.75.1 inbox sends only protocol fields and does not acknowledge a changed pending row',async t=>{
+  const {run}=mockInbox(t);
+  assert.equal(await run("ST.sarafiOutbox=[{...item,note:'local-only',date:{...item.date,private:'skip'}}];flushSarafiOutbox()"),1);
+  assert.deepEqual(copy(run('readSarafiInbox({...file,content:puts[0].content}).items.one')),copy(run('item')));
+  assert.equal(await run(`ST.sarafiOutbox=[{...item,id:'next'}];const send=ghFetch;
+    ghFetch=async(...args)=>{const r=await send(...args);if(args[1]?.method)ST.sarafiOutbox[0].a++;return r};
+    flushSarafiOutbox()`),0);
+  assert.equal(run('ST.sarafiOutbox[0].a'),101);
+});
+test('24.75.1 malformed separator cannot erase the monthly budget',async t=>{
+  const {input,submit,run}=sectionEditor(t);
+  for(const v of ['٬','۱۲٬۳۴','1 2']){input('monthly',v);assert.match(await submit('plan'),/هزینه/);}
+  assert.equal(run('ST.wealth.monthly'),3100);
+});
+test('24.75.1 SMS mismatch is reviewable but cannot align or change the opening of a linked asset',async t=>{
+  const {run,el}=homePortfolio(t);
+  run("ST.bankBal={p:{d:{y:1405,m:0,d:3},bal:700,delta:100}};openBalIssues()");
+  const panel=el('balm-body');
+  assert.ok(panel.querySelector('[data-bank=day]'));
+  assert.equal(panel.querySelector('[data-bank=align]'),null);
+  assert.match(panel.textContent,/در املاک/);
+  const before=run('JSON.stringify(ST)');
+  await run("balSyncToBank('p')");await run("balFixOpening('p')");
+  assert.equal(run('JSON.stringify(ST)'),before);
 });
