@@ -891,9 +891,13 @@ html body,html[data-theme=dark] body{background:var(--bg)}
     <div class="stt-sec-lbl">برنامه و امنیت</div>
     <div class="stt-list">
       <details class="ux-more release" id="release"><summary>تازه‌های نسخه <span id="release-badge" hidden>جدید</span></summary>
-        <h3>نسخهٔ ۲۴٫۷۴٫۰</h3>
+        <h3>نسخهٔ ۲۴٫۷۵٫۰</h3>
+        <p>ارزش سهم شما از املاک متصل در گزارش سرمایه‌گذاری‌ها دیده می‌شود. در «کارهای من» فقط وقتی گزارش نیاز به بررسی دارد، «همگام‌سازی» را بزنید.</p>
+        <p>برای دارایی‌های متصل به نرخ بازار، دیگر لازم نیست ارزش کل را دوباره وارد کنید.</p>
+        <details><summary>نسخهٔ ۲۴٫۷۴٫۰</summary>
         <p>ماندهٔ پیامک را کنار ماندهٔ پایان روز ببینید. اگر اختلاف با انتقالی هم‌مبلغ باشد، پس از بررسی می‌توانید هشدار را بدون تغییر موجودی ببندید.</p>
         <p>برای ورود پیامک روی «ثبت» بزنید. انتخاب ماه در «گزارش ماه» است.</p>
+        </details>
         <details><summary>نسخهٔ ۲۴٫۷۳٫۰</summary>
         <p>مبلغ و حساب قسط پیش از تأیید دیده می‌شود. در ثبت سریع، با تغییر نوع تراکنش مستقیماً مبلغ را وارد کنید.</p>
         <p>اگر فقط دو حساب بانکی فعال و مبدأ مشخص دارید، مقصد پیشنهاد می‌شود. پیش از ثبت، مسیر انتقال را بررسی کنید.</p>
@@ -1388,7 +1392,7 @@ html body,html[data-theme=dark] body{background:var(--bg)}
   <div class="mh"></div>
   <h2 id="valm-t">ارزش امروز</h2>
   <div id="valm-cur" style="font-size:13px;color:var(--t2);line-height:1.9;margin:-6px 0 12px"></div>
-  <div class="fg"><label>ارزش امروز (تومان) — همان «ارزش روز» در اپ کارگزاری</label><input type="text" id="valm-v" inputmode="numeric" autocomplete="off" oninput="qaFmt(this)"></div>
+  <div class="fg"><label>ارزش کل حساب امروز (تومان)</label><input type="text" id="valm-v" inputmode="numeric" autocomplete="off" oninput="qaFmt(this)"></div>
   <div id="valm-err" style="display:none;color:var(--rd);font-size:13px;font-weight:700;margin:0 2px 10px"></div>
   <button class="btn btnp" onclick="saveVal()">ثبت ارزش امروز</button>
   <div id="valm-hist" style="margin-top:10px"></div>
@@ -1713,7 +1717,8 @@ html body,html[data-theme=dark] body{background:var(--bg)}
 #wm .mdl{line-height:1.85;font-size:13px;overflow-wrap:anywhere}
 #wm .wrow,#wm .whead{display:flex;justify-content:space-between;align-items:center;gap:8px}
 #wm .wrow{padding:7px 0;border-bottom:1px solid var(--border)}
-#wm .wrow b{text-align:left;font-variant-numeric:tabular-nums}
+#wm .wrow b{text-align:left;font-variant-numeric:tabular-nums;flex-shrink:0;max-width:65%}
+#invCard .ux-row b{white-space:nowrap}
 #wm .whead h2{margin:0}#wm .whead{margin-bottom:14px}
 #wm small,#wm p{color:var(--t2);font-size:12px}
 #wm details{padding:12px 0;border-top:1px solid var(--border)}
@@ -2432,7 +2437,7 @@ const BANK_STYLE={
 };
 // Fixed id for the auto-created savings account (savings modeled as a transfer, not an expense)
 const SAVINGS_ACC_ID='sav_main';
-const APP_VERSION='v24.74.0';
+const APP_VERSION='v24.75.0';
 const SCHEMA_VERSION=2;
 const BANK_LOGO={
   'بانک ملی':'bank-meli.png',
@@ -5230,13 +5235,34 @@ function nwGroups(){
 // The euro account is excluded — «صرافی» keeps it current.
 // ============================================================
 let valAcc=null;
-function manualInv(){const eu=(typeof sarafiAcc==='function')?sarafiAcc(false):null;return (ST.accounts||[]).filter(a=>!a.archived&&accKind(a)==='invest'&&!(eu&&eu.id===a.id));}
+// Only ledger-valued accounts accept manual revaluations. Do not silently
+// fall back to manual entry while the deferred pricing module is loading.
+function investmentSource(a){
+  if(typeof Wealth!=='undefined')return Wealth.source(a);
+  if(a.id===ST.fxSnapshot?.account||/یورو/.test((a.bank||'')+(a.name||''))||a.bank==='ارز')return 'FX';
+  const w=Array.isArray(ST.wealth?.positions)&&ST.wealth.positions.find(p=>p?.id===a.id);
+  return w?.code||(a.bank==='سرمایه‌گذاری املاک'&&!valLast(a.id)?'SETUP':'');
+}
+function manualInv(){return (ST.accounts||[]).filter(a=>!a.archived&&accKind(a)==='invest'&&!investmentSource(a));}
+function reviewInvestment(mode){
+  if(typeof Wealth==='undefined')return ntf('بخش ارزش‌گذاری در دسترس نیست. برنامه را دوباره باز کنید.');
+  Wealth.review(mode);
+}
+function refreshInvestmentViews(homeRendered=false){
+  if(!ST?.accounts?.length||__appLocked||stateReplacing)return;
+  if(!homeRendered){rTodo();chkNotifBadge();}
+  if(document.getElementById('notifpanel')?.classList.contains('on'))openNotifPanel();
+  if(document.getElementById('rpanel-wealth')?.hidden===false)rInvest();
+}
 function todayOrd(){const t=today();return jalOrdinal(t.y,t.m-1,t.d);}
 function valLast(id){const h=(ST.valHist||{})[id]||[];return h.length?h[h.length-1]:null;}
 function valAge(id){const l=valLast(id);return l?todayOrd()-jalOrdinal(l.d.y,l.d.m,l.d.d):null;}
 function ageTxt(n){return n===null?'تاریخ ارزش‌گذاری نامعلوم':n<=0?'امروز':n===1?'دیروز':toFa(n)+' روز پیش';}
 function openVal(id){
-  const a=(ST.accounts||[]).find(x=>x.id===id);if(!a)return;valAcc=id;
+  const a=(ST.accounts||[]).find(x=>x.id===id);if(!a||a.archived||accKind(a)!=='invest')return;
+  const source=investmentSource(a);
+  if(source&&source!=='SETUP')return reviewInvestment('hold');
+  valAcc=id;
   document.getElementById('valm-t').textContent='ارزش امروز — '+a.bank+(a.name?' ('+a.name+')':'');
   document.getElementById('valm-cur').innerHTML=`ارزش فعلی در اپ: <b>${nf(calcAccBalance(id))}</b> تومان · آخرین به‌روزرسانی: <b>${ageTxt(valAge(id))}</b>`;
   document.getElementById('valm-v').value='';document.getElementById('valm-err').style.display='none';
@@ -5247,6 +5273,8 @@ function openVal(id){
 }
 async function saveVal(){
   const id=valAcc;const v=toLn(document.getElementById('valm-v').value);const E=m=>{const e=document.getElementById('valm-err');e.textContent=m;e.style.display='block';};
+  const account=ST.accounts.find(a=>a.id===id);
+  if(!account||account.archived||accKind(account)!=='invest'||!['','SETUP'].includes(investmentSource(account)))return E('روش ارزش‌گذاری تغییر کرده است. حساب را دوباره بررسی کنید.');
   if(!(v>0))return E('⚠️ ارزش امروز را وارد کنید');
   const cur=calcAccBalance(id);if(cur>0&&Math.abs(v-cur)/cur>0.2&&!confirm(`ارزش جدید ${nf(v)} با ارزش فعلی ${nf(cur)} بیش از ۲۰٪ فرق دارد (شاید صفر کم یا زیاد شده). درست است؟`))return;
   const undoStart=ledgerWrite,before=JSON.stringify(ST);const t=today();
@@ -5266,12 +5294,18 @@ function rInvest(){
   const reval=ST.tx.filter(x=>x.nature==='revaluation'&&ids.has(x.accId)).reduce((s,x)=>s+(x.tp==='income'?x.a:-x.a),0);
   const yrInc=ST.tx.filter(x=>isPnL(x)&&x.tp==='income'&&x.y===SY&&categoryRole(getCat('income',x.cat),'profit')).reduce((s,x)=>s+x.a,0);
   const total=inv.reduce((s,a)=>s+calcAccBalance(a.id),0);
+  const quotes=typeof Wealth!=='undefined'?Wealth.estimates(inv):new Map();
+  const complete=quotes.size>0&&[...quotes.values()].every(Number.isFinite);
+  const estimate=complete?inv.reduce((sum,a)=>sum+(quotes.get(a.id)??calcAccBalance(a.id)),0):null;
   el.style.display='block';
-  el.innerHTML=`<div style="font-size:14px;font-weight:800;color:var(--t1);margin-bottom:10px">💼 وضعیت فعلی سرمایه‌گذاری‌ها</div>
-    ${inv.map(a=>{const man=manualInv().some(x=>x.id===a.id);const ag=man?valAge(a.id):null;const h=(ST.valHist||{})[a.id]||[];const ch=h.length>1?h[h.length-1].v-h[0].v:null;
-      return `<div style="padding:7px 0;border-bottom:1px solid var(--border);font-size:13px"><div style="display:flex;justify-content:space-between"><span>${esc(a.bank)}${a.name?' — '+esc(a.name):''}</span><b>${nf(calcAccBalance(a.id))} ت</b></div>
-      ${man?`<div style="display:flex;justify-content:space-between;align-items:center;font-size:12px;color:${ag===null||ag>7?'var(--am)':'var(--t3)'};margin-top:2px"><span>ارزش ${ageTxt(ag)}${ch===null?'':` · <span style="color:${ch>=0?'var(--gr)':'var(--rd)'}">${ch>=0?'+':'−'}${nf(Math.abs(ch))} از ${fmtDate(h[0].d.d,h[0].d.m,h[0].d.y)} (تغییر ارزش ثبت‌شده؛ شامل اثر ورود و خروج وجه)</span>`}</span><button class="qchip" onclick="openVal('${a.id}')">به‌روزرسانی</button></div>`:`<div style="font-size:12px;color:var(--t3);margin-top:2px">از «صرافی» · ${ST.sarafiAt?new Date(ST.sarafiAt).toLocaleString('fa-IR'):'زمان آخرین دریافت مشخص نیست'}</div>`}</div>`;}).join('')}
-    <div style="display:flex;justify-content:space-between;padding:9px 0 4px;font-size:13.5px;font-weight:800"><span>جمع ارزش</span><span>${nf(total)} ت</span></div>
+  el.innerHTML=`<div style="font-size:14px;font-weight:800;color:var(--t1);margin-bottom:10px">ارزش سرمایه‌گذاری‌ها</div>
+    ${inv.map(a=>{const source=investmentSource(a),man=!source,live=quotes.get(a.id);const ag=man?valAge(a.id):null;const h=(ST.valHist||{})[a.id]||[];const ch=h.length>1?h[h.length-1].v-h[0].v:null;
+      return `<div style="padding:7px 0;border-bottom:1px solid var(--border);font-size:13px"><div style="display:flex;justify-content:space-between"><span>${esc(a.bank)}${a.name?' — '+esc(a.name):''}</span><b>${man?nf(calcAccBalance(a.id))+' ت':live==null?'دفتر · '+nf(calcAccBalance(a.id))+' ت':''}</b></div>
+      ${man?`<div style="display:flex;justify-content:space-between;align-items:center;font-size:12px;color:${ag===null||ag>7?'var(--am)':'var(--t3)'};margin-top:2px"><span>ارزش ${ageTxt(ag)}${ch===null?'':` · <span style="color:${ch>=0?'var(--gr)':'var(--rd)'}">${ch>=0?'+':'−'}${nf(Math.abs(ch))} از ${fmtDate(h[0].d.d,h[0].d.m,h[0].d.y)} (تغییر ارزش ثبت‌شده؛ شامل اثر ورود و خروج وجه)</span>`}</span><button class="qchip" onclick="openVal('${a.id}')">به‌روزرسانی</button></div>`:`<button type="button" class="ux-link ux-row" onclick="reviewInvestment('hold')">
+      <span>${source==='PROPERTY'?'سهم من از املاک':source==='SETUP'?'اتصال املاک':source==='FX'?'ارزش روز · صرافی':'ارزش روز · بازار'}</span>
+      <b>${live==null?'بررسی':nf(live)+' ت'} ‹</b></button>`}</div>`;}).join('')}
+    <div style="display:flex;justify-content:space-between;padding:9px 0 4px;font-size:13.5px;font-weight:800"><span>${complete?'جمع برآوردی':'جمع دفتری'}</span><span>${nf(estimate??total)} ت</span></div>
+    ${complete?`<div class="ux-note">جمع دفتری · ${nf(total)} تومان</div>`:''}
     <div style="display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-top:8px">
       <div style="background:var(--grl);border-radius:12px;padding:9px 11px"><div style="font-size:12px;color:var(--gr);font-weight:700">دریافتی دسته‌های «سود» سال ${toFa(SY)}</div><div style="font-size:15px;font-weight:800;color:var(--gr)">${nf(yrInc)} ت</div><div style="font-size:12px;color:var(--t3)">طبق دسته‌بندی تراکنش‌ها؛ بازده محاسبه‌شده نیست</div></div>
       <div style="background:var(--prl);border-radius:12px;padding:9px 11px"><div style="font-size:12px;color:var(--pr);font-weight:700">تغییر ارزش ثبت‌شده (کل سابقه)</div><div style="font-size:15px;font-weight:800;color:var(--pr)">${reval>=0?'+':'−'}${nf(Math.abs(reval))} ت</div><div style="font-size:12px;color:var(--t3)">جزو درآمد ماهانه نیست</div></div>
@@ -5294,6 +5328,7 @@ function buildHomeTodoRows(t=today(),fromNotif=false){
     R('',`بررسی ماندهٔ ${toFa(hi.length)} حساب`,'openBalIssues()','بررسی');
   }
   manualInv().forEach(a=>{const ag=valAge(a.id);if(ag===null||ag>7)R('',esc(a.bank)+' · ارزش روز',`openVal('${a.id}')`,'به‌روزرسانی');});
+  if(typeof Wealth!=='undefined')Wealth.tasks(R);
   if(depMismatch())R('','ودیعه‌ها · اختلاف با املاک','openDepCompare()','مقایسه');
 
   const recStart=rows.length;
@@ -5576,7 +5611,7 @@ async function acceptPropertyStatus(st){
     const valid=a&&[a.count,a.covered,a.stale].every(x=>Number.isSafeInteger(x)&&x>=0)&&a.covered+a.stale<=a.count&&
       (a.covered===0?a.value===null&&a.oldest===null:Number.isSafeInteger(a.value)&&a.value>0&&typeof a.oldest==='string'&&/^\d{4}-\d\d-\d\d$/.test(a.oldest)&&Number.isFinite(Date.parse(a.oldest))&&new Date(a.oldest).toISOString().slice(0,10)===a.oldest);
     ST.amlakDep={at:st.at,total:st.deposits,byProperty:st.byProperty?.map(({pid,amount})=>({pid,amount})),list:Array.isArray(st.list)?st.list.filter(x=>x&&Number.isFinite(x.dep)).slice(0,80):[],
-      portfolio:valid?{count:a.count,covered:a.covered,stale:a.stale,oldest:a.oldest,value:a.value}:null};await sv();rDash();return true;
+      portfolio:valid?{count:a.count,covered:a.covered,stale:a.stale,oldest:a.oldest,value:a.value}:null};await sv();rDash();refreshInvestmentViews(true);return true;
   }catch(e){return false;}
 }
 function depMismatch(){const A=ST.amlakDep;if(!A||A.incomplete)return null;const s=depositLiability();const diff=Math.round(A.total-s);
@@ -9890,7 +9925,7 @@ const BookPort=(()=>{
    if(d.status&&at>(ST.amlakDep?.at||0)){
      if(!await acceptPropertyStatus({...d.status,at,v:1}))throw Error('گزارش ارزش یا ودیعه پذیرفته نشد');
    }else if(d.status)return;
-   else if(ST.amlakDep?.at&&!ST.amlakDep.incomplete){ST.amlakDep.incomplete=true;ST.amlakDep.portfolio=null;await sv();rDash();}
+   else if(ST.amlakDep?.at&&!ST.amlakDep.incomplete){ST.amlakDep.incomplete=true;ST.amlakDep.portfolio=null;await sv();rDash();refreshInvestmentViews(true);}
  }
  async function sent(out){
    const ids=new Set(out.inbox.map(b=>b.id));
@@ -10326,9 +10361,9 @@ if(reportTrendPanel&&window.matchMedia){
 
 init();
 </script>
-<script defer src="./ai-model.js?v=24.74.0"></script>
-<script defer src="./wealth.js?v=24.74.0"></script>
-<script defer src="./ai-drive.js?v=24.74.0"></script>
-<script defer src="./ai-ui.js?v=24.74.0"></script>
+<script defer src="./ai-model.js?v=24.75.0"></script>
+<script defer src="./wealth.js?v=24.75.0"></script>
+<script defer src="./ai-drive.js?v=24.75.0"></script>
+<script defer src="./ai-ui.js?v=24.75.0"></script>
 </body>
 </html>

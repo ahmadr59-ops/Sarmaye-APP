@@ -904,3 +904,96 @@ test('existing income becomes a deposit or a matched transfer without new cash, 
   assert.equal(run('totals(ST.tx).e+totals(ST.tx).i'),0);
   assert.equal(run(balances),before);assert.equal(run('ST.tx.length'),2);
 });
+
+function homePortfolio(t){
+  const f=fixture(t);
+  f.run(`
+    ST=def(); ST.schemaVersion=2;
+    ST.accounts=[{id:'p',bank:'سرمایه‌گذاری املاک',name:'سبد املاک من',kind:'invest',initBalance:0}];
+    ST.wealth={positions:[{id:'p',code:'PROPERTY',band:31}]};
+    ST.amlakDep={at:Date.now(),total:0,portfolio:{count:2,covered:2,stale:0,oldest:'2026-12-01',value:9000}};
+    SY=1405;SM=8;
+  `);
+  const el=id=>f.w.document.getElementById(id);
+  const rows=()=>f.run('buildHomeTodoRows().join("")');
+  return {...f,el,rows};
+}
+test('24.75 linked property with zero book value shows its estimate and never asks for brokerage entry',t=>{
+  const {run,el,rows}=homePortfolio(t);
+  const before=run('JSON.stringify(ST)');
+  run('rInvest();openNotifPanel()');
+  assert.equal(run('Wealth.plan().property.value'),9000);
+  assert.doesNotMatch(rows(),/املاک|openVal/);
+  assert.doesNotMatch(el('notif-panel-list').innerHTML,/املاک|openVal/);
+  assert.match(el('invCard').textContent,/سهم من از املاک\s*۹٬۰۰۰/);
+  assert.doesNotMatch(el('invCard').innerHTML,/صرافی|openVal/);
+  run("cls('notifpanel');openVal('p')");
+  assert.equal(el('valm').classList.contains('on'),false);
+  assert.ok(el('w-hold').open);
+  assert.equal(run('JSON.stringify(ST)'),before);
+});
+test('24.75 missing, partial and stale portfolios have one sync action. Boundary days and duplicate mapping fail safely',t=>{
+  const {run,rows}=homePortfolio(t);
+  run('const validStatus=JSON.stringify(ST.amlakDep)');
+  for(const expr of ['ST.amlakDep=null','ST.amlakDep.incomplete=true','ST.amlakDep.at-=86401000',
+      'ST.amlakDep.portfolio=null','ST.amlakDep.portfolio.covered=1',"ST.amlakDep.portfolio.oldest='2026-09-16'"]){
+    run('ST.amlakDep=JSON.parse(validStatus);'+expr);
+    assert.equal((rows().match(/همگام‌سازی/g)||[]).length,1,expr);
+    assert.doesNotMatch(rows(),/openVal/);
+    assert.equal(run('Wealth.plan().property.value'),null);
+  }
+  run("ST.amlakDep=JSON.parse(validStatus);ST.amlakDep.portfolio.oldest='2026-09-17'");
+  assert.equal(run('Wealth.plan().property.value'),9000);
+  run("ST.accounts.push({...ST.accounts[0],id:'second'});ST.wealth.positions.push({id:'second',code:'PROPERTY'})");
+  assert.match(rows(),/چند حساب/);
+  assert.doesNotMatch(rows(),/openVal|همگام‌سازی/);
+  assert.equal(run('Wealth.plan().property.value'),null);
+});
+test('24.75 a disconnected sync gives local feedback and a successful retry clears the task, with no ledger writes',async t=>{
+  const {run,el}=homePortfolio(t);
+  const before=run('JSON.stringify([ST.accounts,ST.tx,ST.valHist])');
+  run("ST.amlakDep.at-=90000000;ghOn=()=>false;rTodo();reviewInvestment('sync')");
+  await new Promise(resolve=>setTimeout(resolve,10));
+  assert.match(el('w-property-status').textContent,/GitHub/);
+  assert.equal(el('valm').classList.contains('on'),false);
+  assert.match(el('dashTodo').textContent,/همگام‌سازی/);
+  run(`let calls=0;ghOn=()=>true;ghSchedule=()=>{};
+    Suite.readStatus=async()=>{calls++;const r={at:Date.now(),deposits:0,portfolio:ST.amlakDep.portfolio};
+      await acceptPropertyStatus(r);return {at:r.at,status:r}};
+    cls('wm');reviewInvestment('sync');`);
+  for(let i=0;i<80&&el('w-property-refresh').disabled;i++)await new Promise(r=>setTimeout(r,5));
+  assert.equal(run('calls'),1);
+  assert.match(el('w-property-status').textContent,/اعمال شد/);
+  assert.doesNotMatch(el('dashTodo').textContent,/املاک/);
+  assert.equal(run('JSON.stringify([ST.accounts,ST.tx,ST.valHist])'),before);
+});
+test('24.75 market positions, FX, archived accounts and manual brokers use different actions',t=>{
+  const {run,rows}=homePortfolio(t);
+  run(`for(const code of ['GOLD','USD','SEKE','BAHAR','HALF','QUARTER','BTC']){
+    ST.accounts.push({id:code,bank:code,kind:'invest'});ST.wealth.positions.push({id:code,code,qty:1});
+  }
+  ST.accounts.push({id:'fx',bank:'ارز',kind:'invest'},{id:'broker',bank:'کارگزاری مفید',kind:'invest'},
+    {id:'old',bank:'کارگزاری قدیمی',kind:'invest',archived:true})`);
+  assert.equal((rows().match(/بررسی نرخ/g)||[]).length,1);
+  assert.equal((rows().match(/openVal/g)||[]).length,1);
+  assert.match(rows(),/openVal\('broker'\)/);
+  run(`localStorage.setItem('srm-prices-v1',JSON.stringify({manual:{},latest:{},history:Object.fromEntries(
+    ST.wealth.positions.map(x=>[x.code,{'2026-12-16':100}]))}))`);
+  run("document.dispatchEvent(new Event('visibilitychange'))");assert.doesNotMatch(rows(),/بررسی نرخ/);
+  run("ST.valHist={broker:[{d:{y:1405,m:8,d:18},v:1}]}");
+  assert.doesNotMatch(rows(),/openVal/);
+  run("ST.valHist.broker[0].d.d--");
+  assert.match(rows(),/openVal\('broker'\)/);
+});
+test('24.75 an unassigned property offers setup. A manual draft cannot revalue a subsequently linked account',async t=>{
+  const {run,rows,el}=homePortfolio(t);
+  run("ST.wealth.positions=[]");
+  assert.match(rows(),/انتخاب روش/);
+  assert.doesNotMatch(rows(),/openVal/);
+  run("openVal('p');ST.wealth.positions=[{id:'p',code:'PROPERTY'}]");
+  el('valm-v').value='9000';
+  await run('saveVal()');
+  assert.match(el('valm-err').textContent,/تغییر/);
+  assert.equal(run('ST.tx.length'),0);
+  assert.equal(run("valLast('p')"),null);
+});
