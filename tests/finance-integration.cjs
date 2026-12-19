@@ -27,11 +27,11 @@ async function pair(client,code,bank=false){
  else client("ghFetch=(ctx,path,opt)=>remote(path,opt);sv=async()=>{};function render(){}");
  await client("(async()=>{const l=await FxChannel.derive(testCode,'demo/test');await FxChannel.bind(l,()=>true)})()");
 }
-function make(a,html){
+function make(a,html,sharedDB){
  const dom=new JSDOM(html,{url:'https://example.test/',runScripts:'outside-only'});
  const w=dom.window;windows.push(w);
  Object.defineProperty(w,'crypto',{value:require('node:crypto').webcrypto});
- w.indexedDB=new (require(require.resolve('fake-indexeddb',{paths:[dir('Sarmaye')]})).IDBFactory)();
+ w.indexedDB=sharedDB||new (require(require.resolve('fake-indexeddb',{paths:[dir('Sarmaye')]})).IDBFactory)();
  w.remote=remote;w.resetFiles=()=>files.clear();
  Object.assign(w,{TextEncoder,TextDecoder,structuredClone,fetch:async()=>{throw Error('Network disabled')},
   setTimeout:()=>0,setInterval:()=>0,scrollTo(){},confirm:()=>true,alert(){},matchMedia:()=>({matches:false,addListener(){},addEventListener(){}})});
@@ -49,6 +49,18 @@ async function main(){
  t(read('Sarafi','ledger.js'));t(inline(th));
  if(!t("document.querySelector('#test-summary').textContent.includes('FAIL: 0')"))throw Error('Sarafi unit tests');
  console.log('SARAFI',t("document.title"),t("document.querySelector('#test-summary').textContent"));
+ // Two independent pages, one IndexedDB. Use production persistence and commit.
+ const firstPage=make('first-tab',read('Sarafi','index.html'));
+ const otherPage=make('old-tab',read('Sarafi','index.html'),firstPage('indexedDB'));
+ for(const page of [firstPage,otherPage]){
+   page(read('Sarafi','ledger.js'));page(read('Sarafi','sync.js'));
+   page('function ntf(){} function render(){} function closeSheet(){}');
+   await page('loadState()');
+ }
+ check('FX-FIRST-WRITE',await firstPage("commit(()=>{const date={y:1405,m:8,d:26};const d=addDeal({date,amt:100,rate:100000});addPay(d.id,{date,amount:6000000})},'saved')"),true);
+ check('FX-STALE-WRITE',await otherPage("commit(()=>ST.settings.marker='stale','saved')"),false);
+ check('FX-STALE-BLOCKED',otherPage("writeBlocked"),true);
+ check('FX-PRIOR-PAYMENT',await otherPage("dbGet('state').then(d=>d.deals[0].pays[0].amount)"),6000000);
  const sh=read('Sarmaye','index.html'),ah=read('Amlak','index.html');
  const s=make('Sarmaye',sh),a=make('Amlak',ah),f=make('Sarafi',read('Sarafi','index.html'));
  s(inline(sh).replace(/\ninit\(\);\s*$/,''));s(read('Sarmaye','ai-model.js'));s(read('Sarmaye','wealth.js'));
@@ -207,6 +219,13 @@ async function main(){
  check('FX-OLD-REJECTED',[await send(initial),s('assetsTotal()')],[false,109000000]);
  f('ST.spends=[]');await send(await publish());
  check('FX-SPEND-DELETE',s('[assetsTotal(),totals(ST.tx).e]'),[110000000,0]);
+ // Exercise removal via the payment link, without changing the original bank transfer.
+ check('FX-BOUND-RECEIPT',s('ST.tx.find(t=>t.fxRef).fxVerified'),true);
+ f('byId(ST.deals,second.id).pays=[];reopenDetachedPayments()');
+ await send(await publish());
+ check('FX-REOPENED',s('[fxWaiting().length,fxWaiting()[0]?.t.fxReview,ST.fxSnapshot,calcAccBalance("cash")]'),[1,true,null,95000000]);
+ await f('sfAssign(bid,second.id)');await send(await publish());
+ check('FX-RELINKED',s('[fxWaiting().length,assetsTotal()]'),[0,110000000]);
  // Receipt from selling 20 EUR at the fixed cost; symmetric test of the opposite direction.
  s(`reset();`);f(`reset();deal('buy',100,100000,0,10000000,20);addRate(100000,D,'EUR')`);await send(await publish());
  s(`const euro=sarafiAcc(false).id;for(const [tp,accId] of [['expense',euro],['income','cash']])
