@@ -162,6 +162,12 @@ async function main(){
  const ui=read('Sarafi','app.js');
  f(ui.slice(ui.indexOf('function bridgeMatch('),ui.indexOf('function rateAge(')));
  f(`commit=async fn=>{fn();return true}`);
+ for(const c of ['CNY','TRY','CAD','GBP','AED','USD','EUR']){
+   s('reset()');f("reset();deal('buy',100,20000,0,2000000,20,true,'"+c+"');addRate(22000,D,'"+c+"');addSpend({cur:'"+c+"',date:D,amt:1.25,loc:'me'})");
+   const packet=await publish();
+   check('FX4-'+c,await send(packet),true);
+   check('FX4-'+c+'-snapshot',s('[ST.fxSnapshot?.lots[0]?.code,ST.fxSnapshot?.lots[0]?.qty,ST.tx.find(t=>t.sfSpend)?.a]'),[c,98.75,25000]);
+ }
  s(`reset()`);
  f(`reset();const first=deal('buy',100,100000,0,10000000,20);addRate(100000,D,'EUR')`);
  const initial=await publish();check('FX-INITIAL',await send(initial),true);
@@ -251,9 +257,9 @@ async function main(){
  const advance=await publish();check('FX-FIRST-ADVANCE-PUBLISHED',(await inspect(advance)).target,5000000);
  f(`reset();deal('buy',100,100000,100000,10100000,20);deal('buy',100,120000,100000,12100000,21);
  deal('sell',50,130000,50000,6450000,22);addRate(125000,D,'EUR')`);
- check('FX-WEIGHTED-AVG',f('[vault().amt,vault().avg,vault().cost,vault().realized,vault().unreal,bridgeTarget()]'),[150,111000,16650000,900000,2100000,18750000]);
+ check('FX-WEIGHTED-AVG',f("[vault('EUR').amt,vault('EUR').avg,vault('EUR').cost,vault('EUR').realized,vault('EUR').unreal,bridgeTarget()]"),[150,111000,16650000,900000,2100000,18750000]);
  f("addSwap({fromCur:'EUR',toCur:'USD',fromAmt:50,toAmt:60,date:D})");
- check('FX-SWAP',f("[vault().cost,vault('USD').cost,vault().realized,vault('USD').realized]"),[11100000,5550000,900000,0]);
+ check('FX-SWAP',f("[vault('EUR').cost,vault('USD').cost,vault('EUR').realized,vault('USD').realized]"),[11100000,5550000,900000,0]);
  f("reset();const over=deal('buy',100,100000,0,12000000,20)");
  check('FX-OVERPAYMENT',f('[bridgeParts().owedToMe,bridgeTarget()]'),[2000000,12000000]);
  f("deal('sell',10,100000,0,1000000,26)");

@@ -2297,3 +2297,14 @@ test('comparison identifies a remote-only transaction locally, clears on close a
   w.confirm=()=>true;assert.equal(await run('ghBackup(false)'),true);
   assert.equal(api.puts,1);assert.equal(storage.has('srm_gh_issue'),false);
 });
+
+test('Sarafi v4 preserves the currency and fractional amount when importing a linked expense twice',async t=>{
+ const f=setup(t);await f.boot();
+ for(const [code,label] of Object.entries({CNY:'یوان چین',GBP:'پوند انگلیس',TRY:'لیر ترکیه',CAD:'دلار کانادا',AED:'درهم امارات'})){
+   f.w.code=code;
+   f.run(`for(let i=0;i<2;i++)sarafiSpends([{id:'fx-test',toman:50000,amt:1.25,date:{y:1405,m:8,d:2},cur:code}],{id:'fx'})`);
+   assert.equal(f.run("ST.tx.filter(t=>t.sfSpend==='fx-test').length"),1);
+   const title=f.run("ST.tx.find(t=>t.sfSpend==='fx-test').dsc");
+   assert.ok(title.includes(label)&&title.includes('۱٫۲۵')&&!title.includes('€'));
+ }
+});

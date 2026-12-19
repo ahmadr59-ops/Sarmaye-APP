@@ -2519,7 +2519,7 @@ const BANK_STYLE={
 };
 // Fixed id for the auto-created savings account (savings modeled as a transfer, not an expense)
 const SAVINGS_ACC_ID='sav_main';
-const APP_VERSION='v24.79.2';
+const APP_VERSION='v24.79.3';
 const SCHEMA_VERSION=2;
 const BANK_LOGO={
   'بانک ملی':'bank-meli.png',
@@ -6355,8 +6355,11 @@ function openDepCompare(){DepositReview.open();}
 // v24.28: «صرافی» v2 publishes each spend at its average-cost toman. Each becomes ONE expense on the «ارز»
 // account (keyed by the spend id): created once, amount/date kept in step, removed if deleted in «صرافی».
 // A category the user picks here is never overwritten.
-function sarafiParts(st){const S={EUR:'€',USD:'$'};
-  if(st.byCur&&typeof st.byCur==='object'){const p=Object.entries(st.byCur).filter(([,v])=>v&&v.amt).map(([k,v])=>`${nf(v.amt)} ${S[k]||k} × ${nf(v.mkt||0)}`);if(p.length)return p.join(' + ');}
+const sarafiUnits={EUR:'€',USD:'$',CNY:'یوان چین',CAD:'دلار کانادا',TRY:'لیر ترکیه',AED:'درهم امارات',GBP:'پوند انگلیس'};
+function sarafiUnit(c){return Object.hasOwn(sarafiUnits,c)?sarafiUnits[c]:'واحد ارزی';}
+function sarafiQuantity(n){return Number.isFinite(n)?n.toLocaleString('fa-IR',{maximumFractionDigits:2}):'—';}
+function sarafiParts(st){
+  if(st.byCur&&typeof st.byCur==='object'){const p=Object.entries(st.byCur).filter(([,v])=>v&&v.amt).map(([k,v])=>`${sarafiQuantity(v.amt)} ${sarafiUnit(k)} ${v.mkt?'× '+nf(v.mkt):'به بهای خرید'}`);if(p.length)return p.join(' + ');}
   return `${nf(st.eur||0)} € × ${nf(st.mkt||0)}`;}
 function sfSpendCat(name){const L=ST.cats.expense||(ST.cats.expense=[]);let c=L.find(x=>categoryNameMatches(x,name))||L.find(x=>categoryNameMatches(x,'خرج ارزی'));
   if(!c){c={id:'c'+uid(),n:'خرج ارزی',i:'more',c:'#B08D3E'};L.push(c);}return c.id;}
@@ -6434,7 +6437,7 @@ function fxReconcile(st){
 function sarafiSpends(list,eu){
   const ok=list.filter(x=>x&&x.id&&x.toman>0&&x.date);const ids=new Set(ok.map(x=>x.id));
   ST.tx=ST.tx.filter(t=>!(t.sfSpend&&!ids.has(t.sfSpend)));
-  ok.forEach(x=>{const dsc=`خرج ارزی ${nf(x.amt)} ${x.cur==='USD'?'$':'€'} — ${x.cat||''}${x.note?' · '+x.note:''} (صرافی)`;
+  ok.forEach(x=>{const dsc=`خرج ارزی ${sarafiQuantity(x.amt)} ${sarafiUnit(x.cur||'EUR')} — ${x.cat||''}${x.note?' · '+x.note:''} (صرافی)`;
     let t=ST.tx.find(z=>z.sfSpend===x.id);
     const auto=sfSpendCat(x.cat);
     if(!t)ST.tx.push({id:uid(),tp:'expense',cat:auto,sfAutoCat:auto,a:Math.round(x.toman),dsc,day:x.date.d,m:x.date.m,y:x.date.y,accId:eu.id,nature:'operating',sfSpend:x.id});
@@ -6511,7 +6514,7 @@ async function readFxReport(){
       if(Math.abs(diff)>=1){const t=today();ST.tx.push({id:uid(),tp:diff>0?'income':'expense',cat:'revaluation',a:Math.abs(diff),dsc:`به‌روزرسانی ارزش ارز (صرافی: ${sarafiParts(st)})`,day:t.d,m:t.m-1,y:t.y,accId:eu.id,nature:'revaluation',sarafi:1});}
       ST.sarafiAt=st.at;
       ST.fxSnapshot=null;
-      if(st.v===2&&st.byCur&&Object.keys(st.byCur).every(c=>['USD','EUR'].includes(c))){
+      if(st.v===2&&st.byCur&&Object.keys(st.byCur).every(c=>Object.hasOwn(sarafiUnits,c))){
         const lots=Object.entries(st.byCur).map(([code,x])=>({code,qty:x?.amt,base:x?.mkt?x.value:x?.cost}));
         if(lots.every(x=>Number.isFinite(x.qty)&&x.qty>=0&&Number.isFinite(x.base)&&x.base>=0))
           ST.fxSnapshot={account:eu.id,at:st.at,target:sync.target,lots};
@@ -11069,9 +11072,9 @@ if(reportTrendPanel&&window.matchMedia){
 
 init();
 </script>
-<script defer src="./ai-model.js?v=24.79.2"></script>
-<script defer src="./wealth.js?v=24.79.2"></script>
-<script defer src="./ai-drive.js?v=24.79.2"></script>
-<script defer src="./ai-ui.js?v=24.79.2"></script>
+<script defer src="./ai-model.js?v=24.79.3"></script>
+<script defer src="./wealth.js?v=24.79.3"></script>
+<script defer src="./ai-drive.js?v=24.79.3"></script>
+<script defer src="./ai-ui.js?v=24.79.3"></script>
 </body>
 </html>

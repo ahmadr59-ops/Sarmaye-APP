@@ -3,8 +3,9 @@ const Wealth=(()=>{
   'use strict';
   const base='https://raw.githubusercontent.com/iran-market/iran-market.github.io/main/data/';
   const board='https://raw.githubusercontent.com/ahmadr59-ops/Sarafi-APP/rates/rates.json';
-  const symbols={USD:'USD_IRR_FREE',EUR:'EUR_IRR_FREE',GOLD:'GOLD_18K_IRR',BTC:'BTC_USD',SEKE:'SEKE',BAHAR:'BAHAR',HALF:'HALF',QUARTER:'QUARTER'};
-  const names={USD:'دلار آزاد',EUR:'یورو آزاد',GOLD:'گرم طلای ۱۸',BTC:'بیت‌کوین به دلار',SEKE:'سکه امامی',BAHAR:'بهار آزادی · دستی',HALF:'نیم سکه · دستی',QUARTER:'ربع سکه · دستی'};
+  const extraFx={CNY:'یوان چین',CAD:'دلار کانادا',TRY:'لیر ترکیه',AED:'درهم امارات',GBP:'پوند انگلیس'};
+  const symbols={...Object.fromEntries(Object.keys(extraFx).map(c=>[c,c+'_IRR_FREE'])),USD:'USD_IRR_FREE',EUR:'EUR_IRR_FREE',GOLD:'GOLD_18K_IRR',BTC:'BTC_USD',SEKE:'SEKE',BAHAR:'BAHAR',HALF:'HALF',QUARTER:'QUARTER'};
+  const names={...extraFx,USD:'دلار آزاد',EUR:'یورو آزاد',GOLD:'گرم طلای ۱۸',BTC:'بیت‌کوین به دلار',SEKE:'سکه امامی',BAHAR:'بهار آزادی · دستی',HALF:'نیم سکه · دستی',QUARTER:'ربع سکه · دستی'};
   const days=[0,1,7,30,31], bands=['فوری','تا فردا','تا یک هفته','تا یک ماه','بیش از ماه / نامعلوم'];
   const key='srm-prices-v1',auto='srm-market-auto',dayMs=86400000;
   const $=id=>document.getElementById(id);
@@ -38,7 +39,7 @@ const Wealth=(()=>{
       const at=Date.parse(x.timestamp);
       if(!Number.isFinite(at)||Date.now()-at>36*3600000)continue;
       const q={v:x.price/(code==='BTC'?1:10),at,day:tehran.format(at),source:x.source};
-      const bounds={USD:[10000,1e7],EUR:[10000,1.5e7],GOLD:[100000,5e8],BTC:[1000,2e6]}[code];
+      const bounds={CNY:[1000,1.5e7],AED:[1000,1.5e7],TRY:[100,1.5e7],GBP:[10000,1.5e7],CAD:[10000,1.5e7],USD:[10000,1e7],EUR:[10000,1.5e7],GOLD:[100000,5e8],BTC:[1000,2e6]}[code];
       if(validQuote(q)&&q.source!=='manual'&&q.v>=bounds[0]&&q.v<=bounds[1])out[code]=q;
     }
     return out;
@@ -189,7 +190,7 @@ const Wealth=(()=>{
   }
   function config(id){
     const w=Array.isArray(ST.wealth?.positions)&&ST.wealth.positions.find(p=>p?.id===id);
-    return {band:days.includes(w?.band)?w.band:31,code:w?.code==='PROPERTY'||Object.hasOwn(symbols,w?.code)?w.code:'',qty:pos(w?.qty)?w.qty:null};
+    return {band:days.includes(w?.band)?w.band:31,code:w?.code==='PROPERTY'||(Object.hasOwn(symbols,w?.code)&&!Object.hasOwn(extraFx,w?.code))?w.code:'',qty:pos(w?.qty)?w.qty:null};
   }
   function linked(a){return fxAccountRef(a);}
   function source(a){
@@ -276,7 +277,7 @@ const Wealth=(()=>{
       for(const lot of fx.lots){
         if(lot.qty===0&&lot.base===0)continue;
         const r=rate(data,lot.code);
-        if(!['EUR','USD'].includes(lot.code)||!r||!pos(lot.qty)||!Number.isFinite(lot.base))return null;
+        if(!(['EUR','USD'].includes(lot.code)||Object.hasOwn(extraFx,lot.code))||!r||!pos(lot.qty)||!Number.isFinite(lot.base))return null;
         total+=lot.qty*r-lot.base;
       }
       return Number.isSafeInteger(Math.round(total))?Math.round(total):null;
@@ -658,7 +659,8 @@ const Wealth=(()=>{
         ${go('market','نرخ‌های بازار')}
         ${ST.tx.length?go('reports','روند ماهانهٔ دارایی و مخارج'):''}
       </div></section>`;
-    const priceList=Object.keys(symbols).map(c=>{
+    const shown=Object.keys(symbols).filter(c=>!Object.hasOwn(extraFx,c)||ST.fxSnapshot?.lots?.some(l=>l.code===c));
+    const priceList=shown.map(c=>{
       const q=quote(data,c);
       return row(names[c],q?fmt(q.v,2):'—')+(q?`<small class="${q.day===p.day?'':'warn'}">${q.day!==p.day?'قدیمی · ':''}${q.source==='manual'?'دستی':esc(q.source)}${q.board===true?' · مطابق صرافی':''} · ${c==='SEKE'?'ثبت تابلو':'زمان نرخ'} ${dateText(q.at)}${q.received?' · دریافت '+dateText(q.received):''}</small>`:'');
     }).join('');
@@ -667,7 +669,7 @@ const Wealth=(()=>{
       <label><input id="w-auto" type="checkbox" ${enabled()?'checked':''}> دریافت خودکار هنگام باز بودن برنامه</label>
       <p>هر ۸ ساعت و برای نرخ ناقص هر ۱۵ دقیقه. درخواست قیمت عمومی به GitHub می‌رود و میزبان نشانی اینترنتی دستگاه را می‌بیند.</p>
       <details id="w-entry"><summary>ثبت نرخ دستی</summary><p>برای همان تاریخ اولویت دارد. برای حذف نرخ دستی، مقدار را پاک و ذخیره کنید.</p>
-      <select aria-label="نماد" id="w-asset">${options(names,'USD')}</select>
+      <select aria-label="نماد" id="w-asset">${options(Object.fromEntries(shown.map(c=>[c,names[c]])),'USD')}</select>
       <label>روز میلادی<input id="w-day" type="date" value="${p.day}" max="${p.day}"></label>
       ${input('price','تومان برای هر واحد، برای بیت‌کوین دلار','','decimal')}${btn('manual','ذخیرهٔ نرخ دستی')}</details>
       ${priceList}
