@@ -216,7 +216,7 @@ const Wealth=(()=>{
       if(p.mapped!==1)add('','املاک · چند حساب متصل',"reviewInvestment('hold')",'بررسی');
       else if(!p.ok){
         const reason=!report?'گزارش دریافت نشده':report.incomplete?'گزارش ناقص':
-          Date.now()-report.at>dayMs?'گزارش قدیمی':!report.portfolio?'ارزش دریافت نشده':
+          !report.portfolio?'ارزش دریافت نشده':
           report.portfolio.covered!==report.portfolio.count?'ارزیابی ناقص':
           p.age>90?'ارزیابی قدیمی':'بررسی ارزیابی';
         add('','املاک · '+reason,"reviewInvestment('sync')",'همگام‌سازی');
@@ -239,8 +239,9 @@ const Wealth=(()=>{
     const mapped=ST.accounts.filter(a=>accKind(a)==='invest'&&!linked(a)&&config(a.id).code==='PROPERTY');
     const age=a&&validDay(a.oldest)?(Date.parse(day)-Date.parse(a.oldest))/dayMs:null;
     const ok=!!(a&&!ST.amlakDep.incomplete&&a.covered===a.count&&a.count>0&&Number.isSafeInteger(a.value)&&a.value>0&&
-      age!=null&&age>=0&&age<=90&&ST.amlakDep.at<=Date.now()+300000&&Date.now()-ST.amlakDep.at<=dayMs&&mapped.length===1);
-    return {mapped:mapped.length,ok,value:ok?a.value:null,age};
+      age!=null&&age>=0&&age<=90&&Number.isSafeInteger(ST.amlakDep.at)&&ST.amlakDep.at>0&&
+      ST.amlakDep.at<=Date.now()+300000&&mapped.length===1);
+    return {mapped:mapped.length,ok,value:ok?a.value:null,age,prior:ok&&Date.now()-ST.amlakDep.at>dayMs};
   }
   function audit(){
     const unmatched=[],unknown=[],duplicate=[],seen=new Map(),dueLoans=new Set(),legs=new Map();
@@ -290,7 +291,7 @@ const Wealth=(()=>{
     if(c.code==='PROPERTY'&&!linked(a)){
       const r=ST.amlakDep;
       return property.mapped!==1?'نگاشت تکراری':!r?.portfolio?'گزارش املاک نرسیده':
-        Date.now()-r.at>dayMs?'گزارش املاک قدیمی':r.incomplete||r.portfolio.count!==r.portfolio.covered?'ارزیابی ناقص':
+        r.incomplete||r.portfolio.count!==r.portfolio.covered?'ارزیابی ناقص':
         property.age>90?'ارزیابی بیش از ۹۰ روز':'بررسی گزارش املاک';
     }
     if(linked(a)){
@@ -402,8 +403,8 @@ const Wealth=(()=>{
   let unit='TOMAN',editing=false,session,revision,accountIds=[],issues=[],loanIds=[];
   let checkingProperty=false,propertyNote='',propertyOnly=false;
   function propertyControl(){
-    return `<div><button type="button" class="btn btns" id="w-property-refresh" data-act="refresh-property" aria-describedby="w-property-status" ${checkingProperty?'disabled':''}>${checkingProperty?'در حال دریافت از املاک…':'دریافت وضعیت از املاک'}</button>
-      <div id="w-property-status" role="status" aria-atomic="true">${esc(propertyNote)}</div></div>`;
+    return `<details ${propertyOnly||checkingProperty||propertyNote?'open':''}><summary>بررسی اتصال املاک</summary><div><button type="button" class="btn btns" id="w-property-refresh" data-act="refresh-property" aria-describedby="w-property-status" ${checkingProperty?'disabled':''}>${checkingProperty?'در حال دریافت از املاک…':'بررسی دوباره'}</button>
+      <div id="w-property-status" role="status" aria-atomic="true">${esc(propertyNote)}</div></div></details>`;
   }
   function propertySheet(){
     const p=propertyState(),a=ST.amlakDep?.portfolio;
@@ -416,18 +417,18 @@ const Wealth=(()=>{
   }
   function propertyResult({error,at,status},previous){
     if(error)return error;
-    if(!status)return 'گزارش کامل نیست. در «املاک»، گردش ودیعه‌های قدیمی را بررسی کنید و «ارسال وضعیت» را بزنید.';
+    if(!status)return 'گزارش کامل نیست. در «املاک»، گردش ودیعه‌های قدیمی را بررسی کنید.';
     const a=ST.amlakDep?.portfolio;
-    if(ST.amlakDep?.at!==at||ST.amlakDep.incomplete)return 'گزارش با اطلاعات این دستگاه سازگار نیست. در املاک «ارسال وضعیت» را بزنید.';
+    if(ST.amlakDep?.at!==at||ST.amlakDep.incomplete)return 'گزارش با اطلاعات این دستگاه سازگار نیست. اتصال املاک را بررسی کنید.';
     const stamp='گزارش '+dateText(at)+' · ';
-    if(Date.now()-at>dayMs)return stamp+'بیش از یک روز گذشته است. در املاک «ارسال وضعیت» را بزنید.';
-    if(status.portfolio===null)return stamp+'ارزش ملک‌ها ارسال نشده است. در املاک «اتصال جمع ارزش سهم به سرمایه» را فعال کنید. اگر فعال است، «ارسال وضعیت» را بزنید.';
+    if(status.portfolio===null)return stamp+'ارزش ملک‌ها ارسال نشده است. در املاک «اتصال جمع ارزش سهم به سرمایه» را فعال کنید.';
     if(!a||!status.portfolio)return stamp+'گزارش ارزش معتبر نیست. قیمت، تاریخ و سهم را در املاک بررسی کنید.';
     const p=propertyState();
+    if(p.prior)return stamp+'بیش از یک روز گذشته است. ارزش معتبر سهم در برآورد لحاظ شد.';
     if(propertyOnly&&p.ok)return 'ارزش سهم شما در برآورد اعمال شد.';
     const prefix=(at===previous?'گزارش تغییری نکرده است. ':'گزارش دریافت شد. ')+stamp+fmt(a.covered)+' از '+fmt(a.count)+' ملک. ';
     if(!a.count)return prefix+'ملکی در سبد ارزش‌گذاری نیست.';
-    if(a.covered!==a.count||p.age==null||p.age<0||p.age>90)return prefix+'تاریخ، قیمت و سهم ملک‌ها را در املاک به‌روز کنید و دوباره وضعیت بفرستید.';
+    if(a.covered!==a.count||p.age==null||p.age<0||p.age>90)return prefix+'تاریخ، قیمت و سهم ملک‌ها را در املاک به‌روز کنید.';
     if(!p.mapped)return prefix+'برای اعمال ارزش، «جمع سهم از املاک» را در یک حساب مخصوص املاک انتخاب و ذخیره کنید.';
     return prefix+(p.ok?'ارزش سهم در برآورد این حساب اعمال شد.':'تنها یک حساب را به جمع سهم وصل کنید.');
   }
@@ -436,7 +437,7 @@ const Wealth=(()=>{
     const node=$('w-property-status'),button=$('w-property-refresh');
     if(!node||!button)return;
     button.disabled=checkingProperty;
-    button.textContent=checkingProperty?'در حال دریافت از املاک…':'دریافت وضعیت از املاک';
+    button.textContent=checkingProperty?'در حال دریافت از املاک…':'بررسی دوباره';
     node.textContent=note;
     if($('w-hold')?.open&&$('wm').classList.contains('on')){
       const rect=button.getBoundingClientRect(),box=$('wm').querySelector('.mdl').getBoundingClientRect();
@@ -642,6 +643,7 @@ const Wealth=(()=>{
       ${!started?'<div class="wbox"><h3>اولین حساب را اضافه کنید</h3><p>موجودی و دارایی‌ها از حساب‌های شما محاسبه می‌شوند.</p>'+btn('first-account','افزودن حساب',true)+'</div>':
       `<section class="wsum"><div class="whead"><b>${title}</b><span>${esc(localDay(p.day))}</span></div>
         <strong>${p.subtotal==null?'قابل محاسبه نیست':fmt(p.subtotal)+' <small>تومان</small>'}</strong>
+        ${p.property.prior?'<small>املاک · بر پایهٔ گزارش '+dateText(ST.amlakDep.at)+'</small>':''}
         ${scope?'<small>'+scope+'</small>':''}
         ${p.net!=null&&(loans||debt)?row('خالص پس از بدهی',fmt(p.net)):''}
         ${p.accounts.some(x=>x.invest)?row('نقد و بانک',fmt(p.cash)):''}
@@ -688,14 +690,14 @@ const Wealth=(()=>{
       ${link('new-account','افزودن حساب سرمایه‌گذاری')}
       ${forms?'<div class="wbox">'+forms+'</div>'+btn('save-hold','ذخیرهٔ مشخصات',true)+'<div id="w-hold-status" role="status"></div>':'<p>هنوز حساب سرمایه‌گذاری ندارید.</p>'}
       <details id="w-guide"><summary>راهنمای ارزش‌گذاری</summary><p>مقدار کل هر حساب تک‌دارایی را پس از خرید و فروش اصلاح کنید. ارزش تخمینی جایگزین مبلغ همان حساب در برآورد می‌شود. ذخیرهٔ مشخصات سندی ثبت نمی‌کند. برای بورس، «ارزش دفتر» و ارزش کل سبد همان کارگزاری را انتخاب کنید. طلای ۱۸ را با وزن خالص و هر نوع سکه را در حساب جدا وارد کنید.</p>
-      <p>«جمع سهم از املاک» را فقط به یک حساب سرمایه‌گذاری مخصوص کل املاک وصل کنید. مقدار از املاک می‌آید. اگر ملک‌ها در حساب دیگری هم هستند، ابتدا هم‌پوشانی را رفع کنید. ارزش با ارزیابی بیش از ۹۰ روز یا گزارش قدیمی‌تر از یک روز استفاده نمی‌شود.</p>
+      <p>«جمع سهم از املاک» را فقط به یک حساب سرمایه‌گذاری مخصوص کل املاک وصل کنید. مقدار از املاک می‌آید. اگر ملک‌ها در حساب دیگری هم هستند، ابتدا هم‌پوشانی را رفع کنید. ارزیابی کامل تا ۹۰ روز معتبر است. تاریخ گزارش جداگانه نمایش داده می‌شود.</p>
       </details>
       <details id="w-property"><summary>گزارش ارزش املاک</summary>
       ${row('پوشش در آخرین گزارش املاک',prop?fmt(prop.covered)+' از '+fmt(prop.count):'دریافت نشده')}
       ${row('قدیمی‌ترین تاریخ معتبر در گزارش',localDay(prop?.oldest))}
       ${prop?.covered>0&&prop.covered<prop.count?row('جمع ناقص سهم‌های ارزیابی‌شده · خارج از ارزش کل',fmt(prop.value)):''}
       ${prop?.covered>0&&prop.covered===prop.count?row('جمع سهم در گزارش املاک · تومان',fmt(prop.value)):''}
-      ${prop?row('اعتبار گزارش برای حساب',p.property.ok?'پذیرفته شد':Date.now()-ST.amlakDep.at>dayMs?'گزارش قدیمی':prop.covered!==prop.count||!prop.count?'پوشش ناقص':!p.property.mapped?'حساب تعیین نشده':'نیاز به بررسی'):''}
+      ${prop?row('اعتبار گزارش برای حساب',p.property.ok?'پذیرفته شد · '+dateText(ST.amlakDep.at):prop.covered!==prop.count||!prop.count?'پوشش ناقص':!p.property.mapped?'حساب تعیین نشده':'نیاز به بررسی'):''}
       ${prop?row('سهم املاک در دارایی‌ها',p.accounts.some(x=>source(x.a)==='PROPERTY'&&x.live!=null)?fmt(p.property.value):'لحاظ نشده'):''}
       ${propertyControl()}</details>`);
     const scenario=block('plan',views.plan,`

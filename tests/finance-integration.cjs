@@ -6,10 +6,33 @@ const dir=a=>path.resolve(fs.existsSync(a+'-APP')?a+'-APP':a);
 const read=(a,f)=>fs.readFileSync(path.join(dir(a),f),'utf8');
 const {JSDOM}=require(require.resolve('jsdom',{paths:[dir('Sarmaye')]}));
 const inline=html=>[...html.matchAll(/<script>([\s\S]*?)<\/script>/g)].map(m=>m[1]).join('\n;\n');
-const windows=[];
+// Both real FX1 codecs, a synthetic Contents endpoint, no external credentials.
+const windows=[],files=new Map();
+let writes=0;
+function remote(path,opt={}){
+ let data=files.get(path),status=data?200:404;
+ if(opt.method==='PUT'){
+   const {sha,content}=JSON.parse(opt.body);
+   if(sha!==data?.sha)throw Error('stale PUT');
+   const next=(++writes).toString(16).padStart(40,'0');
+   files.set(path,{type:'file',sha:next,encoding:'base64',content});
+   data={content:{sha:next}};status=200;
+ }
+ return {ok:status===200,status,json:()=>structuredClone(data)};
+}
+async function pair(client,code,bank=false){
+ client.set('testCode',code);
+ client("ghOn=()=>true;ghCfg=()=>({owner:'demo',repo:'test',token:'fixture',share:true,approved:true})");
+ if(bank)client("CostLink.destination=()=>'demo/test';verifyPrivate=async()=>true;ghFetch=remote;CostLink.request=async(d,p)=>remote(p).json()");
+ else client("ghFetch=(ctx,path,opt)=>remote(path,opt);sv=async()=>{};function render(){}");
+ await client("(async()=>{const l=await FxChannel.derive(testCode,'demo/test');await FxChannel.bind(l,()=>true)})()");
+}
 function make(a,html){
  const dom=new JSDOM(html,{url:'https://example.test/',runScripts:'outside-only'});
  const w=dom.window;windows.push(w);
+ Object.defineProperty(w,'crypto',{value:require('node:crypto').webcrypto});
+ w.indexedDB=new (require(require.resolve('fake-indexeddb',{paths:[dir('Sarmaye')]})).IDBFactory)();
+ w.remote=remote;w.resetFiles=()=>files.clear();
  Object.assign(w,{TextEncoder,TextDecoder,structuredClone,fetch:async()=>{throw Error('Network disabled')},
   setTimeout:()=>0,setInterval:()=>0,scrollTo(){},confirm:()=>true,alert(){},matchMedia:()=>({matches:false,addListener(){},addEventListener(){}})});
  const run=src=>vm.runInContext(src,dom.getInternalVMContext(),{filename:a});
@@ -40,19 +63,33 @@ async function main(){
  ST.tx.push({id,tp,nature,a:amt,accId,y:1405,m:8,day,home,cat,dsc:id})}
  function postPair(id,amt){const eu=sarafiAcc(true);for(const [tp,accId] of [['expense','cash'],['income',eu.id]])
  ST.tx.push({id:id+tp,tp,accId,transferId:id,isTransfer:true,nature:'transfer',cat:'transfer',a:amt,dsc:'test',y:1405,m:8,day:26})}
- ghFetch=async()=>({ok:true,json:async()=>({content:window.packet})});`);
+`);
  a(`today=()=>({y:1405,m:8,d:26});sv=async()=>{};render=()=>{};closeSheet=()=>{};ntf=m=>{window.note=m};propertyEnabled=()=>true;
  ST=def();const D={y:1405,m:8,d:26};const prop={id:'p',name:'test',value:2000000000,valueDate:D,myShare:60,collector:'me',partner:'partner'};
  ST.properties.push(prop);ST.tenants.push({id:'tenant',name:'test'});
  const ctr={id:'c',propertyId:'p',tenantId:'tenant',status:'active',periods:[{sy:1405,sm:7,sd:1,dur:12,rent:10000000}],deposit:50000000,moves:[]};
  ST.contracts.push(ctr);Suite.current=()=>({data:window.flow,remoteAt:Date.now()});`);
- f(`ghOn=()=>true;ghFileRead=async file=>file==='sarafi-status.json'?{sha:window.statusPacket?'previous':null,data:window.statusPacket}:{sha:null,data:window.input};ghFileWrite=async(file,obj)=>{window.statusPacket=window.output=obj;return {ok:true}};sv=async()=>{};function render(){};const D={y:1405,m:8,d:26};
- function reset(){ST=def();ST.started=true;window.output=null;window.statusPacket=null}
+ const code=f('FxChannel.generate()');
+ await pair(s,code,true);await pair(f,code);
+ f(`const D={y:1405,m:8,d:26};
+ function reset(){ST=def();ST.started=true;forgetFxBase();resetFiles()}
  reset();function deal(kind,amt,rate,fee,paid,day=26,done=true,cur='EUR'){
  const date={...D,d:day},x=addDeal({kind,amt,rate,fee,feeInSettlement:true,date,cur});if(paid)addPay(x.id,{amount:paid,date});if(done)setDone(x.id,true,date);return x}`);
  let tick=Date.now()-100000;
- async function send(st){const data={...st,at:++tick};s.set('packet',Buffer.from(JSON.stringify(data)).toString('base64'));return s('sarafiSync()')}
- async function publish(){f('window.output=null');await f('publishStatus()');return f('window.output')}
+ const statusPath=f("FxChannel.path(fxBase||{ref:FxChannel.active('demo/test')},'status')");
+ async function send(packet){
+   const current=files.get(statusPath);
+   files.set(statusPath,packet);
+   try{return await s('sarafiSync()')}finally{files.set(statusPath,current)}
+ }
+ async function publish(){
+   if(!await f('publishStatus()'))return null;
+   return files.get(statusPath);
+ }
+ async function inspect(packet){
+   f.set('packet',packet);
+   return f("(async()=>FxChannel.open(await FxChannel.load('demo/test'),'status',packet))()");
+ }
  async function push(){s.set('catalog',a('BookPort.send(window.flow)'));const flow=s('BookPort.send(window.catalog)');a.set('flow',flow);await a('BookPort.receive(window.flow)');return flow}
  async function pull(){s.set('catalog',a('BookPort.send(window.flow)'));await s('BookPort.receive(window.catalog,'+(++tick)+')')}
  const balances=()=>s('[assetsTotal(),depositLiability(),netWorth(),totals(ST.tx).b]');
@@ -95,21 +132,51 @@ async function main(){
  check('DELETE-AFTER-MATCH',a("BookPort.send(window.flow).ack.find(x=>x[0]==='r1')[1]"),'conflict');
  a("prop.valueDate={y:1405,m:0,d:1}");await pull();
  check('STALE-PROPERTY',s('Wealth.plan(prices).estimated'),null);
+ // New explicitly tagged rent can settle one exact, unique, unpaid due.
+ a("ST.payments=[];ST.bridge=[];ST.bridgeDone={};ST.bankReviews={};window.flow={inbox:[]};ctr.periods[0].sd=D.d");
+ const exact={id:'r2',kind:'rent',dir:'in',pid:'p',a:10000000,date:{y:1405,m:8,d:26}};
+ a.set('exact',{costs:[],inbox:[exact]});
+ a.set('ambiguous',{costs:[],inbox:[exact,{...exact,id:'r3'}]});
+ await a('BookPort.receive(ambiguous,Date.now(),true)');
+ check('RENT-AMBIGUOUS',a('[ST.payments.length,ST.bridge.length]'),[0,2]);
+ await a('BookPort.receive(exact,Date.now(),true)');
+ check('RENT-PRESERVE-REVIEW',a('ST.payments.length'),0);
+ a('ST.bridge=[]');
+ await a('BookPort.receive(exact,Date.now(),true)');
+ await a('BookPort.receive(exact,Date.now(),true)');
+ check('RENT-AUTO-ONCE',a('[ST.payments.length,ST.payments[0]?.bankId,ST.bridge.length]'),[1,'r2',0]);
  // FX
  // Exercise the bridge in memory. Stub UI, storage, commit wrapper, network and clock.
  const ui=read('Sarafi','app.js');
  f(ui.slice(ui.indexOf('function bridgeMatch('),ui.indexOf('function rateAge(')));
- f(`commit=async fn=>{fn();return true};sfInboxRemove=async()=>true`);
- s(`ghInboxUpdate=async fn=>{const b={items:{}};fn(b);window.output=b;return true};reset()`);
+ f(`commit=async fn=>{fn();return true}`);
+ s(`reset()`);
  f(`reset();const first=deal('buy',100,100000,0,10000000,20);addRate(100000,D,'EUR')`);
  const initial=await publish();check('FX-INITIAL',await send(initial),true);
+ const old=make('old-device',read('Sarafi','index.html'));
+ old(read('Sarafi','ledger.js'));old(read('Sarafi','sync.js'));await pair(old,code);
+ old.set('copy',f('ST'));old('ST=copy');
+ const before=writes;
+ await old('publishStatus()');await f('publishStatus()');
+ check('NO-IDLE-WRITE',writes,before);
+ f("deal('buy',50,100000,0,5000000,21)");
+ await send(await publish());
+ check('FX-150',s('ST.fxSnapshot.lots[0].qty'),150);
+ const latest=writes;
+ await old('fetchSfInbox()');
+ check('STALE-DEVICE-BLOCK',await old('publishStatus()'),false);
+ check('STALE-DEVICE-UNCHANGED',[writes,await s('sarafiSync()'),s('ST.fxSnapshot.lots[0].qty')],[latest,false,150]);
+ files.delete(statusPath);
+ check('NO-RESURRECTION',await old('publishStatus()'),false);
+ f("reset();deal('buy',100,100000,0,10000000,20);addRate(100000,D,'EUR')");
+ s('reset()');await send(await publish());
  const fxTrace=label=>console.log('TRACE',label,'[bank,fx,net]',JSON.stringify(s('[calcAccBalance("cash"),calcAccBalance(sarafiAcc(false).id),netWorth()]')));
  fxTrace('base');
  check('FX-BASE',s('assetsTotal()'),110000000);
  s(`postPair('T1',5000000);sfPushFromTransfer('cash',sarafiAcc(false).id,5000000,D)`);
  fxTrace('pay-sent');check('FX-PAIR',s('[assetsTotal(),totals(ST.tx).b,cashFlowSummary().net,ST.sarafiOutbox.length]'),[110000000,0,0,1]);
  check('FX-OUTBOX',await s('flushSarafiOutbox()'),1);
- f.set('input',s('window.output'));
+
  check('FX-DELIVERY',[await f('fetchSfInbox()'),await f('fetchSfInbox()'),f('ST.bridge.length')],[1,0,1]);
  check('FX-PAY-PENDING',f('[ST.bridge[0].kind,ST.bridge[0].a]'),['pay',5000000]);
  const awaiting=await publish();await send(awaiting);
@@ -122,7 +189,12 @@ async function main(){
  f(`const second=deal('buy',50,100000,0,0,26,false);const bid=ST.bridge[0].id`);
  await f('sfAssign(bid,second.id)');await f('sfAssign(bid,second.id)');
  check('FX-ASSIGN-ONCE',f('[paidT(second),ST.bridge.length,bridgeTarget()]'),[5000000,0,15000000]);
+ check('FX-OFFLINE-CLAIM',f('Object.keys(ST.fxCleanup).length'),1);
+ f('ST=JSON.parse(JSON.stringify(ST))');
  const matched=await publish();await send(matched);
+ await f('retireFxReceipts(ghContext())');
+ check('FX-REMOVE-AFTER-ACK',f('Object.keys(ST.fxCleanup).length'),0);
+ check('FX-INBOX-EMPTY',await f("(async()=>Object.keys((await ghFileRead(ghContext(),'sarafi-inbox.json')).data.items).length)()"),0);
  fxTrace('pay-matched');check('FX-MATCHED',s('[assetsTotal(),totals(ST.tx).b]'),[110000000,0]);
  check('FX-SETTLED-COUNT',s('fxWaiting().length'),0);
  check('FX-REORDERED-REVISION',await send(awaiting),false);
@@ -131,8 +203,8 @@ async function main(){
  f("addSpend({date:D,amt:10,cur:'EUR',cat:'خوراک'})");const spent=await publish();
  await send(spent);await send(spent);
  check('FX-SPEND-REPLAY',s('[assetsTotal(),totals(ST.tx).e,ST.tx.filter(x=>x.sfSpend).length]'),[109000000,1000000,1]);
- s.set('packet',Buffer.from(JSON.stringify({...initial,at:tick-10})).toString('base64'));
- check('FX-OLD-REJECTED',[await s('sarafiSync()'),s('assetsTotal()')],[false,109000000]);
+
+ check('FX-OLD-REJECTED',[await send(initial),s('assetsTotal()')],[false,109000000]);
  f('ST.spends=[]');await send(await publish());
  check('FX-SPEND-DELETE',s('[assetsTotal(),totals(ST.tx).e]'),[110000000,0]);
  // Receipt from selling 20 EUR at the fixed cost; symmetric test of the opposite direction.
@@ -140,7 +212,7 @@ async function main(){
  s(`const euro=sarafiAcc(false).id;for(const [tp,accId] of [['expense',euro],['income','cash']])
  ST.tx.push({id:'T2'+tp,tp,accId,transferId:'T2',isTransfer:true,nature:'transfer',cat:'transfer',a:2000000,dsc:'test',y:1405,m:8,day:26});
  sfPushFromTransfer(euro,'cash',2000000,D)`);
- await s('flushSarafiOutbox()');f.set('input',s('window.output'));await f('fetchSfInbox()');
+ await s('flushSarafiOutbox()');await f('fetchSfInbox()');
  check('FX-RECEIVE-PENDING',f('[ST.bridge[0].kind,ST.bridge[0].a]'),['recv',2000000]);
  fxTrace('receive-sent');check('FX-RECEIPT-SENT',s('[netWorth(),calcAccBalance("cash")]'),[110000000,102000000]);
  await send(await publish());fxTrace('receive-pending');check('FX-RECEIPT-PENDING',s('netWorth()'),110000000);
@@ -148,16 +220,16 @@ async function main(){
  fxTrace('receive-matched');check('FX-RECEIPT-SETTLED',s('[netWorth(),totals(ST.tx).b]'),[110000000,0]);
  f("reset();deal('buy',100,100000,0,10000000,20)");s("reset()");await send(await publish());
  check('FX-ONLY-DEAL',s('assetsTotal()'),110000000);
- f(ui.split('\n').find(line=>line.startsWith('async function delDeal(')));
+ const beforeClear=files.get(statusPath);f(ui.split('\n').find(line=>line.startsWith('async function delDeal(')));
  await f('delDeal(ST.deals[0].id)');check('FX-REMOVAL-LOCAL',f('[ST.deals.length,bridgeTarget()]'),[0,0]);
  const empty=await publish();if(empty)await send(empty);
  check('FX-LAST-REMOVED',s('assetsTotal()'),100000000);
- check('FX-ZERO-REVISION',empty?.revision,2);
+ check('FX-ZERO-REVISION',(await inspect(empty)).revision>(await inspect(beforeClear)).revision,true);
  f('reset()');check('FX-FRESH-NO-PUBLISH',await publish(),null);
  // Standalone FX cases
  f(`reset();deal('buy',100,100000,0,5000000,20,false)`);
  check('FX-FIRST-ADVANCE',f('bridgeParts().paidInTransit'),5000000);
- const advance=await publish();check('FX-FIRST-ADVANCE-PUBLISHED',advance?.target??null,5000000);
+ const advance=await publish();check('FX-FIRST-ADVANCE-PUBLISHED',(await inspect(advance)).target,5000000);
  f(`reset();deal('buy',100,100000,100000,10100000,20);deal('buy',100,120000,100000,12100000,21);
  deal('sell',50,130000,50000,6450000,22);addRate(125000,D,'EUR')`);
  check('FX-WEIGHTED-AVG',f('[vault().amt,vault().avg,vault().cost,vault().realized,vault().unreal,bridgeTarget()]'),[150,111000,16650000,900000,2100000,18750000]);

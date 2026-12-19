@@ -460,7 +460,7 @@ test('a single investment can be repriced by the complete dated Amlak stake, nev
   run("ST.amlakDep.portfolio.count=2;ST.amlakDep.portfolio.oldest='2026-09-16'");
   assert.equal(run('Wealth.exportTables().Valuation[1][1]'),null);
   run("ST.amlakDep.portfolio.oldest='2026-10-01';ST.amlakDep.at=Date.now()-86400001");
-  assert.equal(run('Wealth.exportTables().Valuation[1][1]'),null);
+  assert.equal(run('Wealth.exportTables().Valuation[1][1]'),19140);
 });
 test('bank principal snapshot updates known liabilities without a posting and expires on payment edits',async t=>{
   const {run,model}=fixture(t);
@@ -567,7 +567,8 @@ test('a received valuation shows coverage and amount before mapping, without cha
   assert.equal(run('Wealth.plan().property.value'),null);
   a.count=2;w.report.at-=86401000;
   assert.match(await tap(),/بیش از یک روز/);
-  assert.equal(run('Wealth.plan().property.value'),null);
+  assert.equal(run('Wealth.plan().property.value'),9000);
+  assert.equal(run('Wealth.plan().property.prior'),true);
   assert.equal(run('JSON.stringify([ST.accounts,ST.tx])'),before);
 });
 
@@ -938,7 +939,7 @@ test('24.75 linked property with zero book value shows its estimate and never as
 test('24.75 missing, partial and stale portfolios have one sync action. Boundary days and duplicate mapping fail safely',t=>{
   const {run,rows}=homePortfolio(t);
   run('const validStatus=JSON.stringify(ST.amlakDep)');
-  for(const expr of ['ST.amlakDep=null','ST.amlakDep.incomplete=true','ST.amlakDep.at-=86401000',
+  for(const expr of ['ST.amlakDep=null','ST.amlakDep.incomplete=true','ST.amlakDep.at=Date.now()+310000',
       'ST.amlakDep.portfolio=null','ST.amlakDep.portfolio.covered=1',"ST.amlakDep.portfolio.oldest='2026-09-16'"]){
     run('ST.amlakDep=JSON.parse(validStatus);'+expr);
     assert.equal((rows().match(/همگام‌سازی/g)||[]).length,1,expr);
@@ -955,7 +956,7 @@ test('24.75 missing, partial and stale portfolios have one sync action. Boundary
 test('24.75 a disconnected sync gives local feedback and a successful retry clears the task, with no ledger writes',async t=>{
   const {run,el}=homePortfolio(t);
   const before=run('JSON.stringify([ST.accounts,ST.tx,ST.valHist])');
-  run("ST.amlakDep.at-=90000000;ghOn=()=>false;rTodo();reviewInvestment('sync')");
+  run("ST.amlakDep.incomplete=true;ghOn=()=>false;rTodo();reviewInvestment('sync')");
   await new Promise(resolve=>setTimeout(resolve,10));
   assert.match(el('w-property-status').textContent,/GitHub/);
   assert.equal(el('valm').classList.contains('on'),false);

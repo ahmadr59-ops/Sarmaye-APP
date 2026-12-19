@@ -859,7 +859,7 @@ html body,html[data-theme=dark] body{background:var(--bg)}
         <span class="stt-info"><strong>پشتیبان و بازیابی</strong><span id="more-backup-status">ساخت نسخه یا بازگرداندن اطلاعات</span></span>
         <span class="stt-arrow" aria-hidden="true">‹</span>
       </button>
-      <details class="ux-more connections"><summary>اتصال به برنامه‌ها و هوش مصنوعی</summary>
+      <details class="ux-more connections"><summary>ارتباط برنامه‌ها و هوش مصنوعی</summary>
       <button type="button" class="stt-row" id="ai-open" disabled>
         <span class="stt-ic" style="background:linear-gradient(145deg,#168C89,#144DA6)" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M10 3c1 6 2 8 8 9-6 1-7 3-8 9-1-6-2-8-8-9 6-1 7-3 8-9ZM19 2v6m-3-3h6"/></svg></span>
         <span class="stt-info"><strong>اتصال به هوش مصنوعی</strong><span id="ai-label">در دسترس نیست</span></span>
@@ -922,9 +922,13 @@ html body,html[data-theme=dark] body{background:var(--bg)}
       </div>
       </details>
       <details class="ux-more release" id="release"><summary>تازه‌های نسخه <span id="release-badge" hidden>جدید</span></summary>
-        <h3>نسخهٔ ۲۴٫۷۷٫۰</h3>
+        <h3>نسخهٔ ۲۴٫۷۸٫۰</h3>
+        <p>بعد از اتصال، گزارش املاک و صرافی با باز کردن برنامه و برگشت اینترنت خودکار بررسی می‌شود. وضعیت هر دو را در «ارتباط برنامه‌ها» ببینید.</p>
+        <p>ارزش معتبر ملک با تاریخ آخرین گزارش در برآورد می‌ماند.</p>
+        <details><summary>نسخهٔ ۲۴٫۷۷٫۰</summary>
         <p>در «ثروت و نقدینگی» جمع دارایی، نقد امروز و اقساط نزدیک را ببینید. «جزئیات محاسبه» نشان می‌دهد کدام حساب‌ها در جمع آمده‌اند.</p>
         <p>از «بیشتر ← بررسی‌های من» دلیل ناقص بودن ارقام را پیدا کنید. باز کردن این فهرست هیچ سندی را تغییر نمی‌دهد.</p>
+        </details>
         <details><summary>نسخهٔ ۲۴٫۷۶٫۰</summary>
         <p>ثروت و نقدینگی، رقم دفتر تا امروز، جمع قابل محاسبه و موارد خارج از آن را جدا نشان می‌دهد. جمع جزئی در تحلیل هم مشخص است.</p>
         <p>برای ادامهٔ تبادل با صرافی ۳٫۵ از «بیشتر ← صرافی» کد اتصال رمزدار را وارد کنید. تا آن زمان صف حفظ می‌شود. اتصال املاک تغییری ندارد.</p>
@@ -2511,7 +2515,7 @@ const BANK_STYLE={
 };
 // Fixed id for the auto-created savings account (savings modeled as a transfer, not an expense)
 const SAVINGS_ACC_ID='sav_main';
-const APP_VERSION='v24.77.0';
+const APP_VERSION='v24.78.0';
 const SCHEMA_VERSION=2;
 const BANK_LOGO={
   'بانک ملی':'bank-meli.png',
@@ -3924,8 +3928,11 @@ function updateMoreSystemStatuses(){
     const q=(ST[target+'Outbox']||[]).length,err=!!ST.bridgeErrors?.[target];
     const dest=CostLink.destination();
     const paired=ghOn()&&!!dest&&(target==='amlak'?Suite.current()?.dest===dest:!!FxChannel.active(dest));
-    el.textContent=err?'⚠️ نیازمند بررسی':q?`${toFa(q)} مورد در صف`:paired?'اتصال تنظیم شده':'تنظیم‌نشده';
-    el.style.color=err?'var(--rd)':q?'var(--am)':paired?'var(--gr)':'var(--t3)';
+    const property=target==='amlak',last=property?Suite.current()?.read:fxLastChecked;
+    const issue=err||(paired&&(property?Suite.paused()||Suite.failed():sarafiDataInvalid||fxCheckFailed));
+    const pending=paired&&!property?fxWaiting().length:0;
+    el.textContent=issue?'نیاز به بررسی':q?`${toFa(q)} مورد در صف`:pending?toFa(pending)+' در انتظار تطبیق':paired?(last?'بررسی شد · '+new Date(last).toLocaleTimeString('fa-IR',{hour:'2-digit',minute:'2-digit'}):'در انتظار بررسی'):'تنظیم‌نشده';
+    el.style.color=issue?'var(--rd)':q||pending?'var(--am)':paired&&last?'var(--gr)':'var(--t3)';
   }
   const fxBtn=document.getElementById('set-fx');if(fxBtn)fxBtn.style.display=(ST.fx||[]).length?'':'none';
 }
@@ -4632,7 +4639,7 @@ function fxPanel(){
 }
 function fxDisconnect(){
  if(!confirm('تبادل در این دستگاه متوقف می‌شود. سوابق و فایل‌های رمزدار باقی می‌مانند. ادامه؟'))return;
- FxChannel.forget(CostLink.destination());openBridgeStatus('sarafi');
+ FxChannel.forget(CostLink.destination());fxCheckFailed=false;fxLastChecked=0;openBridgeStatus('sarafi');
 }
 async function fxPair(btn){
  const inp=document.getElementById('fx-pair-code'),out=document.getElementById('fx-result');
@@ -5210,7 +5217,7 @@ async function saveGhCfg(){
   const old=ghCfg();if(['owner','repo','token','pass'].every(k=>old[k]===c[k]))c.lastSha=old.lastSha;
   if(!ST.security?.enabled&&!confirm('بدون قفل، توکن و رمز فقط در این نشست می‌مانند. پس از بارگذاری مجدد، پشتیبان و تبادل نیاز به اتصال دوباره دارند. پیش از جایگزینی تنظیمات قبلی، رمز را جای امن نگه دارید. ادامه می‌دهید؟'))return;
   try{await persistGhCfgObject(c);}catch{return ntf('تنظیمات ذخیره نشد. قفل و فضای ذخیره‌سازی را بررسی کنید.');}
-  if(old.owner!==c.owner||old.repo!==c.repo)resetGhTracking();ghStatus();
+  if(old.owner!==c.owner||old.repo!==c.repo)resetGhTracking();ghStatus();Suite.schedule();scheduleFxCheck();
   ntf('⏳ آزمایش اتصال و اولین پشتیبان…');
   if(await ghBackup(false)){document.getElementById('gh-off').style.display='';}
 }
@@ -5539,6 +5546,7 @@ function rInvest(){
       <span>${source==='PROPERTY'?'سهم من از املاک':source==='SETUP'?'اتصال املاک':source==='FX'?'ارزش روز · صرافی':'ارزش روز · بازار'}</span>
       <b>${live==null?'بررسی':nf(live)+' ت'} ‹</b></button>`}</div>`;}).join('')}
     <div style="display:flex;justify-content:space-between;padding:9px 0 4px;font-size:13.5px;font-weight:800"><span>${complete?'جمع برآوردی':'جمع دفتری'}</span><span>${nf(estimate??total)} ت</span></div>
+    ${inv.some(a=>investmentSource(a)==='PROPERTY'&&quotes.get(a.id)!=null)&&Date.now()-ST.amlakDep?.at>86400000?'<div class="ux-note">املاک · گزارش '+new Date(ST.amlakDep.at).toLocaleDateString('fa-IR')+'</div>':''}
     ${complete?`<div class="ux-note">جمع دفتری · ${nf(total)} تومان</div>`:''}
     <div style="display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-top:8px">
       <div style="background:var(--grl);border-radius:12px;padding:9px 11px"><div style="font-size:12px;color:var(--gr);font-weight:700">دریافتی دسته‌های «سود» سال ${toFa(SY)}</div><div style="font-size:15px;font-weight:800;color:var(--gr)">${nf(yrInc)} ت</div><div style="font-size:12px;color:var(--t3)">طبق دسته‌بندی تراکنش‌ها؛ بازده محاسبه‌شده نیست</div></div>
@@ -5880,7 +5888,7 @@ async function sendSarafiOutbox(){
       for(const t of ST.tx)if(t.isTransfer&&refs.has(t.id)&&!t.fxRef)t.fxRef=refs.get(t.id);
       ST.sarafiOutbox=ST.sarafiOutbox.filter(x=>!snapshots.has(x));
       recordBridgeSuccess('sarafi',box);await sv();
-      if(epoch===stateEpoch&&!__appLocked)ntf(`💶 ${toFa(box.length)} مورد به «صرافی» ارسال شد`);
+      if(epoch===stateEpoch&&!__appLocked)updateMoreSystemStatuses();
       return box.length;
     }
   }catch{}
@@ -6084,7 +6092,7 @@ const DepositReview=(()=>{
       ${line('سرمایه، با ماندهٔ اولیه',nf(p.book))}
       ${p.opening?line('از این مبلغ، اول دوره',nf(p.opening)):''}
       ${c.available?line('اختلاف',delta(p.held-p.book)):''}</section>`).join('');
-    const legacy=valid&&!c.available?`<section class="dep-card">گزارش تجمیعی · در املاک ۱.۱۶ یا جدیدتر «ارسال وضعیت» را بزنید، سپس در سرمایه وضعیت را دریافت کنید.
+    const legacy=valid&&!c.available?`<section class="dep-card">گزارش تجمیعی · اتصال سبد را در املاک بررسی کنید، سپس در سرمایه وضعیت را دریافت کنید.
       ${(a.list||[]).map(r=>line(r.n,nf(r.dep)+(r.prt?' · خارج از جمع':''))).join('')}</section>`:'';
     const issues=[];
     if(!valid)issues.push('وضعیت کامل املاک دریافت نشده است.');
@@ -6243,8 +6251,24 @@ function sarafiSpends(list,eu){
     if(!t)ST.tx.push({id:uid(),tp:'expense',cat:sfSpendCat(x.cat),a:Math.round(x.toman),dsc,day:x.date.d,m:x.date.m,y:x.date.y,accId:eu.id,nature:'operating',sfSpend:x.id});
     else Object.assign(t,{a:Math.round(x.toman),dsc,day:x.date.d,m:x.date.m,y:x.date.y,accId:eu.id});});
 }
-let sarafiDataInvalid=false;
-async function sarafiSync(){
+let sarafiDataInvalid=false,fxReading=null,fxLastChecked=0,fxCheckFailed=false,fxCheckTimer;
+function scheduleFxCheck(){
+  clearTimeout(fxCheckTimer);
+  fxCheckTimer=setTimeout(async()=>{
+    if(document.hidden||navigator.onLine===false||__appLocked||!storageHealthy||stateReplacing||
+       !ghOn()||!FxChannel.active(CostLink.destination()))return;
+    try{
+      await flushSarafiOutbox();
+      await sarafiSync();
+      if(!__appLocked)updateMoreSystemStatuses();
+    }catch{fxCheckFailed=true;}
+  },1000);
+}
+function sarafiSync(){
+  if(!fxReading)fxReading=readFxReport().finally(()=>{fxReading=null;});
+  return fxReading;
+}
+async function readFxReport(){
   if(!ghOn()||__appLocked||stateReplacing||!storageHealthy)return false;
   const epoch=stateEpoch,dest=CostLink.destination();
   const current=()=>epoch===stateEpoch&&dest===CostLink.destination()&&!__appLocked&&!stateReplacing&&storageHealthy;
@@ -6253,10 +6277,15 @@ async function sarafiSync(){
     await verifyPrivate(dest);if(!current())return false;
     const link=await FxChannel.load(dest);if(!current())return false;
     const j=await CostLink.request(dest,FxChannel.path(link,'status'));
-    if(!current()||j?.type!=='file'||j.encoding!=='base64'||typeof j.content!=='string')return false;
+    if(!current())return false;
+    if(j?.type!=='file'||j.encoding!=='base64'||typeof j.content!=='string'){fxCheckFailed=!!j||!!ST.sarafiAt;return false;}
     const st=await FxChannel.open(link,'status',j);
     if(!current()||FxChannel.active(dest)!==link.ref)return false;
-    if(!st||!Number.isFinite(st.target)||!Number.isSafeInteger(st.at)||st.at>Date.now()+300000||!(st.at>(ST.sarafiAt||0))||st.ready===false)return false;
+    if(st?.at===ST.sarafiAt&&Number.isSafeInteger(st.revision)&&st.revision===ST.fxRevision){
+      fxLastChecked=Date.now();fxCheckFailed=false;
+      return false;
+    }
+    if(!st||!Number.isFinite(st.target)||!Number.isSafeInteger(st.at)||st.at>Date.now()+300000||!(st.at>(ST.sarafiAt||0))||st.ready===false){fxCheckFailed=true;return false;}
     if(st.v!=null&&![1,2].includes(st.v))return false;
     if(st.v===2 && (!Array.isArray(st.spends)||new Set(st.spends.map(x=>x?.id)).size!==st.spends.length||
         st.spends.some(x=>!x?.id||!Number.isFinite(x.toman)||x.toman<=0||!x.date||!Number.isInteger(x.date.y)||x.date.y<1380||x.date.y>=1500||
@@ -6288,10 +6317,14 @@ async function sarafiSync(){
       if(epoch===stateEpoch&&!stateReplacing&&ledgerWrite<=previousWrite+1)ST=before;
       throw error;
     }
-    rDash();return true;
-  }catch(e){return false;}
+    fxCheckFailed=false;fxLastChecked=Date.now();
+    rDash();refreshInvestmentViews(true);return true;
+  }catch(e){if(current())fxCheckFailed=true;return false;}
 }
-document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='visible'&&typeof ghOn==='function'&&ghOn()){flushSarafiOutbox();sarafiSync();amlakDepSync();}});
+document.addEventListener('visibilitychange',()=>{if(!document.hidden)scheduleFxCheck();});
+window.addEventListener('online',scheduleFxCheck);
+window.addEventListener('pageshow',()=>{if(storageHealthy)scheduleFxCheck();});
+setInterval(()=>{if(!document.hidden)scheduleFxCheck();},300000);
 function copyTok(id){const v=(document.getElementById(id)||{}).value||'';if(!v){ntf('⚠️ توکنی وارد نشده');return;}
   (navigator.clipboard?navigator.clipboard.writeText(v):Promise.reject()).then(()=>ntf('📋 توکن کپی شد؛ در اپ دیگر بچسبانید')).catch(()=>{const el=document.getElementById(id);el.type='text';el.select();ntf('توکن را انتخاب و کپی کنید');});}
 // v24.16: one-tap paste from the clipboard into the SMS inbox (falls back to the paste box)
@@ -6706,6 +6739,8 @@ async function applyBackupObject(p){
     await saveQueue;if(!storageHealthy)throw new Error('ابتدا مشکل ذخیره را برطرف کنید');
     const previous=JSON.parse(JSON.stringify(ST));
     await saveSnapshot('before_restore',{savedAt:Date.now(),state:previous});
+    Suite.onRestore();
+    fxLastChecked=0;fxCheckFailed=false;
     ST=candidate;
     try{await sv();}catch(e){ST=previous;throw e;}
     rDash();rTx();rSett();
@@ -8383,7 +8418,7 @@ async function completeAppUnlock(wrapKey,rawBytes){
   try{NW_SHOW=localStorage.getItem('srm_nw_show')==='1';}catch(e){}
   if(resolve)resolve();
   else if(wasReLock||storageHealthy){try{rDash();}catch(e){}}
-  if(wasReLock)resumeGhBackup();
+  if(wasReLock){resumeGhBackup();Suite.schedule();scheduleFxCheck();}
 }
 async function submitLockPin(){
   const el=document.getElementById('lockpin');
@@ -8469,7 +8504,7 @@ async function init(){
   Suite.load().then(Suite.schedule);
   // v24.2: Firebase is optional and loaded in the background; the app never waits for Google.
   setTimeout(()=>{initFirebaseLazy().then(ok=>{if(ok)attachCloudListener();});},1500);
-  setTimeout(()=>{resumeGhBackup();BuildingCosts.schedule();if(ghOn()){flushAmlakOutbox();flushSarafiOutbox();sarafiSync();amlakDepSync();}},6000);
+  setTimeout(()=>{resumeGhBackup();BuildingCosts.schedule();scheduleFxCheck();},6000);
   setTimeout(()=>{if(ghOn())smsInboxPull(false);},2000);
   setTimeout(chkLoansDue, 3500);
   // Auto-request notification permission on first launch
@@ -9018,21 +9053,22 @@ let bridgeView=null;
 function openBridgeStatus(target=null){
   bridgeView=['amlak','sarafi'].includes(target)?target:null;document.getElementById('bridge-title').textContent=bridgeView==='amlak'?'ارتباط با املاک':bridgeView==='sarafi'?'ارتباط با صرافی':'ارتباط با املاک و صرافی';
   const box=document.getElementById('bridge-body');
-  box.innerHTML='<div id="bridge-access" class="connection-badge" role="status">در حال بررسی اتصال…</div><p class="ux-note">'+(ghOn()?'تنظیمات GitHub موجود است؛ موفقیت هر ارسال جداگانه گزارش می‌شود.':'برای ارسال، ابتدا اتصال GitHub را تنظیم کنید؛ صف موجود حفظ می‌شود.')+'</p><button class="btn btns" onclick="openBridgeConnectionSettings()">تنظیم اتصال GitHub</button><p class="ux-note">ارسال به صندوق مقصد با ثبت نهایی در آن اپ فرق دارد. اطلاعات قرارداد در «املاک» و معامله و هزینه ارزی در «صرافی» اصلاح می‌شود.</p>'+(bridgeView?[bridgeView]:['amlak','sarafi']).map(target=>{
+  box.innerHTML='<div id="bridge-access" class="connection-badge" role="status">در حال بررسی اتصال…</div><p class="ux-note">'+(ghOn()?'پس از اتصال، تبادل خودکار است.':'برای ارسال، ابتدا اتصال GitHub را تنظیم کنید؛ صف موجود حفظ می‌شود.')+'</p><button class="btn btns" onclick="openBridgeConnectionSettings()">تنظیم اتصال GitHub</button><p class="ux-note">تطبیق قرارداد در املاک و معامله در صرافی انجام می‌شود.</p>'+(bridgeView?[bridgeView]:['amlak','sarafi']).map(target=>{
     const name=target==='amlak'?'املاک':'صرافی',queue=ST[target+'Outbox']||[],history=(ST.bridgeLog||[]).filter(x=>x.target===target).slice(-10).reverse();
     return `<div class="ux-section"><h3>${name}</h3><p class="ux-note">${ST.bridgeErrors?.[target]?'نیازمند بررسی اتصال؛ موارد ارسال‌نشده در صف حفظ شده‌اند.':queue.length?'در انتظار ارسال':'موردی در صف نیست'}</p>
       ${queue.map(x=>uxRow('در صف ارسال',money(x.a||0))).join('')}
       ${target==='sarafi'?fxWaiting().filter(x=>!queue.some(q=>q.id===x.id)).map(x=>uxRow((x.delta>0?'پرداخت':'دریافت')+' · منتظر تطبیق',money(x.t.a))).join(''):''}
       ${target==='sarafi'&&sarafiDataInvalid?'<p class="ux-note">گزارش قابل تطبیق نیست. نسخه و اتصال صرافی را بررسی کنید.</p>':''}
+      <details><summary>سوابق و عیب‌یابی</summary>
       ${history.map(x=>uxRow('ارسال به صندوق · '+new Date(x.at).toLocaleString('fa-IR'),money(x.a))).join('')}
       ${!history.length?'<p class="ux-note">هنوز ارسال تأییدشده‌ای در این نسخه ثبت نشده است.</p>':''}
-      <button class="btn btns" onclick="retryBridge('${target}')">تلاش برای ارسال صف ${name}</button>${target==='amlak'&&(ST.amlakDep||depositLiability()>0)?`<button type="button" class="btn btns" onclick="cls('bridgem');openDepCompare()">مقایسهٔ ودیعه‌ها با «املاک»</button>`:''}${target==='amlak'&&(ST.rentalContracts||[]).length?`<button type="button" class="btn btns" onclick="exportRentForAmlak()">📤 خروجی قراردادهای قدیمی برای انتقال به «املاک»</button>`:''}</div>`;
+      <button class="btn btns" onclick="retryBridge('${target}')">بررسی دوبارهٔ ارتباط با ${name}</button></details>${target==='amlak'&&(ST.amlakDep||depositLiability()>0)?`<button type="button" class="btn btns" onclick="cls('bridgem');openDepCompare()">مقایسهٔ ودیعه‌ها با «املاک»</button>`:''}${target==='amlak'&&(ST.rentalContracts||[]).length?`<button type="button" class="btn btns" onclick="exportRentForAmlak()">📤 خروجی قراردادهای قدیمی برای انتقال به «املاک»</button>`:''}</div>`;
   }).join('');if(bridgeView==='sarafi')box.insertAdjacentHTML('afterbegin',fxPanel());if(bridgeView!=='sarafi'){box.insertAdjacentHTML('afterbegin',Suite.panel());box.insertAdjacentHTML('beforeend','<div class="ux-section" id="bc-status"></div>');BuildingCosts.status().catch(()=>{});}
   document.getElementById('bridgem').classList.add('on');checkBridgeAccess(bridgeView);
 }
 async function retryBridge(target){
  const view=bridgeView,el=document.getElementById('fx-result');
- if(target==='amlak'){await flushAmlakOutbox();openBridgeStatus(view);return;}
+ if(target==='amlak'){await Suite.sync(true);if(!__appLocked&&bridgeView===view&&document.getElementById('bridgem').classList.contains('on'))openBridgeStatus(view);return;}
  const dest=CostLink.destination();
  if(!FxChannel.active(dest)){if(el)el.textContent='ابتدا کد اتصال را وارد کنید.';else openBridgeStatus('sarafi');return;}
  if(el)el.textContent='در حال همگام‌سازی…';
@@ -9040,7 +9076,7 @@ async function retryBridge(target){
  if(__appLocked||bridgeView!==view||!document.getElementById('bridgem').classList.contains('on')||el&&!el.isConnected)return;
  openBridgeStatus(view);
  const note=document.getElementById('fx-result');
- if(note)note.textContent='ارسال '+toFa(sent)+' ردیف · '+(ok?'گزارش جدید دریافت شد.':'گزارش تازه‌ای تأیید نشد. در صرافی «دریافت و ارسال وضعیت» را بررسی کنید.');
+ if(note)note.textContent='ارسال '+toFa(sent)+' ردیف · '+(ok?'گزارش جدید دریافت شد.':'گزارش جدیدی دریافت نشد.');
 }
 function openProtection(){
   const box=document.getElementById('protection-body');const ts=Number(ST._savedAt)||0,gh=Number(localStorage.getItem(GH_LAST))||0,file=getLastBackupTs();
@@ -10435,6 +10471,17 @@ const Suite=(()=>{
  const equal=(a,b)=>JSON.stringify(a)===JSON.stringify(b);
  let link=null,error='',busy=false,timer,again=false,loaded=false;
  const waiters=[];
+ // Restoring a ledger never transfers the authority of its previous state.
+ const restoreKey=storeKey+'-restored';
+ function onRestore(){
+   clearTimeout(timer);
+   if(link)localStorage.setItem(restoreKey,link.ref);
+ }
+ function paused(){return !!link&&localStorage.getItem(restoreKey)===link.ref;}
+ function resume(){
+   if(!paused()||busy||!BookPort.live()||!confirm('پس از بررسی دفتر بازیابی‌شده، تبادل این سبد ادامه پیدا کند؟'))return;
+   localStorage.removeItem(restoreKey);schedule();paint();
+ }
 
  let loading=null,stage='';
  const storageMessage='حافظهٔ اتصال در دسترس نیست. برنامه را کامل ببندید و باز کنید. داده‌های برنامه را پاک نکنید.';
@@ -10464,12 +10511,13 @@ const Suite=(()=>{
    const state=busy?stage||'در حال بررسی…':link?(!ok?'مخزن یا دسترسی تغییر کرده':error?'اتصال ذخیره شده · نیاز به بررسی':link.read&&link.sent?'متصل · تبادل تأیید شد':'اتصال ذخیره شده · در انتظار تبادل'):'';
    const alert=`<div id="book-error" class="review-error" role="alert" ${error?'':'hidden'}>${esc(error)}</div>`;
    return `<section id="book-connect" aria-busy="${busy}">
-     <strong>اتصال یک‌بارهٔ سبد املاک</strong>
+     <strong>ارتباط با املاک</strong>
+     ${paused()?'<button class="btn" type="button" onclick="Suite.resume()">ادامهٔ تبادل پس از بررسی بازیابی</button>':''}
      ${link?`<p role="status">${state}</p>${alert}
-       <small>آخرین ارسال هزینه و واریز · ${fmt(link.sent)}<br>آخرین خواندن فهرست املاک · ${fmt(link.read)}<br>زمان دادهٔ مقابل · ${fmt(link.remoteAt)} ${past?' · قدیمی':''}</small>
+       <details><summary>جزئیات اتصال</summary><small>آخرین ارسال هزینه و واریز · ${fmt(link.sent)}<br>آخرین خواندن فهرست املاک · ${fmt(link.read)}<br>زمان دادهٔ مقابل · ${fmt(link.remoteAt)} ${past?' · قدیمی':''}</small>
        <div>${BookPort.summary(link)}</div>
        <button type="button" class="btn btns" onclick="Suite.sync(true)" ${busy?'disabled':''}>به‌روزرسانی دوطرفه</button>
-       <button type="button" class="btn btns" onclick="Suite.off()" ${busy?'disabled':''}>قطع اتصال سبد در این دستگاه</button>`:
+       <button type="button" class="btn btns" onclick="Suite.off()" ${busy?'disabled':''}>قطع اتصال سبد در این دستگاه</button></details>`:
        `<p class="ux-note">با تأیید شما، فهرست و سهم ملک‌های فعلی و آینده، ماندهٔ ودیعه به تفکیک ملک، وضعیت تطبیق و گردش‌های انتخابی هنگام باز بودن اپ به‌صورت رمزدار مبادله می‌شوند. سابقه در مخزن می‌ماند. برای هر اپ یک دستگاه فرستنده انتخاب کنید.</p>
        <div class="ux-note">${dest?`مخزن انتخابی <bdi dir="ltr">${esc(dest)}</bdi>`:'ابتدا همان مخزن خصوصی املاک را از «تنظیم اتصال GitHub» انتخاب کنید.'}</div>
        <label for="book-key">کد سبد از املاک</label>
@@ -10500,8 +10548,8 @@ const Suite=(()=>{
    node?.scrollIntoView?.({block:'nearest'});
  }
  function schedule(){
-   if(!link)return;
-   clearTimeout(timer);timer=setTimeout(()=>sync(),2400);
+   if(!link||document.hidden||navigator.onLine===false)return;
+   clearTimeout(timer);timer=setTimeout(()=>sync(),1800);
  }
  async function pair(){
    if(link||busy)return;
@@ -10534,7 +10582,7 @@ const Suite=(()=>{
      clearInput();link=next;error='';
    }catch(e){error=message(e);}
    finally{
-     busy=false;stage='';paint();feedback();
+     busy=false;stage='';paint();if(!__appLocked)updateMoreSystemStatuses();feedback();
      if(!link)waiters.splice(0).forEach(({resolve})=>resolve(false));
    }
    if(link)await sync(true);
@@ -10559,8 +10607,9 @@ const Suite=(()=>{
    }
    if(!manual&&(document.hidden||!BookPort.live()))return false;
    busy=true;error='';progress('خواندن فهرست به‌روز از املاک…');
-   const l=link,guard=()=>{if(!BookPort.live()||CostLink.destination()!==l.dest||l!==link)throw Error('اتصال یا دفتر تغییر کرده است');};
+   const l=link,guard=()=>{if(paused()||!BookPort.live()||CostLink.destination()!==l.dest||l!==link)throw Error('اتصال یا دفتر تغییر کرده است');};
    try{
+     if(paused())throw Error('دفتر بازیابی شده است. برای ادامه، آن را بررسی کنید.');
      guard();await BookPort.ready();guard();
      const incoming=await CostLink.read(channel(l,peer));guard();
      if(!incoming)throw Error('فایل مقصد در دسترس نیست. آخرین اطلاعات حفظ شد');
@@ -10580,7 +10629,7 @@ const Suite=(()=>{
      const same=equal(last?.rows[0],payload);
      if(last?.sha!==l.sha&&!same)throw Error('فایل این دستگاه حذف شده یا جای دیگری تغییر کرده است. هیچ جایگزینی انجام نشد');
      let sha=last?.sha,sent=last?.at;
-     if(!same||manual||Date.now()-sent>43200000){
+     if(!same||Date.now()-sent>43200000){
        sent=Math.max(Date.now(),(sent||0)+1);
        progress('ارسال رمزدار گردش‌های انتخابی…');
        const content=await CostLink.seal(out,[payload],sent);
@@ -10593,11 +10642,11 @@ const Suite=(()=>{
        if(!sha)throw Error('ارسال تأیید نشد');
      }
      const next={...l,sha,sent,data,remoteAt:incoming?.at,read:incoming?Date.now():null};
-     await dbSet(storeKey,next);link=next;error='';
-     await BookPort.sent(payload);BookPort.repaint();return true;
+     await dbSet(storeKey,next);guard();link=next;error='';
+     await BookPort.sent(payload);if(!equal(l.data,data))BookPort.repaint();return true;
    }catch(e){error=message(e)+' · اطلاعات تازه تأیید نشد';return false;}
    finally{
-     busy=false;stage='';paint();
+     busy=false;stage='';paint();if(!__appLocked)updateMoreSystemStatuses();
      if(waiters.length){
        const pending=waiters.splice(0),send=pending.some(w=>w.manual);
        if(send)again=false;
@@ -10607,10 +10656,11 @@ const Suite=(()=>{
    }
  }
  window.addEventListener('online',schedule);
+ window.addEventListener('pageshow',schedule);
  document.addEventListener('visibilitychange',()=>{if(!document.hidden)schedule();else if(link)paint();});
  setInterval(()=>{if(!document.hidden&&link&&BookPort.live())schedule();},300000);
  window.addEventListener('sarmaye-pause',clearInput);
- return {panel,load,pair,schedule,sync,readStatus,off,paint,clearInput,current:()=>link,failed:()=>!!error};
+ return {panel,load,pair,schedule,sync,onRestore,resume,paused,readStatus,off,paint,clearInput,current:()=>link,failed:()=>!!error};
 })();
 
 window.addEventListener('sarmaye-saved',Suite.schedule);
@@ -10713,9 +10763,9 @@ if(reportTrendPanel&&window.matchMedia){
 
 init();
 </script>
-<script defer src="./ai-model.js?v=24.77.0"></script>
-<script defer src="./wealth.js?v=24.77.0"></script>
-<script defer src="./ai-drive.js?v=24.77.0"></script>
-<script defer src="./ai-ui.js?v=24.77.0"></script>
+<script defer src="./ai-model.js?v=24.78.0"></script>
+<script defer src="./wealth.js?v=24.78.0"></script>
+<script defer src="./ai-drive.js?v=24.78.0"></script>
+<script defer src="./ai-ui.js?v=24.78.0"></script>
 </body>
 </html>
