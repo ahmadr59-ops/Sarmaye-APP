@@ -1056,6 +1056,8 @@ html body,html[data-theme=dark] body{background:var(--bg)}
   <div class="mh"></div>
   <h2>پشتیبان GitHub</h2>
   <p id="gh-status" class="ux-note"></p>
+  <button type="button" id="gh-compare" class="btn btns" hidden onclick="ghCompare()">مقایسه با GitHub بدون جایگزینی</button>
+  <div class="ux-note" id="gh-comparison" role="status" style="white-space:pre-line"></div>
   <details style="margin-bottom:12px"><summary style="font-size:12.5px;color:var(--pr);font-weight:700;cursor:pointer">راهنمای یک‌باره (حدود ۳ دقیقه)</summary>
     <ol style="font-size:12px;color:var(--t2);line-height:2;padding-right:18px;margin-top:6px">
       <li>در github.com یک ریپوی <b>Private</b> با نام <code>sarmaye-backup</code> بسازید.</li>
@@ -2515,7 +2517,7 @@ const BANK_STYLE={
 };
 // Fixed id for the auto-created savings account (savings modeled as a transfer, not an expense)
 const SAVINGS_ACC_ID='sav_main';
-const APP_VERSION='v24.79.0';
+const APP_VERSION='v24.79.1';
 const SCHEMA_VERSION=2;
 const BANK_LOGO={
   'بانک ملی':'bank-meli.png',
@@ -5045,6 +5047,7 @@ function ghCfg(){
   return raw;
 }
 function storeGhConfig(raw,c){
+  if(!ghUnchanged(c))localStorage.removeItem(GH_PENDING);
   localStorage.setItem(GH_KEY,JSON.stringify(raw));
   __ghSecretCache={key:ghCacheKey(raw),token:c.token||'',pass:c.pass||''};
   try{localStorage.removeItem(GH_KEY+'_legacy_rev');}catch{}
@@ -5109,7 +5112,7 @@ let ghFailures=0;
 function refreshBackupTasks(){rTodo();chkNotifBadge();}
 function resetGhTracking(){
   clearTimeout(ghTimer);ghFailures=0;
-  for(const key of [GH_PROOF,GH_ISSUE,GH_LAST])localStorage.removeItem(key);
+  for(const key of [GH_PROOF,GH_ISSUE,GH_LAST,GH_PENDING])localStorage.removeItem(key);
 }
 function pendingGhBackup(){
   return ghOn()&&!__appLocked&&storageHealthy&&(ST.tx?.length||ST.accounts?.length||ST.loans?.length)&&
@@ -5126,6 +5129,90 @@ function fileBackupDue(){
   const last=getLastBackupTs();
   return (ST.tx?.length||ST.accounts?.length||ST.loans?.length)>0&&!ghOn()&&(!last||(ST._savedAt>last&&Date.now()-last>=7*864e5));
 }
+// An upload may commit just as iOS suspends the page. Remember only a digest
+// of the exact encrypted bytes, never the password, token or plaintext.
+const GH_PENDING='srm_gh_pending';
+function ghPending(){
+  try{return JSON.parse(localStorage.getItem(GH_PENDING)||'null');}catch{return null;}
+}
+async function ghDigest(bytes){
+  return buf2b64(new Uint8Array(await crypto.subtle.digest('SHA-256',bytes)));
+}
+function ghUnchanged(c){
+  const now=ghCfg();
+  return !__appLocked&&storageHealthy&&!stateReplacing&&['owner','repo','token','pass','lastSha'].every(k=>c[k]===now[k]);
+}
+async function ghFileBytes(file,dest){
+  if(!file?.sha||CostLink.destination()!==dest)throw Error('نسخه یا اتصال تغییر کرد');
+  if(file.content&&file.encoding==='base64')return b642buf(file.content);
+  // The Contents endpoint omits inline data for larger files. Pin by blob ID.
+  if(!/^[a-f0-9]{40,64}$/.test(file.sha))throw Error('شناسهٔ پشتیبان نامعتبر است');
+  const blob=await CostLink.request(dest,'/git/blobs/'+file.sha);
+  if(blob?.sha!==file.sha||!blob.content||blob.encoding!=='base64')throw Error('دریافت نسخه کامل نشد');
+  return b642buf(blob.content);
+}
+function ghAcknowledge(c,sha,rev,at){
+  if(!sha||!ghUnchanged(c))return false;
+  saveGhLastSha(sha);
+  if(ghCfg().lastSha!==sha)throw Error('ثبت شناسهٔ پشتیبان روی دستگاه انجام نشد');
+  localStorage.setItem(GH_LAST,String(at));
+  localStorage.setItem(GH_PROOF,String(rev||''));
+  localStorage.removeItem(GH_PENDING);
+  localStorage.removeItem(GH_ISSUE);ghFailures=0;clearTimeout(ghTimer);
+  if(stateRevision(ST)!==rev)ghSchedule();
+  ghStatus();refreshBackupTasks();
+  return true;
+}
+// Only local storage bookkeeping is excluded. Keep every ledger and settings field.
+function ghComparable(s){
+  const {_storageRev,_savedAt,...data}=s;
+  return ghOrderedJSON(data);
+}
+function ghOrderedJSON(data){
+  return JSON.stringify(data,(_,v)=>v&&typeof v==='object'&&!Array.isArray(v)
+    ?Object.fromEntries(Object.keys(v).sort().map(k=>[k,v[k]])):v);
+}
+function ghDiffSummary(remote,local){
+  const txMap=s=>new Map(s.tx.map(t=>[t.id,ghOrderedJSON(t)]));
+  const a=txMap(local),b=txMap(remote);
+  const only=(l,r)=>[...l.keys()].filter(id=>!r.has(id)).length;
+  const changed=[...a].filter(([id,row])=>b.has(id)&&row!==b.get(id)).length;
+  const groups={accounts:'حساب‌ها',loans:'وام‌ها',budgets:'بودجه',cats:'دسته‌ها',properties:'املاک',rentPayments:'اجاره‌ها',fx:'ارز',security:'قفل',smsQueue:'صف پیامک'};
+  const diff=[...new Set([...Object.keys(local),...Object.keys(remote)])].filter(k=>
+    !['tx','_storageRev','_savedAt'].includes(k)&&ghOrderedJSON(local[k])!==ghOrderedJSON(remote[k]));
+  const more=[...new Set(diff.map(k=>groups[k]||'سایر اطلاعات و تنظیمات'))];
+  const line=(label,s)=>label+' · '+toFa(s.tx.length)+' تراکنش · '+(s._savedAt?new Date(s._savedAt).toLocaleString('fa-IR'):'زمان نامشخص');
+  return [line('این دستگاه',local),line('GitHub',remote),
+    'فقط روی دستگاه '+toFa(only(a,b))+' · فقط در GitHub '+toFa(only(b,a))+' · با محتوای متفاوت '+toFa(changed),
+    more.length?'تفاوت در '+more.join('، '):'',
+    'دو نسخه متفاوت‌اند. پیش از انتخاب نسخه، از گوشی فایل پشتیبان بگیرید.'].filter(Boolean).join('\n');
+}
+async function ghCompare(){
+  if(ghBusy||!ghOn()||!storageHealthy||__appLocked)return;
+  const c=ghCfg(),dest=CostLink.destination(),out=document.getElementById('gh-comparison');
+  ghBusy=true;out.textContent='در حال مقایسه روی این دستگاه…';
+  try{
+    await saveQueue;
+    if(!ghUnchanged(c))return;
+    const snapshot=JSON.parse(JSON.stringify(ST));
+    await verifyPrivate(dest);
+    const file=await CostLink.request(dest,'/contents/'+GH_FILE);
+    if(!ghUnchanged(c))return;
+    const bytes=await ghFileBytes(file,dest);
+    const envelope=JSON.parse(new TextDecoder().decode(bytes));
+    if(envelope?.srmEnc!==1||!c.pass)throw Error();
+    const remote=await decryptJSON(envelope,c.pass);
+    if(!ghUnchanged(c))return;
+    if(!Array.isArray(remote?.tx)||!remote.cats)throw Error();
+    if(JSON.stringify(snapshot)!==JSON.stringify(ST)){out.textContent='اطلاعات دستگاه تغییر کرد. دوباره مقایسه کنید.';return;}
+    if(ghComparable(remote)===ghComparable(snapshot)){
+      if(!ghAcknowledge(c,file.sha,stateRevision(snapshot),Date.now()))throw Error();
+      out.textContent='دو نسخه یکسان‌اند. پشتیبان‌گیری خودکار فعال است. فایلی جایگزین نشد.';
+    }else out.textContent=ghDiffSummary(remote,snapshot);
+  }catch{
+    if(ghUnchanged(c))out.textContent='مقایسه کامل نشد. اتصال و رمز پشتیبان را بررسی کنید. هیچ فایلی جایگزین نشد.';
+  }finally{ghBusy=false;}
+}
 async function ghBackup(silent){
   if(!ghOn()||!storageHealthy||__appLocked)return false;
   if(ghBusy){if(silent)scheduleGhAttempt(15000);return false;}
@@ -5135,15 +5222,31 @@ async function ghBackup(silent){
     const snapshot=JSON.parse(JSON.stringify(ST));
     if(!c.pass)throw Error('رمز پشتیبان GitHub را تعیین کنید');
     const dest=CostLink.destination();
-    const payload=JSON.stringify(await encryptJSON(snapshot,c.pass));
+    if(!ghUnchanged(c))return false;
     let sha;const g=await ghFetch('/contents/'+GH_FILE);
-    if(g.ok){sha=(await g.json()).sha;
+    if(g.ok){
+      const file=await g.json();sha=file.sha;
+      if(!sha||typeof sha!=='string')throw Error('شناسهٔ پشتیبان دریافت نشد');
+      if(!ghUnchanged(c))return false;
       if(c.lastSha!==sha){
-        if(silent||!confirm('نسخهٔ GitHub متفاوت است. اطلاعات این دستگاه جایگزین آن شود؟ تاریخچه قبلی حفظ می‌شود.'))
-          throw Object.assign(new Error('نسخهٔ GitHub متفاوت است. ابتدا تاریخچه را بررسی کنید.'),{conflict:true});
-
+        const pending=ghPending();
+        if(pending?.dest===dest&&pending.base===c.lastSha&&pending.digest===await ghDigest(await ghFileBytes(file,dest))){
+          // Only acknowledge our own upload. Later edits still need a backup.
+          if(!ghAcknowledge(c,sha,pending.rev,pending.at))return false;
+          if(pending.rev&&stateRevision(snapshot)===pending.rev){
+            if(!silent)ntf('پشتیبان قبلی تأیید شد');return true;
+          }
+          c.lastSha=sha;
+        }else{
+          if(!ghUnchanged(c))return false;
+          if(silent||!confirm('نسخهٔ پشتیبان GitHub تغییر کرده است. فقط اگر اطلاعات این دستگاه کامل است، آن را جایگزین نسخهٔ GitHub کنید. تاریخچه قبلی حفظ می‌شود. ادامه می‌دهید؟'))
+            throw Object.assign(new Error('ارسال خودکار متوقف شد. دو نسخه را مقایسه کنید.'),{conflict:true});
+        }
       }
     }else if(g.status!==404)throw new Error(ghErr(g));
+    else if(c.lastSha&&silent)throw Object.assign(new Error('فایل قبلی پیدا نشد. تاریخچه را بررسی کنید.'),{conflict:true});
+    const payload=JSON.stringify(await encryptJSON(snapshot,c.pass));
+    const digest=await ghDigest(new TextEncoder().encode(payload));
     if(silent&&!snapshot.tx.length&&!snapshot.accounts?.length&&!snapshot.loans?.length)return false;
     const t=today();const hm=new Date().toTimeString().slice(0,5);
     if(silent){
@@ -5152,27 +5255,32 @@ async function ghBackup(silent){
       if(!current||stateRevision(current)!==stateRevision(snapshot)||!ghOn())return false;
     }
     await verifyPrivate(dest);
-    if(__appLocked||!storageHealthy||stateReplacing||['owner','repo','token','pass'].some(k=>c[k]!==ghCfg()[k]))throw Error('اتصال تغییر کرد');
+    if(!ghUnchanged(c))return false;
+    localStorage.setItem(GH_PENDING,JSON.stringify({dest,base:c.lastSha,digest,rev:stateRevision(snapshot),at:Date.now()}));
     const p=await ghFetch('/contents/'+GH_FILE,{method:'PUT',body:JSON.stringify({message:`پشتیبان ${t.y}/${t.m}/${t.d} ${hm} — ${APP_VERSION}`,content:ghB64(payload),sha})});
-    if(!p.ok)throw Object.assign(new Error(ghErr(p)),{conflict:p.status===409});
+    if(!p.ok){
+      // A simultaneous update on the branch may leave the backup file untouched.
+      if(p.status===409&&ghUnchanged(c)){
+        const next=await CostLink.request(dest,'/contents/'+GH_FILE);
+        if(!ghUnchanged(c))return false;
+        if(next?.sha!==sha&&next?.sha&&digest!==await ghDigest(await ghFileBytes(next,dest)))
+          throw Object.assign(new Error('پشتیبان تغییر کرده است. دو نسخه را مقایسه کنید.'),{conflict:true});
+      }
+      throw Error(ghErr(p));
+    }
     const result=await p.json();
-    const latest=ghCfg();
-    if(['owner','repo','token','pass'].some(k=>c[k]!==latest[k]))return false;
-    c.lastSha=result.content.sha;saveGhLastSha(c.lastSha);
-    localStorage.setItem(GH_LAST,String(Date.now()));
-    localStorage.setItem(GH_PROOF,String(stateRevision(snapshot)||''));
-    localStorage.removeItem(GH_ISSUE);ghFailures=0;clearTimeout(ghTimer);
-    if(stateRevision(ST)!==stateRevision(snapshot))scheduleGhAttempt(15000);
-    ghStatus();refreshBackupTasks();
+    if(!result.content?.sha)throw Error('شناسهٔ نسخه دریافت نشد');
+    if(!ghAcknowledge(c,result.content.sha,stateRevision(snapshot),Date.now()))return false;
     if(!silent)ntf('✅ پشتیبان در GitHub ذخیره شد');return true;
   }catch(e){
+    if(!ghUnchanged(c))return false;
     ghFailures++;
     if(e.conflict){clearTimeout(ghTimer);localStorage.setItem(GH_ISSUE,'conflict');}
     else{
       if(localStorage.getItem(GH_ISSUE)!=='conflict'&&(ghFailures>=3||!silent))localStorage.setItem(GH_ISSUE,'failed');
       if(ghFailures<3&&pendingGhBackup())scheduleGhAttempt(ghFailures*30000);
     }
-    refreshBackupTasks();
+    ghStatus();refreshBackupTasks();
     const el=document.getElementById('gh-status');
     if(el)el.textContent='⚠️ پشتیبان GitHub انجام نشد. '+(e.message||'اتصال برقرار نشد');
     if(!silent)ntf('⚠️ پشتیبان GitHub · '+(e.message||'اتصال برقرار نشد'));return false;}
@@ -5198,6 +5306,11 @@ async function ghRestore(sha){
   }catch(e){ntf('⚠️ بازیابی GitHub: '+(e.message||'اتصال برقرار نشد'));}
 }
 function ghStatus(){
+  const conflict=localStorage.getItem(GH_ISSUE)==='conflict';
+  const compare=document.getElementById('gh-compare');
+  compare.hidden=!ghOn()||!conflict;
+  compare.style.display=compare.hidden?'none':'block';
+  document.getElementById('gh-comparison').textContent='';
   const el=document.getElementById('gh-status');if(!el)return;
   if(!ghOn()&&ghRawCfg().session){el.textContent='اتصال موقت پایان یافت. برای ادامهٔ پشتیبان و تبادل، توکن و رمز را دوباره وارد کنید.';return;}
   if(!ghOn()&&ghRawCfg().enc){el.textContent='تنظیمات رمزگذاری‌شده باز نشد. قفل و دسترسی GitHub را بررسی کنید.';return;}
@@ -5205,11 +5318,13 @@ function ghStatus(){
   const c=ghCfg(),raw=ghRawCfg();const last=+localStorage.getItem(GH_LAST)||0;
   if(!c.pass){el.textContent='ارسال پشتیبان متوقف است. رمز پشتیبان GitHub را وارد کنید';return;}
   const prot=raw.enc?' · 🔒 توکن روی دستگاه رمزنگاری‌شده':(raw.session?' · اتصال موقت تا بارگذاری مجدد':' · تنظیمات قدیمی بدون رمزنگاری محلی است. قفل ورود را فعال کنید.');
-  el.textContent=`خودکار؛ حدود ۱۵ ثانیه پس از آخرین تغییر، هنگام بازبودن اپ و دسترسی به اینترنت — ${c.owner}/${c.repo}${c.pass?' (پشتیبان رمزنگاری‌شده)':''}${prot}؛ `+(last?'آخرین پشتیبان: '+new Date(last).toLocaleString('fa-IR'):'هنوز پشتیبانی ثبت نشده');
- if(localStorage.getItem(GH_ISSUE)==='conflict')el.textContent+=' · نسخهٔ متفاوت پیدا شد. پیش از جایگزینی، تاریخچه را بررسی کنید.';
+  el.textContent=`خودکار؛ حدود ۱۵ ثانیه پس از آخرین تغییر، هنگام بازبودن اپ و دسترسی به اینترنت — ${c.owner}/${c.repo}${c.pass?' (پشتیبان رمزنگاری‌شده)':''}${prot}؛ `+(last?'آخرین تأیید پشتیبان در '+new Date(last).toLocaleString('fa-IR'):'هنوز پشتیبانی ثبت نشده');
+  if(conflict)el.textContent='ارسال خودکار متوقف است. برای بررسی تفاوت پشتیبان با اطلاعات این دستگاه، دو نسخه را مقایسه کنید.'+
+    (last?' آخرین تأیید روی این دستگاه '+new Date(last).toLocaleString('fa-IR'):'');
 }
 function openGhModal(){
   ghStatus();const c=ghCfg();
+  document.querySelector('#ghm .mdl').scrollTop=0;
   document.getElementById('gh-owner').value=c.owner||'';
   document.getElementById('gh-repo').value=c.repo||'sarmaye-backup';
   document.getElementById('gh-token').value=c.token||'';
@@ -5590,7 +5705,7 @@ function buildHomeTodoRows(t=today(),fromNotif=false){
   if(credentials.token||credentials.pass)R('🛡️','GitHub · تنظیمات رمزگذاری‌نشده','openSecuritySettings()','فعال‌سازی قفل','var(--am)');
   else if((credentials.session||credentials.enc)&&!ghOn()&&!__appLocked)R('🛡️','GitHub · ارتباط قطع است','openGhModal()','بررسی اتصال','var(--am)');
   if(ghOn()&&!ghCfg().pass)R('🛡️','پشتیبان GitHub · نیاز به رمز','openGhModal()','تنظیم رمز','var(--am)');
-  if(issue==='conflict')R('⚠️','نسخهٔ GitHub متفاوت است','openGhModal()','بررسی نسخه‌ها','var(--rd)');
+  if(issue==='conflict')R('⚠️','ارسال پشتیبان GitHub متوقف است','openGhModal()','مقایسهٔ نسخه‌ها','var(--rd)');
   else if(issue==='failed')R('🛡️','پشتیبان‌گیری GitHub انجام نشد','ghBackup(false)','تلاش مجدد','var(--am)');
   else if(fileBackupDue())R('🛡️',getLastBackupTs()?'تغییرات جدید پشتیبان ندارند':'اولین پشتیبان را بسازید','openProtection()','پشتیبان');
 
@@ -8336,7 +8451,7 @@ function renderBiometricSettings(){
   if(!bioSupported()){wrap.hidden=true;return;}
   wrap.hidden=false;const on=bioConfigured();
   const st=document.getElementById('sec-bio-status'),btn=document.getElementById('sec-bio-btn');
-  if(st)st.textContent=on?'فعال روی این دستگاه — می‌توانید هنگام قفل با اثر انگشت یا تشخیص چهره وارد شوید.':'غیرفعال — در صورت پشتیبانی گوشی یا سیستم، بدون تایپ کد وارد شوید.';
+  if(st)st.textContent=on?'فعال روی این دستگاه — هنگام باز کردن اپ قفل‌شده، درخواست تأیید چهره یا اثر انگشت خودکار نمایش داده می‌شود.':'غیرفعال — در صورت پشتیبانی گوشی یا سیستم، بدون تایپ کد وارد شوید.';
   if(btn)btn.textContent=on?'غیرفعال کردن ورود بیومتریک':'فعال‌سازی ورود بیومتریک';
 }
 async function toggleBiometricLock(){
@@ -8357,27 +8472,57 @@ async function toggleBiometricLock(){
     renderBiometricSettings();ntf('✅ ورود بیومتریک فعال شد');
   }catch(e){if(e?.name!=='NotAllowedError')ntf('⚠️ فعال‌سازی بیومتریک انجام نشد: '+(e.message||'عدم پشتیبانی دستگاه'));}
 }
-async function unlockWithBiometric(){
+let bioAttempt=null,autoBioLock=null;
+function tryAutoBiometric(){
+  if(!__appLocked||!lockPromise||autoBioLock===lockPromise||document.visibilityState!=='visible')return;
+  autoBioLock=lockPromise;
+  const input=document.getElementById('lockpin');
+  if(!bioConfigured()||pinCooldownRemaining()>0||input?.value||document.activeElement===input)return;
+  unlockWithBiometric();
+}
+// Cold start may wait inside init() before its background handler is registered.
+document.addEventListener('visibilitychange',tryAutoBiometric);
+window.addEventListener('pageshow',tryAutoBiometric);
+function unlockWithBiometric(){
+  if(!__appLocked||!lockPromise||document.visibilityState==='hidden')return Promise.resolve(false);
+  if(bioAttempt?.lock===lockPromise)return bioAttempt.result;
+  const attempt={lock:lockPromise,controller:new AbortController()};
+  bioAttempt=attempt;
+  attempt.result=requestBiometric(attempt).finally(()=>{
+    if(bioAttempt===attempt)bioAttempt=null;
+  });
+  return attempt.result;
+}
+async function requestBiometric(attempt){
+  const active=()=>__appLocked&&attempt.lock===lockPromise&&bioAttempt===attempt&&
+    document.visibilityState!=='hidden'&&!attempt.controller.signal.aborted&&pinCooldownRemaining()===0;
   const cfg=bioCfg();if(!cfg||!bioSupported())return false;
   if(pinCooldownRemaining()>0){showPinCooldownMsg();return false;}
   try{
+    const msg=document.getElementById('lockmsg');
+    if(msg)msg.textContent='چهره یا اثر انگشت را تأیید کنید';
     const devSecretB64=db?await dbGet('bio_secret'):null;
+    if(!active())return false;
     if(!devSecretB64){await clearBiometricConfig();updateLockBioBtn();ntf('⚠️ اطلاعات بیومتریک این دستگاه یافت نشد؛ کد عبور را وارد کنید');return false;}
-    const assertion=await navigator.credentials.get({publicKey:{
+    const assertion=await navigator.credentials.get({signal:attempt.controller.signal,publicKey:{
       challenge:crypto.getRandomValues(new Uint8Array(32)),
       allowCredentials:[{id:b642buf(cfg.credB64),type:'public-key'}],
       userVerification:'required',timeout:60000
     }});
-    if(!assertion||!assertion.rawId)return false;
+    if(!active()||!assertion?.rawId)return false;
     const aesKey=await deriveBioAesKey(b642buf(devSecretB64),new Uint8Array(assertion.rawId));
     const rawWrap=new Uint8Array(await crypto.subtle.decrypt({name:'AES-GCM',iv:b642buf(cfg.iv)},aesKey,b642buf(cfg.data)));
     const wrapKey=await importPinWrapBytes(rawWrap);
+    if(!active()||bioCfg()?.data!==cfg.data){rawWrap.fill(0);return false;}
     await completeAppUnlock(wrapKey,rawWrap);
     return true;
   }catch(e){
-    const msg=document.getElementById('lockmsg');
-    if(msg&&e?.name!=='NotAllowedError'){msg.textContent='تأیید بیومتریک ناموفق بود؛ کد عبور را وارد کنید';msg.style.color='#FF8A80';}
     return false;
+  }finally{
+    if(__appLocked&&attempt.lock===lockPromise&&pinCooldownRemaining()===0){
+      const msg=document.getElementById('lockmsg');
+      if(msg)msg.textContent='کد را وارد کنید یا دوباره با چهره یا اثر انگشت تلاش کنید';
+    }
   }
 }
 function updateLockBioBtn(){
@@ -8464,7 +8609,7 @@ function updateLockStatusLabel(){
   const autoTxt=m<0?'بدون قفل پس‌زمینه':m===0?'قفل فوری در پس‌زمینه':`قفل خودکار پس از ${toFa(m)} دقیقه`;
   el.textContent=on?`فعال (${autoTxt}${bioConfigured()?' · بیومتریک فعال':''})`:'غیرفعال — داده‌های مالی بدون قفل قابل مشاهده‌اند';
 }
-let lockResolve=null,lockPromise=null;
+let lockResolve=null,lockPromise=null,appStarted=false;
 function clearSecretInputs(){
   for(const id of ['gh-token','gh-pass','sec-pin1','sec-pin2','lockpin','fx-pair-code']){
     const el=document.getElementById(id);if(el)el.value='';
@@ -8473,6 +8618,7 @@ function clearSecretInputs(){
 function wipeUnlockedSecrets(){
   clearSecretInputs();
   document.getElementById('ghm')?.classList.remove('on');
+  document.getElementById('gh-comparison').textContent='';
   try{window.dispatchEvent(new Event('sarmaye-pause'));}catch(_){}
   __appLocked=true;__pinWrapKey=null;__ghSecretCache=null;
   if(__pinRawBytes){try{__pinRawBytes.fill(0);}catch(e){}__pinRawBytes=null;}
@@ -8488,24 +8634,29 @@ function lockApp(){
     if(msg){msg.style.color='rgba(255,255,255,.6)';msg.textContent='کد امنیتی را وارد کنید';}
     if(pinCooldownRemaining()>0)showPinCooldownMsg();
     updateLockBioBtn();
-    setTimeout(()=>document.getElementById('lockpin')?.focus(),200);
+    if(!bioConfigured())setTimeout(()=>{if(__appLocked)document.getElementById('lockpin')?.focus();},200);
   });
+  tryAutoBiometric();
   return lockPromise;
 }
 async function completeAppUnlock(wrapKey,rawBytes){
-  const wasReLock=!lockResolve;
+  const currentLock=lockPromise;
+  const wasReLock=appStarted;
+  bioAttempt?.controller.abort();
+  bioAttempt=null;autoBioLock=null;
   __appLocked=false;__pinWrapKey=wrapKey||null;__pinRawBytes=rawBytes||null;__hiddenAt=0;
   resetPinFailures();
   if(wrapKey)await unlockGhSecretsWithKey(wrapKey);
+  if(__appLocked||currentLock!==lockPromise)return;
   document.getElementById('lockscr').style.display='none';
   const el=document.getElementById('lockpin');if(el)el.value='';
   const resolve=lockResolve;lockResolve=null;lockPromise=null;
   try{NW_SHOW=localStorage.getItem('srm_nw_show')==='1';}catch(e){}
   if(resolve)resolve();
-  else if(wasReLock||storageHealthy){try{rDash();}catch(e){}}
-  if(wasReLock){resumeGhBackup();Suite.schedule();scheduleFxCheck();}
+  if(wasReLock){try{rDash();}catch{}ghSchedule();Suite.schedule();scheduleFxCheck();}
 }
 async function submitLockPin(){
+  const currentLock=lockPromise;
   const el=document.getElementById('lockpin');
   const val=normDigits(el.value).trim();
   if(!val) return;
@@ -8527,6 +8678,7 @@ async function submitLockPin(){
       }
     }
   }
+  if(!__appLocked||currentLock!==lockPromise)return;
   if(ok){
     await completeAppUnlock(wrapKey,rawBytes);
   } else {
@@ -8568,6 +8720,7 @@ async function init(){
   updateAccCountDisplay();
   updateLockStatusLabel();
   rDash();
+  appStarted=true;
   // Background auto-lock + refresh when returning to foreground
   document.addEventListener('visibilitychange',()=>{
     checkBackgroundVisibility();
@@ -9173,7 +9326,7 @@ async function retryBridge(target){
 function openProtection(){
   const box=document.getElementById('protection-body');const ts=Number(ST._savedAt)||0,gh=Number(localStorage.getItem(GH_LAST))||0,file=getLastBackupTs();
   const when=t=>t?new Date(t).toLocaleString('fa-IR'):'هنوز ثبت نشده';
-  box.innerHTML='<p class="ux-note"><b>ساخت پشتیبان:</b> یک کپی از اطلاعات فعلی می‌سازد.<br><b>بازگرداندن اطلاعات:</b> اطلاعات یک فایل قبلی را با تأیید شما جایگزین اطلاعات فعلی می‌کند.</p>'+uxRow('ذخیره روی این دستگاه',storageHealthy?(ts?when(ts):'هنوز تغییری ثبت نشده'):'نیازمند رسیدگی')+uxRow('پشتیبان موفق GitHub',when(gh))+uxRow('خروجی فایل تأییدشده',when(file))+
+  box.innerHTML='<p class="ux-note"><b>ساخت پشتیبان:</b> یک کپی از اطلاعات فعلی می‌سازد.<br><b>بازگرداندن اطلاعات:</b> اطلاعات یک فایل قبلی را با تأیید شما جایگزین اطلاعات فعلی می‌کند.</p>'+uxRow('ذخیره روی این دستگاه',storageHealthy?(ts?when(ts):'هنوز تغییری ثبت نشده'):'نیازمند رسیدگی')+uxRow('آخرین تأیید پشتیبان GitHub',when(gh))+uxRow('خروجی فایل تأییدشده',when(file))+
     '<p class="ux-note">ذخیره روی دستگاه، پشتیبان خارج از دستگاه نیست. ورود به Firebase نیز به معنی گرفتن پشتیبان نیست.</p>'+
     `<button class="btn btnp" onclick="cls('protectionm');openBackupModal()">ساخت فایل پشتیبان</button>
     <button class="btn btns" onclick="cls('protectionm');openGhModal()">پشتیبان GitHub و تاریخچه</button>
@@ -10855,9 +11008,9 @@ if(reportTrendPanel&&window.matchMedia){
 
 init();
 </script>
-<script defer src="./ai-model.js?v=24.79.0"></script>
-<script defer src="./wealth.js?v=24.79.0"></script>
-<script defer src="./ai-drive.js?v=24.79.0"></script>
-<script defer src="./ai-ui.js?v=24.79.0"></script>
+<script defer src="./ai-model.js?v=24.79.1"></script>
+<script defer src="./wealth.js?v=24.79.1"></script>
+<script defer src="./ai-drive.js?v=24.79.1"></script>
+<script defer src="./ai-ui.js?v=24.79.1"></script>
 </body>
 </html>

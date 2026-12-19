@@ -2136,3 +2136,119 @@ test('24.79 receipts from older currency books cannot certify a new valuation',a
   assert.equal(f.run('fxReconcile(status).hold'),true);
   assert.equal(f.run("status.receipts.stamps=[['b','pay|10000000|1405|8|28|1']];fxReconcile(status).hold"),false);
 });
+
+async function biometricFixture(t){
+  const f=setup(t);await f.run('init()');
+  const {w,run}=f,d=w.document,id=new Uint8Array([12,13,14]).buffer;
+  let vis='visible',calls=0;
+  Object.defineProperty(d,'visibilityState',{configurable:true,get:()=>vis});
+  w.PublicKeyCredential=function(){};
+  const auth={create:async()=>({rawId:id}),get:async options=>{
+    calls++;auth.options=options;return auth.respond();
+  },respond:async()=>({rawId:id})};
+  Object.defineProperty(w.navigator,'credentials',{value:auth});
+  d.getElementById('sec-pin1').value=d.getElementById('sec-pin2').value='4321';
+  await run('enablePinLock()');await run('toggleBiometricLock()');
+  return {run,d,w,auth,calls:()=>calls,visibility:v=>{vis=v;d.dispatchEvent(new w.Event('visibilitychange'));}};
+}
+test('auto biometric unlock starts once on a visible lock and coalesces repeated taps',async t=>{
+  const {run,w,auth,calls}=await biometricFixture(t);
+  const locked=run('lockApp()');
+  w.dispatchEvent(new w.Event('pageshow'));
+  const active=run('bioAttempt.result');
+  assert.equal(run('unlockWithBiometric()'),active);
+  assert.equal(await active,true);await locked;
+  assert.equal(calls(),1);assert.equal(auth.options.publicKey.userVerification,'required');
+  assert.equal(run('__appLocked'),false);
+});
+test('hidden lock waits for foreground, cancellation stays locked, cooldown prevents prompts',async t=>{
+  const {run,auth,visibility,calls,d}=await biometricFixture(t);
+  auth.respond=async()=>{throw Object.assign(Error(),{name:'NotAllowedError'});};
+  run('ST.security.autoLockMin=0');visibility('hidden');
+  assert.equal(run('__appLocked'),true);assert.equal(run('bioAttempt'),null);
+  visibility('visible');assert.equal(await run('bioAttempt.result'),false);
+  visibility('hidden');visibility('visible');
+  assert.equal(calls(),1);assert.equal(run('__appLocked'),true);assert.equal(run('bioAttempt'),null);
+  d.getElementById('lockpin').value='4321';await run('submitLockPin()');
+  assert.equal(run('__appLocked'),false);
+  run('localStorage.setItem(PIN_LOCKOUT_KEY,JSON.stringify({until:Date.now()+30000}));lockApp()');
+  assert.equal(run('bioAttempt'),null);assert.equal(calls(),1);
+});
+test('late biometric completion cannot unlock a subsequent lock after PIN entry',async t=>{
+  const {run,auth,d}=await biometricFixture(t);
+  let ready,finish;const started=new Promise(r=>ready=r),success=auth.respond;
+  auth.respond=()=>new Promise(resolve=>{finish=()=>resolve(success());ready();});
+  run('lockApp()');const p=run('bioAttempt.result');await started;
+  d.getElementById('lockpin').value='4321';await run('submitLockPin()');
+  assert.equal(auth.options.signal.aborted,true);
+  auth.respond=async()=>null;run('lockApp()');finish();
+  assert.equal(await p,false);await run('bioAttempt?.result');assert.equal(run('__appLocked'),true);
+});
+async function backupFixture(t){
+  const f=setup(t);await f.boot();
+  const api={file:{sha:'base'},puts:0};
+  f.w.remoteBackup=async(path,opt={})=>{
+    if(!path)return {ok:true,json:async()=>({private:true,full_name:'test/test'})};
+    if(opt.method==='PUT'){
+      api.puts++;
+      const body=JSON.parse(opt.body);
+      if(api.conflict)return {ok:false,status:409};
+      api.file={sha:'posted'+api.puts,encoding:'base64',content:body.content};
+      if(api.lock)f.run('lockApp()');
+      if(api.drop)throw Error('response lost');
+      return {ok:true,json:async()=>({content:{sha:api.file.sha}})};
+    }
+    return {ok:true,json:async()=>copy(api.file)};
+  };
+  await f.run("localStorage.setItem(GH_KEY,JSON.stringify({owner:'test',repo:'test',token:'fixture-token',pass:'fixture-pass',lastSha:'base'}));ghFetch=remoteBackup;ST.tx=[{id:'t',tp:'income',a:1,cat:'s1',day:1,m:0,y:1405}];sv()");
+  return {...f,api};
+}
+test('lost backup response is recognized from encrypted bytes, without a second write',async t=>{
+  const {run,api,storage}=await backupFixture(t);api.drop=true;
+  assert.equal(await run('ghBackup(true)'),false);
+  assert.doesNotMatch(storage.get('srm_gh_pending'),/fixture|income|token|pass/);
+  api.drop=false;
+  assert.equal(await run('ghBackup(true)'),true);
+  assert.equal(api.puts,1);assert.equal(run('ghCfg().lastSha'),'posted1');
+  assert.equal(run('!!pendingGhBackup()'),false);assert.equal(storage.has('srm_gh_pending'),false);
+});
+test('locking during PUT recovers after PIN unlock and does not skip subsequent edits',async t=>{
+  const {run,api,w}=await backupFixture(t);
+  w.document.getElementById('sec-pin1').value=w.document.getElementById('sec-pin2').value='4321';
+  await run('enablePinLock()');api.lock=true;
+  assert.equal(await run('ghBackup(true)'),false);assert.equal(run('__appLocked'),true);
+  w.document.getElementById('lockpin').value='4321';await run('submitLockPin()');
+  api.lock=false;await run('ST.tx[0].a=42;sv()');
+  assert.equal(await run('ghBackup(true)'),true);assert.equal(api.puts,2);
+  assert.equal(run('ghCfg().lastSha'),'posted2');assert.equal(run('!!pendingGhBackup()'),false);
+});
+test('another writer after a lost response remains a true conflict, and branch-only 409 is retryable',async t=>{
+  const {run,api,storage}=await backupFixture(t);api.conflict=true;
+  assert.equal(await run('ghBackup(true)'),false);assert.equal(storage.has('srm_gh_issue'),false);
+  api.conflict=false;api.drop=true;await run('ghBackup(true)');
+  api.file={sha:'other',content:'b3RoZXI=',encoding:'base64'};api.drop=false;
+  assert.equal(await run('ghBackup(true)'),false);
+  assert.equal(storage.get('srm_gh_issue'),'conflict');assert.equal(api.puts,2);
+  assert.equal(run('ghCfg().lastSha'),'base');
+});
+test('read-only GitHub comparison checks the entire encrypted state including non-transaction changes',async t=>{
+  const {run,api,storage,w}=await backupFixture(t);
+  const before=copy(run('ST')),message=()=>w.document.getElementById('gh-comparison').textContent;
+  storage.set('srm_gh_issue','conflict');run('openGhModal()');
+  assert.equal(w.document.getElementById('gh-compare').hidden,false);
+  async function compare(expr){
+    api.file={sha:'origin',encoding:'base64',content:await run("(async()=>ghB64(JSON.stringify(await encryptJSON("+expr+",ghCfg().pass))))()")};
+    await run('ghCompare()');
+    assert.equal(api.puts,0);assert.deepEqual(copy(run('ST')),before);
+  }
+  await compare('{...ST,loans:[{id:"loan"}]}');
+  assert.match(message(),/وام‌ها/);assert.equal(storage.get('srm_gh_issue'),'conflict');
+  await compare('{...ST,tx:[{...ST.tx[0],a:9},{id:"remote"}]}');
+  assert.match(message(),/فقط در GitHub ۱/);assert.match(message(),/محتوای متفاوت ۱/);
+  assert.equal(run('ghCfg().lastSha'),'base');
+  api.file.content='dGVzdA==';await run('ghCompare()');assert.match(message(),/کامل نشد/);
+  assert.equal(storage.get('srm_gh_issue'),'conflict');
+  await compare('{...ST,_savedAt:1,_storageRev:"elsewhere"}');
+  assert.match(message(),/یکسان/);assert.equal(storage.has('srm_gh_issue'),false);
+  assert.equal(run('ghCfg().lastSha'),'origin');assert.equal(run('!!pendingGhBackup()'),false);
+});
