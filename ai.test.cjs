@@ -403,8 +403,10 @@ test('market units, Sarafi v3.1 board, stale records, excessive differences, his
 });
 test('Sarafi v2 payload from v3.1 preserves overpayment, avoids duplicate posting and ignores stale status',async t=>{
   const {run,w}=fixture(t);
+  const link=await run("FxChannel.derive(FxChannel.generate(),'test/mock')");
+  await run('FxChannel.bind')(link,()=>true);
   const st={v:2,at:Date.now(),target:12500,ready:true,byCur:{EUR:{amt:100,mkt:120,value:12000,cost:11000}},spends:[]};
-  w.__read=async path=>({ok:true,json:async()=>path?{type:'file',encoding:'base64',content:Buffer.from(JSON.stringify(st)).toString('base64')}:{private:true,full_name:'test/mock'}});
+  w.__read=async path=>({ok:true,json:async()=>path?{type:'file',encoding:'base64',sha:'a'.repeat(40),content:await run('FxChannel.seal')(link,'status',st)}:{private:true,full_name:'test/mock'}});
   run("ghCfg=()=>({owner:'test',repo:'mock',token:'mock'});ghOn=()=>true;ghSchedule=()=>{};ghFetch=__read;rDash=()=>{}");
   assert.ok(await run('sarafiSync()'));
   assert.equal(await run('sarafiSync()'),false);
@@ -755,7 +757,7 @@ test('loan audit round trips through private Sheets, removes old links, fails cl
   const {publish,api,server,run}=remote(t);
   await publish();await publish();
   const data=api.decode(server.book).tables;
-  assert.equal(Object.fromEntries(data.Meta).revision,'1.4');
+  assert.equal(Object.fromEntries(data.Meta).revision,'1.5');
   assert.equal(Object.fromEntries(data.Meta).rows_LoanPayments,2);
   assert.equal(Object.fromEntries(data.Meta).rows_LoanAllocations,2);
   assert.equal(server.writes,1);
@@ -865,7 +867,8 @@ test('home discloses future book entries and unknown legacy principal',t=>{
   const {run}=fixture(t);
   run("NW_SHOW=true;ST.loans=[{id:'legacy',remaining:null,active:true}];post('later','income',100,'s1',{day:29});rDash()");
   assert.match(run("document.getElementById('home-assets-total').textContent"),/نامشخص/);
-  assert.match(run("document.getElementById('cash-basis').textContent"),/شامل ثبت.*آینده/);
+  assert.match(run("document.getElementById('cash-basis').textContent"),/بدون ثبت.*آینده/);
+  assert.equal(run("document.getElementById('netWorth').textContent"),run('nf(Wealth.plan().cash)'));
 });
 
 test('general transaction review is independent of property setup and reports pending debits without disclosing evidence',async t=>{
@@ -1096,24 +1099,26 @@ test('24.75.1 failed bank correction rolls back both adjustment and SMS review',
   assert.equal(run('JSON.stringify([ST.tx,ST.bankBal])'),before);
 });
 
-function mockInbox(t){
+async function mockInbox(t){
   const f=homePortfolio(t);
+  const link=await f.run("FxChannel.derive(FxChannel.generate(),'test/mock')");
+  await f.run('FxChannel.bind')(link,()=>true);f.w.mockLink=link;
   f.run(`
     ghCfg=()=>({owner:'test',repo:'mock',token:'mock'});
-    const item={id:'one',kind:'pay',a:100,date:{y:1405,m:1,d:10},acc:'نمونه',bank:'آزمایش',createdAt:1000};
+    const item={id:'one',kind:'pay',a:100,date:{y:1405,m:1,d:10},acc:'',bank:'',createdAt:1000};
     const envelope=data=>({type:'file',sha:'a'.repeat(40),encoding:'base64',content:ghB64(JSON.stringify(data))});
     let reads=0,puts=[],file=envelope({items:{}}),privateRepo=true;
     CostLink.request=async()=>({private:privateRepo,full_name:'test/mock'});
     ghFetch=async(path,opt)=>{
-      if(!opt?.method){reads++;return file?{ok:true,json:async()=>file}:{ok:false,status:404};}
-      puts.push(JSON.parse(opt.body));return {ok:true};
+      if(!opt?.method){reads++;return file?{ok:true,json:async()=>({...file,content:await FxChannel.seal(mockLink,'inbox',JSON.parse(new TextDecoder().decode(Uint8Array.from(atob(file.content),c=>c.charCodeAt(0)))))})}:{ok:false,status:404};}
+      puts.push(JSON.parse(opt.body));return {ok:true,json:async()=>({content:{sha:'c'.repeat(40)}})};
     };
     const write=()=>ghInboxUpdate(d=>{d.items.one=item},'sarafi-inbox.json');
   `);
   return f;
 }
 test('24.75.1 incompatible, encrypted, missing SHA and unreadable inboxes are never overwritten',async t=>{
-  const {run}=mockInbox(t);
+  const {run}=await mockInbox(t);
   for(const bad of ['{}','{items:[]}','{items:null}','{items:{},encrypted:true}','{items:{one:{}}}','{items:{x:item}}','{items:{one:{...item,a:-1}}}']){
     await assert.rejects(run('file=envelope('+bad+');write()'),/صندوق/);
   }
@@ -1123,31 +1128,31 @@ test('24.75.1 incompatible, encrypted, missing SHA and unreadable inboxes are ne
   assert.equal(run('puts.length'),0);
 });
 test('24.75.1 private repo is verified before read and again before PUT, including replacement during GET',async t=>{
-  const {run}=mockInbox(t);
+  const {run}=await mockInbox(t);
   await assert.rejects(run('privateRepo=false;write()'));assert.equal(run('reads'),0);
   await assert.rejects(run('privateRepo=true;const get=ghFetch;ghFetch=async(...args)=>{const r=await get(...args);privateRepo=false;return r};write()'));
   await assert.rejects(run('privateRepo=true;ghFetch=async(...args)=>{const r=await get(...args);stateEpoch++;return r};write()'));
   assert.equal(run('puts.length'),0);
 });
 test('24.75.1 create only on 404 and preserve concurrent items on conflict',async t=>{
-  const {run}=mockInbox(t);
+  const {run}=await mockInbox(t);
   assert.ok(await run('file=null;write()'));assert.equal(run('puts[0].sha'),undefined);
   assert.ok(await run(`file=envelope({items:{}});const original=ghFetch;
     ghFetch=async(...args)=>{const r=await original(...args);if(args[1]?.method&&puts.length===2){
       file={...envelope({items:{two:{...item,id:'two'}}}),sha:'b'.repeat(40)};return {ok:false,status:409};}return r};
     write()`));
   assert.equal(run('puts[2].sha'),'b'.repeat(40));
-  assert.deepEqual(copy(run('Object.keys(readSarafiInbox({...file,content:puts[2].content}).items)')),['two','one']);
+  assert.deepEqual(copy(await run("FxChannel.open(mockLink,'inbox',{...file,content:puts[2].content}).then(x=>Object.keys(x.items))")),['two','one']);
 });
 test('24.75.1 conflicting transfer id stays queued, identical retry does not duplicate it',async t=>{
-  const {run}=mockInbox(t);
+  const {run}=await mockInbox(t);
   assert.equal(await run('ST.sarafiOutbox=[item];file=envelope({items:{one:{...item,a:200}}});flushSarafiOutbox()'),0);
   assert.equal(run('ST.sarafiOutbox.length'),1);assert.equal(run('puts.length'),0);
   assert.equal(await run('file=envelope({items:{one:item}});flushSarafiOutbox()'),1);
   assert.equal(run('ST.sarafiOutbox.length'),0);
 });
 test('24.75.1 status cannot post ledger entries from a public or switched destination',async t=>{
-  const {run}=mockInbox(t);const original=run('JSON.stringify(ST)');
+  const {run}=await mockInbox(t);const original=run('JSON.stringify(ST)');
   assert.equal(await run('privateRepo=false;sarafiSync()'),false);
   assert.equal(run('reads'),0);
   assert.equal(await run(`privateRepo=true;const get=ghFetch;
@@ -1159,9 +1164,9 @@ test('24.75.1 status cannot post ledger entries from a public or switched destin
   assert.equal(run('JSON.stringify(ST)'),original);
 });
 test('24.75.1 inbox sends only protocol fields and does not acknowledge a changed pending row',async t=>{
-  const {run}=mockInbox(t);
-  assert.equal(await run("ST.sarafiOutbox=[{...item,note:'local-only',date:{...item.date,private:'skip'}}];flushSarafiOutbox()"),1);
-  assert.deepEqual(copy(run('readSarafiInbox({...file,content:puts[0].content}).items.one')),copy(run('item')));
+  const {run}=await mockInbox(t);
+  assert.equal(await run("ST.sarafiOutbox=[{...item,bank:'private',acc:'hidden',note:'local-only',date:{...item.date,private:'skip'}}];flushSarafiOutbox()"),1);
+  assert.deepEqual(copy(await run("FxChannel.open(mockLink,'inbox',{...file,content:puts[0].content}).then(x=>x.items.one)")),copy(run('item')));
   assert.equal(await run(`ST.sarafiOutbox=[{...item,id:'next'}];const send=ghFetch;
     ghFetch=async(...args)=>{const r=await send(...args);if(args[1]?.method)ST.sarafiOutbox[0].a++;return r};
     flushSarafiOutbox()`),0);
@@ -1182,4 +1187,50 @@ test('24.75.1 SMS mismatch is reviewable but cannot align or change the opening 
   const before=run('JSON.stringify(ST)');
   await run("balSyncToBank('p')");await run("balFixOpening('p')");
   assert.equal(run('JSON.stringify(ST)'),before);
+});
+
+test('covered assets replace each balance once and disclose omitted accounts without leaking names',async t=>{
+ const {run,model,el}=homePortfolio(t);
+ run(`ST.accounts.push({id:'aa',bank:'bank',kind:'bank',initBalance:1000},
+ {id:'bb',bank:'broker',kind:'invest',initBalance:4000},
+ {id:'cc',bank:'secret-gold',kind:'invest',initBalance:600},
+ {id:'dd',bank:'secret-fx',kind:'invest',initBalance:500});
+ ST.wealth.positions.push({id:'cc',code:'GOLD',qty:2},{id:'dd',code:'USD',qty:5});
+ ST.wealth.monthly=300;
+ const rates={history:{},manual:{},latest:{}};
+ const addRate=(c,v)=>rates.latest[c]={v,at:Date.now(),day:'2026-12-16',source:'manual'};`);
+ const snap=()=>Array.from(run('(()=>{const p=Wealth.plan(rates);return [p.bookToday,p.subtotal,p.estimated,p.excluded.length,p.rows[3][6]]})()'));
+ assert.deepEqual(snap(),[6100,14000,null,2,700]);
+ const data=await model.collect('summary',salt);
+ assert.deepEqual(Array.from(data.Valuation[1].slice(8,12)),[14000,'partial',2,6100]);
+ assert.equal(data.Audit[1][8],false);assert.equal(data.Audit[1][10],true);
+ assert.equal(data.Valuation[1][16],'missing_daily_price');
+ assert.doesNotMatch(JSON.stringify(data),/secret-/);
+ run('reviewInvestment("hold")');
+ assert.equal(el('w-qty1').closest('label').hidden,true);
+ assert.match(el('wm-body').textContent,/خارج از جمع/);
+ run("addRate('USD',100)");assert.deepEqual(snap(),[6100,14500,null,1,700]);
+ run("addRate('GOLD',400)");assert.deepEqual(snap(),[6100,15300,15300,0,700]);
+ run("rates.latest.USD.day='2026-12-15'");assert.deepEqual(snap(),[6100,14800,null,1,700]);
+ run("ST.tx.push({accId:'aa',tp:'income',a:100,y:1406,m:1,day:1})");
+ assert.deepEqual(snap(),[6100,14800,null,1,null]);
+ assert.equal(run("Wealth.plan(rates).cash"),1000);
+});
+test('BTC without USD, unapplied property and unresolved debts stay explicit',t=>{
+ const {run}=homePortfolio(t);
+ run(`ST.accounts.push({id:'a',kind:'invest',bank:'یورو نقدی',initBalance:22});
+ ST.wealth.positions.push({id:'a',code:'BTC',qty:0.1});
+ const rates={history:{BTC:{'2026-12-16':100}},manual:{},latest:{}};`);
+ assert.equal(run('sarafiAcc(false)'),undefined);
+ assert.equal(run('investmentSource(ST.accounts[1])'),'BTC');
+ assert.match(run('Wealth.plan(rates).excluded[0].problem'),/دلار/);
+ run("rates.history.USD={'2026-12-16':50}");
+ assert.equal(run('Wealth.plan(rates).net'),9500);
+ run("ST.tx.push({accId:'a',nature:'pendingReceipt',a:2,tp:'income',day:2,m:0,y:1405})");
+ assert.equal(run('Wealth.plan(rates).net'),null);
+ run('ST.amlakDep.portfolio.count++');
+ assert.equal(run('Wealth.plan(rates).subtotal'),500);
+ run("ST.accounts.push({id:'legacy',kind:'invest',bank:'ارز'})");
+ assert.equal(run('sarafiAcc(true)'),null);
+ assert.ok(run('fxNeedsChoice()'));
 });

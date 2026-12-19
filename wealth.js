@@ -99,7 +99,7 @@ const Wealth=(()=>{
       const result=history?await Promise.all(['USD','GOLD'].map(async c=>[c,parseHistory(c,await get('history/'+symbols[c]+'.json'))])):
         await current();
       if(__appLocked||generation!==stateEpoch||stateReplacing||automatic&&!enabled())return;
-      const data=cache();let count=0;
+      const data=cache();let count=0,jumps=0;
       if(history){
         for(const [c,values] of result){
           data.history[c]={...data.history[c],...values};count+=Object.keys(values).length;
@@ -107,26 +107,29 @@ const Wealth=(()=>{
       }else{
         for(const [c,q] of Object.entries(result)){
           const old=data.latest[c];
-          if(validQuote(old)&&(q.at<old.at||Math.abs(q.v/old.v-1)>0.15))continue;
+          if(validQuote(old)&&q.at<old.at)continue;
+          if(validQuote(old)&&Math.abs(q.v/old.v-1)>0.15){jumps++;continue;}
           if(validQuote(old)&&old.day<q.day&&['USD','GOLD'].includes(c)){
             data.observed??={};data.observed[c]??={};data.observed[c][old.day]=old.v;
           }
-          data.latest[c]=q;count++;
+          data.latest[c]={...q,received:Date.now()};if(q.day===nowDay())count++;
         }
-        if(!count)throw Error('no valid quote');
-        data.checked=Date.now();
+        if(!Object.keys(result).length)throw Error('no valid quote');
+        data.lastReceived=Date.now();
+        data.checked=count===5?data.lastReceived:0;
       }
       save(data);
       if($('wm').classList.contains('on')&&session===stateEpoch&&revision===savedRevision)render(editing);
       message(history?'نرخ‌های معتبر روزانه ذخیره شدند. برآورد با نرخ پیشین در گزارش مشخص است.':
-        toFa(count)+' از ۵ نرخ پذیرفته شد. '+(count<5?'زمان، واحد یا جهش نرخ‌های دیگر را بررسی کنید.':''));
+        toFa(count)+' از ۵ نرخ امروز پذیرفته شد. '+(jumps?toFa(jumps)+' تغییر بیش از ۱۵٪ رد شد. پس از بررسی، دستی وارد کنید.':count<5?'زمان، واحد یا جهش نرخ‌های دیگر را بررسی کنید.':''));
     }catch{message('دریافت یا ذخیره کامل نشد. آخرین نرخ محفوظ است. اتصال را بررسی یا نرخ دستی ثبت کنید.');}
     finally{fetching=false;}
   }
   function enabled(){try{return localStorage.getItem(auto)==='yes';}catch{return false;}}
   function tick(){
-    if(!document.hidden&&enabled()&&navigator.onLine!==false&&typeof ST!=='undefined'&&ST&&
-       Date.now()-lastAttempt>900000&&Date.now()-(cache().checked||0)>8*3600000)update(false,true);
+    if(document.hidden||!enabled()||navigator.onLine===false||typeof ST==='undefined'||!ST||Date.now()-lastAttempt<900000)return;
+    const checked=cache().checked;
+    if(!Number.isSafeInteger(checked)||Date.now()-checked>=8*3600000||tehran.format(checked)!==nowDay())update(false,true);
   }
   function quote(data,c){
     const d=nowDay(),m=data.manual[c]?.[d],q=data.latest[c];
@@ -187,16 +190,15 @@ const Wealth=(()=>{
     const w=Array.isArray(ST.wealth?.positions)&&ST.wealth.positions.find(p=>p?.id===id);
     return {band:days.includes(w?.band)?w.band:31,code:w?.code==='PROPERTY'||Object.hasOwn(symbols,w?.code)?w.code:'',qty:pos(w?.qty)?w.qty:null};
   }
-  function linked(a){return a.id===ST.fxSnapshot?.account||a.bank==='ارز'||a.bank==='ارز (یورو)'||
-    accKind(a)==='invest'&&/یورو/.test((a.bank||'')+(a.name||''));}
+  function linked(a){return fxAccountRef(a);}
   function source(a){
     if(linked(a))return 'FX';
     // An unconfigured dedicated account needs a choice, not a presumed link.
     return config(a.id).code||(a.bank==='سرمایه‌گذاری املاک'&&!valLast(a.id)?'SETUP':'');
   }
   function estimates(accounts){
-    const data=cache(),values=new Map();
-    for(const a of accounts)if(source(a))values.set(a.id,valueOf(a,data));
+    const data=cache(),values=new Map(),{later}=balancesThroughToday();
+    for(const a of accounts)if(source(a))values.set(a.id,later.has(a.id)?null:valueOf(a,data));
     return values;
   }
   // Do not repeatedly parse the full price history to draw Home and the bell.
@@ -267,41 +269,62 @@ const Wealth=(()=>{
     const b=calcAccBalance(a.id),w=config(a.id),fx=ST.fxSnapshot;
     if(linked(a)){
       if(!fx||fx.account!==a.id||fx.at!==ST.sarafiAt||!Array.isArray(fx.lots)||!fx.lots.length||
-        !Number.isFinite(fx.target)||Math.abs(b-fx.target)>=1||sarafiDataInvalid||fxWaiting().length||ST.sarafiOutbox?.length||Date.now()-fx.at>dayMs)return null;
+        !Number.isFinite(fx.target)||Math.abs(b-fx.target)>=1||sarafiDataInvalid||fxWaiting().length||ST.sarafiOutbox?.length||!Number.isSafeInteger(fx.at)||fx.at>Date.now()+300000||Date.now()-fx.at>dayMs)return null;
       let total=fx.target;
       for(const lot of fx.lots){
+        if(lot.qty===0&&lot.base===0)continue;
         const r=rate(data,lot.code);
         if(!['EUR','USD'].includes(lot.code)||!r||!pos(lot.qty)||!Number.isFinite(lot.base))return null;
         total+=lot.qty*r-lot.base;
       }
-      return Math.round(total);
+      return Number.isSafeInteger(Math.round(total))?Math.round(total):null;
     }
     if(w.code==='PROPERTY')return propertyState().value;
     if(coin(w.code)&&!Number.isSafeInteger(w.qty))return null;
     const r=w.code&&rate(data,w.code);
     return r&&w.qty&&Number.isSafeInteger(Math.round(r*w.qty))?Math.round(r*w.qty):null;
   }
-  function plan(data){
-    const day=nowDay(),buckets=days.map(()=>0);
-    let cash=0,delta=0,priced=0,unpriced=0;
+  function reason(a,data,property){
+    const c=config(a.id),fx=ST.fxSnapshot;
+    if(c.code==='PROPERTY'&&!linked(a)){
+      const r=ST.amlakDep;
+      return property.mapped!==1?'نگاشت تکراری':!r?.portfolio?'گزارش املاک نرسیده':
+        Date.now()-r.at>dayMs?'گزارش املاک قدیمی':r.incomplete||r.portfolio.count!==r.portfolio.covered?'ارزیابی ناقص':
+        property.age>90?'ارزیابی بیش از ۹۰ روز':'بررسی گزارش املاک';
+    }
+    if(linked(a)){
+      if(sarafiDataInvalid||!fx||fx.account!==a.id||fx.at!==ST.sarafiAt||!fx.lots?.length||Date.now()-fx.at>dayMs||fx.at>Date.now()+300000)return 'به‌روزرسانی گزارش صرافی';
+      if(fxWaiting().length||ST.sarafiOutbox?.length||Math.abs(calcAccBalance(a.id)-fx.target)>=1)return 'تطبیق انتقال‌های صرافی';
+    }else if(!c.code)return 'انتخاب روش ارزش‌گذاری';
+    else if(!c.qty||coin(c.code)&&!Number.isSafeInteger(c.qty))return 'اصلاح تعداد یا وزن';
+    const codes=linked(a)?fx.lots.filter(l=>l.qty>0).map(l=>l.code):c.code==='BTC'?['BTC','USD']:[c.code];
+    const missing=[...new Set(codes)].filter(k=>Object.hasOwn(names,k)&&!daily(data,k,nowDay()));
+    return missing.length?'نرخ امروز لازم است · '+missing.map(k=>names[k]).join(' و '):'بررسی مقدار یا منبع';
+  }
+  function plan(data=cache()){
+    const day=nowDay(),buckets=days.map(()=>0),property=propertyState(),now=today();
+    const {balances,cash,later,future,unlinked}=balancesThroughToday(now);
+    let priced=0,unpriced=0,bookToday=0,sum=0;
     const accounts=ST.accounts.map(a=>{
-      const invest=accKind(a)==='invest',book=calcAccBalance(a.id),live=invest?valueOf(a,data):null;
+      const invest=accKind(a)==='invest',book=balances.get(a.id),src=invest?source(a):'';
+      const live=src&&!later.has(a.id)?valueOf(a,data):null;
+      const used=!src?book:live;
+      const problem=used==null?(later.has(a.id)?'ثبت آینده در حساب':reason(a,data,property)):'';
+      bookToday+=book;
+      if(used!=null)sum+=used;
       if(invest){
-        if(live!=null){delta+=live-book;priced++;}else if(book)unpriced++;
-        // Receivables and funds in transit are not units available to sell.
-        // Leave negative adjustments in place and reserve positive adjustments.
+        if(live!=null)priced++;else if(!src)unpriced++;
+        // Keep negative obligations, never assume an unpriced asset is saleable.
         const adj=linked(a)?settlement(a):0;
-        const convertible=(linked(a)||config(a.id).code)&&live==null?Math.min(0,book):(live??book)-Math.max(0,adj||0);
-        buckets[days.indexOf(config(a.id).band)]+=convertible;
-      }else cash+=book;
-      return {a,book,live,invest,adjustment:linked(a)?settlement(a):null};
+        const convertible=used==null?Math.min(0,book):used-Math.max(0,adj||0);
+        buckets[days.indexOf(src==='PROPERTY'?31:config(a.id).band)]+=convertible;
+      }
+      return {a,book,live,used,problem,invest,adjustment:linked(a)?settlement(a):null};
     });
     const adjustment=accounts.find(a=>a.adjustment!=null)?.adjustment??null;
-    const future=ST.tx.some(t=>!reportRecorded(t));
     const dues=ST.loans.filter(l=>l.active!==false).flatMap(l=>loanDueItems(l).filter(s=>s.left>0));
     const missingSchedule=ST.loans.some(l=>l.active!==false&&!loanPlan(l).length);
     const risk=missingSchedule||ST.loans.some(l=>l.active!==false&&((l.historicalUnconfirmed||[]).length||loanInstallments(l.id).some(g=>!loanGroupAllocations(g).length)));
-    const unlinked=ST.tx.filter(t=>reportRecorded(t)&&!ST.accounts.some(a=>a.id===t.accId));
     const budget=ST.wealth?.monthly;
     const rows=days.slice(0,4).map(n=>{
       const due=dues.filter(s=>Date.parse(iso(s.y,s.m,s.day))<=Date.parse(day)+n*dayMs).reduce((a,s)=>a+s.left,0);
@@ -309,24 +332,46 @@ const Wealth=(()=>{
       const living=Number.isSafeInteger(budget)&&budget>=0?Math.ceil(budget*n/30):null;
       return [n,cash,liquid,missingSchedule?null:due,living,future||risk?null:cash-due,future||risk||living==null?null:cash+liquid-due-living];
     });
-    const property=propertyState(),incomplete=accounts.some(x=>x.invest&&(config(x.a.id).code||linked(x.a)&&x.book||x.a.bank==='سرمایه‌گذاری املاک')&&x.live==null);
-    return {property,incomplete,adjustment,accounts,priced,unpriced,missingSchedule,estimated:priced&&!future&&!incomplete?assetsTotal()+delta:null,future,risk,rows,unlinked,day};
+    const excluded=accounts.filter(x=>x.used==null),incomplete=excluded.length>0;
+    const subtotal=accounts.length>excluded.length&&Number.isFinite(sum)&&Math.abs(sum)<=Number.MAX_SAFE_INTEGER?sum:null;
+    const status=incomplete?'partial':future||unlinked.length||subtotal==null?'review':priced?'mixed':'book';
+    const estimated=status==='mixed'?subtotal:null;
+    const pending=ST.tx.some(t=>t.nature==='pendingReceipt');
+    const unmatchedLoan=ST.tx.some(t=>t.loanId&&!ST.loans.some(l=>l.id===t.loanId));
+    const netIssues=[unmatchedLoan&&'پرداخت بدون وام',(ST.amlakDep?.incomplete||unpostedDeposits().length)&&'بررسی ودیعه',hasUnknownLoanDebt()&&'اصل وام نامعلوم',pending&&'گردش تعیین‌تکلیف‌نشده',
+      (depMismatch()||DepositReview.compare().different)&&'تطبیق ودیعه',risk&&'بررسی اقساط'].filter(Boolean);
+    const net=estimated!=null&&!netIssues.length?estimated-debtsTotal()-depositLiability():null;
+    return {property,incomplete,adjustment,accounts,priced,unpriced,missingSchedule,estimated,future,risk,rows,unlinked,day,
+      subtotal,excluded,bookToday,cash,status,net,netIssues};
   }
   function exportTables(){
     const data=cache(),p=plan(data);
     const findings=audit(),a=ST.amlakDep?.portfolio;
+    const omissions=new Set();
+    for(const x of p.excluded){
+      const code=source(x.a);
+      if(x.problem.startsWith('ثبت آینده'))omissions.add('future_entry');
+      else if(code==='PROPERTY')omissions.add('property_coverage_or_age');
+      else if(code==='SETUP')omissions.add('setup_needed');
+      else if(x.problem.startsWith('نرخ'))omissions.add('missing_daily_price');
+      else if(code==='FX')omissions.add('exchange_status_or_settlement');
+      else omissions.add('check_quantity');
+    }
     const out={
-      Audit:[['unpaired_legs','missing_category_rows','possible_duplicate_rows','loans_with_matching_dues','property_accounts','properties','priced_at_source','oldest_appraisal_g','property_in_estimate','missing_configured_prices'],
+      Audit:[['unpaired_legs','missing_category_rows','possible_duplicate_rows','loans_with_matching_dues','property_accounts','properties','priced_at_source','oldest_appraisal_g','property_in_estimate','missing_configured_prices','property_in_subtotal'],
         [findings.unmatched.length,findings.unknown.length,findings.duplicate.length,findings.dueLoans.size,p.property.mapped,
-          p.property.mapped?a?.count??null:null,p.property.mapped?a?.covered??null:null,p.property.mapped?a?.oldest??null:null,!!(p.property.ok&&p.estimated!=null),p.incomplete]],
+          p.property.mapped?a?.count??null:null,p.property.mapped?a?.covered??null:null,p.property.mapped?a?.oldest??null:null,!!(p.property.ok&&p.estimated!=null),p.incomplete,p.subtotal!=null&&p.accounts.some(x=>x.live!=null&&source(x.a)==='PROPERTY')]],
       Liquidity:[['days','book_cash','convertible_investments','scheduled_incl_overdue','living_scenario','cash_less_dues','scenario_balance'],...p.rows],
-      Valuation:[['date_g','estimated_assets_including_book_fallback','repriced_accounts','other_investments','review_schedule','deposit_due_unknown','sarafi_non_currency_adjustment','estimated_assets_usd'],
-        [p.day,p.estimated,p.priced,p.unpriced,p.risk,depositLiability()>0,p.adjustment,p.estimated!=null&&rate(data,'USD')?p.estimated/rate(data,'USD'):null]]
+      Valuation:[['date_g','estimated_assets_including_book_fallback','repriced_accounts','other_investments','review_schedule','deposit_due_unknown','sarafi_non_currency_adjustment','estimated_assets_usd',
+        'covered_assets_toman','valuation_status','excluded_accounts','book_through_today','covered_assets_usd','estimated_net_toman','review_net','prices_received_utc','exclusion_reasons'],
+        [p.day,p.estimated,p.priced,p.unpriced,p.risk,depositLiability()>0,p.adjustment,p.estimated!=null&&rate(data,'USD')?p.estimated/rate(data,'USD'):null,
+          p.subtotal,p.status,p.excluded.length,p.bookToday,p.subtotal!=null&&rate(data,'USD')?p.subtotal/rate(data,'USD'):null,
+          p.net,p.netIssues.length>0,Number.isSafeInteger(data.lastReceived)?new Date(data.lastReceived).toISOString():null,[...omissions].join(',')||null]]
     };
     if(Object.keys(data.latest).length||Object.keys(data.manual).length||Object.keys(data.history).length){
-      out.Market=[['symbol','value','unit','quoted_utc','source','same_day','matches_sarafi_board']];
+      out.Market=[['symbol','value','unit','quoted_utc','source','same_day','matches_sarafi_board','received_utc']];
       for(const c of Object.keys(symbols)){
-        const q=quote(data,c);if(q)out.Market.push([c,q.v,c==='BTC'?'USD':'TOMAN',new Date(q.at).toISOString(),q.source,q.day===p.day,q.board===true]);
+        const q=quote(data,c);if(q)out.Market.push([c,q.v,c==='BTC'?'USD':'TOMAN',new Date(q.at).toISOString(),q.source,q.day===p.day,q.board===true,Number.isSafeInteger(q.received)?new Date(q.received).toISOString():null]);
       }
       out.Converted=[['month_j','unit','income','current','durable','cash_net','missing_flow_days','valuation_date_g','toman_per_unit','book_assets','estimated_flow_days','max_prior_days','closing_rate_date_g'],...converted(data).filter(r=>r[1]!=='TOMAN')];
     }
@@ -420,6 +465,15 @@ const Wealth=(()=>{
     hint.textContent=text;field.after(hint);
     field.setAttribute('aria-invalid','true');field.setAttribute('aria-errormessage',hint.id);
   }
+  const localDay=d=>validDay(d)?new Date(d+'T12:00:00Z').toLocaleDateString('fa-IR',{timeZone:'Asia/Tehran'}):'—';
+  function positionFields(select){
+    const n=select.id.slice(6),property=select.value==='PROPERTY',qty=$('w-qty'+n);
+    qty.disabled=qty.closest('label').hidden=property||!select.value;
+    $('w-band'+n).disabled=property;
+    if(property)$('w-band'+n).value='31';
+    const manual=$('w-manual'+n);
+    if(manual)manual.hidden=!!select.value;
+  }
   function render(preserve=false,committed=''){
     if(__appLocked||stateReplacing)return;
     $('wm-title').textContent=propertyOnly?'همگام‌سازی املاک':'ثروت و نقدینگی';
@@ -428,22 +482,36 @@ const Wealth=(()=>{
     const drafts=preserve?draftsExcept(committed):[];
     const previousIds=accountIds.slice(),previousLoans=loanIds.slice();
     const opened=[...$('wm-body').querySelectorAll('details[open]')].map(e=>e.id);
-    const data=cache(),p=plan(data),w=ST.wealth||{},debt=depositLiability(),g=nwGroups();
+    const data=cache(),p=plan(data),w=ST.wealth||{},debt=depositLiability();
     const [,,,dues,,,balance]=p.rows[3];
     session=stateEpoch;revision=savedRevision;panelWrite=ledgerWrite;editing=false;
-    const summary=`<div class="wbox">${row('دارایی ثبت‌شده · تومان',fmt(assetsTotal()))}
-      ${row('برآورد با آخرین قیمت معتبر و ماندهٔ دفتر',p.estimated==null?'محاسبه نشده':fmt(p.estimated))}
-      ${row('معادل دلاری برآورد',p.estimated!=null&&rate(data,'USD')?fmt(p.estimated/rate(data,'USD'),2):'نامعلوم')}
-      ${row('نقد و بانک',fmt(g.cash))}${row('اقساط تا ۳۰ روز با معوق',fmt(dues))}
-      ${row('ماندهٔ سناریوی ۳۰ روزه',balance==null?'نیاز به بررسی':fmt(balance))}
-      </div>`;
+    const usd=rate(data,'USD'),covered=p.accounts.length-p.excluded.length;
+    const title={partial:'جمع جزئی دارایی‌ها',mixed:'برآورد دارایی‌ها با نرخ و دفتر',book:'ماندهٔ دفتر تا امروز',review:'جمع حساب‌ها تا امروز · بررسی شود'}[p.status];
+    const review=[p.unlinked.length&&fmt(p.unlinked.length)+' گردش بدون حساب',p.future&&'ثبت آینده از ماندهٔ امروز کنار گذاشته شد',
+      p.missingSchedule?'برنامهٔ وام ناقص است':p.risk&&'تخصیص پرداخت را با بانک بررسی کنید',...p.netIssues,
+      p.adjustment&&'تعدیل تسویهٔ صرافی'].filter(Boolean);
+    const summary=`<section class="wsum"><div class="whead"><b>${title}</b><span>${esc(localDay(p.day))}</span></div>
+      <strong>${fmt(p.subtotal)} <small>تومان</small></strong>
+      <small>${fmt(covered)} از ${fmt(p.accounts.length)} حساب · ${fmt(p.priced)} با ارزیابی · ${fmt(p.unpriced)} سرمایه‌گذاری دفتری</small>
+      ${usd?row(p.incomplete?'دلار · فقط همین جمع جزئی':'دلار · معادل همین مبلغ',p.subtotal==null?'—':fmt(p.subtotal/usd,2)):link('goto-market','برای تبدیل به دلار، نرخ امروز را بگیرید')}
+      ${p.status!=='book'?row('ماندهٔ دفتر تا امروز',fmt(p.bookToday)):''}
+      ${p.future?row('دفتر با ثبت‌های آینده',fmt(assetsTotal())):''}
+      ${p.net!=null?row('خالص برآوردی پس از بدهی',fmt(p.net)):p.netIssues.length?row('خالص برآوردی','نیاز به بررسی بدهی'):''}</section>
+      ${p.excluded.length?`<div class="wbox"><b>خارج از جمع · ${fmt(p.excluded.length)} حساب</b>
+      ${p.excluded.map(x=>row(getAccName(x.a.id),x.problem)).join('')}
+      ${link('goto-hold','بررسی حساب‌ها')}　${link('goto-market','نرخ‌های امروز')}</div>`:''}
+      <div class="wbox">${row('نقد و بانک تا امروز',fmt(p.cash))}
+      ${row('اقساط تا ۳۰ روز با معوق',p.future?'بررسی ثبت آینده':fmt(dues))}
+      ${row('ماندهٔ سناریوی ۳۰ روزه',balance!=null?fmt(balance):p.future?'ثبت آینده':p.risk?'بررسی وام':'هزینه تعیین نشده')}
+      ${link('goto-plan','هزینه و فرض‌های سناریو')}</div>
+      ${review.length?`<div class="wbox"><b>نیاز به بررسی</b><p>${esc(review.join(' · '))}</p>${link('goto-quality','بررسی دفتر و بدهی‌ها')}</div>`:''}`;
     const priceList=Object.keys(symbols).map(c=>{
       const q=quote(data,c);
-      return row(names[c],q?fmt(q.v,2):'—')+(q?`<small class="${q.day===p.day?'':'warn'}">${q.day!==p.day?'قدیمی · ':''}${q.source==='manual'?'دستی':esc(q.source)}${q.board===true?' · مطابق صرافی':''} · ${dateText(q.at)}</small>`:'');
+      return row(names[c],q?fmt(q.v,2):'—')+(q?`<small class="${q.day===p.day?'':'warn'}">${q.day!==p.day?'قدیمی · ':''}${q.source==='manual'?'دستی':esc(q.source)}${q.board===true?' · مطابق صرافی':''} · ${c==='SEKE'?'ثبت تابلو':'زمان نرخ'} ${dateText(q.at)}${q.received?' · دریافت '+dateText(q.received):''}</small>`:'');
     }).join('');
     const market=block('market','نرخ بازار و تاریخچه',`<p>تابلوی صرافی و Iran Market · قیمت تومانی، به‌جز بیت‌کوین · زمان تهران. نرخ قدیمی در ارزش امروز استفاده نمی‌شود. تطبیق صرافی فقط نشانهٔ برابری دو قیمت است. برای امامی، زمان دریافت از تابلوی صرافی مبناست. برای نوسان بیش از ۱۵٪، نرخ را بررسی و دستی وارد کنید.</p>
       ${priceList}${btn('fetch','دریافت نرخ‌های روز',true)}
-      <label><input id="w-auto" type="checkbox" ${enabled()?'checked':''}> دریافت هر ۸ ساعت هنگام باز بودن اپ</label>
+      <label><input id="w-auto" type="checkbox" ${enabled()?'checked':''}> دریافت خودکار در اپ باز · هر ۸ ساعت، در صورت کمبود نرخ هر ۱۵ دقیقه</label>
       <p>درخواست به GitHub فقط برای قیمت عمومی است. نشانی اینترنتی دستگاه برای میزبان قابل مشاهده است.</p>
       ${btn('history','دریافت آرشیو دلار و طلا')}
       <small>برای ماه‌های گذشته · حدود ۲٫۴ مگابایت پیش از فشرده‌سازی. آخرین روز آرشیو دلار و طلا به ترتیب ${['USD','GOLD'].map(c=>esc(Object.keys(data.history[c]||{}).sort().at(-1)||'—')).join(' و ')}.</small>
@@ -462,14 +530,15 @@ const Wealth=(()=>{
         ${used&&used!==last?`<small class="warn">نرخ پایان دوره از ${esc(used)}</small>`:''}
         ${miss?`<small class="warn">${fmt(miss)} روز گردش بدون نرخ</small>`:''}</div>`).join('')||'هنوز تراکنشی نیست.'}`);
     accountIds=[];
-    const forms=p.accounts.filter(x=>x.invest).map(({a,live,book})=>{
-      const i=accountIds.push(a.id)-1,c=config(a.id);
+    const forms=p.accounts.filter(x=>x.invest).map(({a,used,problem,book})=>{
+      const i=accountIds.push(a.id)-1,c=config(a.id),last=valLast(a.id);
       return `<div class="wbox"><strong>${esc(getAccName(a.id))}${a.archived?' · بایگانی':''}</strong>
-        ${row('دفتر',fmt(book))}${row('ارزش برآوردی',fmt(live))}
+        ${row('دفتر تا امروز',fmt(book))}${problem?row('خارج از جمع',problem):source(a)?row('جایگزین دفتر در جمع',fmt(used)):row('مبنای جمع','ماندهٔ دفتر')}
+        ${problem&&linked(a)?link('sarafi','بررسی صرافی'):''}
         ${linked(a)?'<p>مقدار ارز و تعدیلات از صرافی می‌آید. وضعیت باید حداکثر یک روز قبل و بدون انتقال معلق باشد.</p>':
         `<div class="wfields"><label>واحد دارایی<select id="w-code${i}">${options({'':'ارزش دفتر',USD:'دلار',EUR:'یورو',GOLD:'گرم طلای ۱۸',BTC:'بیت‌کوین',SEKE:'سکه امامی',BAHAR:'بهار آزادی',HALF:'نیم سکه',QUARTER:'ربع سکه',PROPERTY:'جمع سهم از املاک'},c.code)}</select></label>
          ${input('qty'+i,'تعداد یا وزن',c.qty??'','decimal')}</div>
-         ${!c.code?row('آخرین ارزش‌گذاری',ageTxt(valAge(a.id)))+link('value-'+i,'ثبت دستی ارزش کل حساب') : ''}`}
+         <div id="w-manual${i}">${last?.d?row('آخرین ثبت دستی · '+fmtDate(last.d.d,last.d.m,last.d.y),fmt(last.v)):row('آخرین ثبت دستی','ندارد')}${!a.archived&&(!c.code||source(a)==='SETUP')?link('value-'+i,'ثبت دستی ارزش کل حساب'):''}</div>`}
         <label>زمان نقد شدن<select id="w-band${i}">${options(Object.fromEntries(days.map((k,i)=>[k,bands[i]])),c.band)}</select></label></div>`;
     }).join('');
     const prop=ST.amlakDep?.portfolio;
@@ -477,15 +546,16 @@ const Wealth=(()=>{
       <p>«جمع سهم از املاک» را فقط به یک حساب سرمایه‌گذاری مخصوص کل املاک وصل کنید. مقدار از املاک می‌آید. اگر ملک‌ها در حساب دیگری هم هستند، ابتدا هم‌پوشانی را رفع کنید. ارزش با ارزیابی بیش از ۹۰ روز یا گزارش قدیمی‌تر از یک روز استفاده نمی‌شود.</p>
       </details>
       ${row('پوشش در آخرین گزارش املاک',prop?fmt(prop.covered)+' از '+fmt(prop.count):'دریافت نشده')}
-      ${row('قدیمی‌ترین تاریخ معتبر در گزارش',prop?.oldest||'—')}
+      ${row('قدیمی‌ترین تاریخ معتبر در گزارش',localDay(prop?.oldest))}
       ${prop?.covered>0&&prop.covered<prop.count?row('جمع ناقص سهم‌های ارزیابی‌شده · خارج از ارزش کل',fmt(prop.value)):''}
       ${prop?.covered>0&&prop.covered===prop.count?row('جمع سهم در گزارش املاک · تومان',fmt(prop.value)):''}
-      ${prop?row('اعمال ارزش در برآورد',p.property.ok?'در حساب املاک':Date.now()-ST.amlakDep.at>dayMs?'گزارش قدیمی':prop.covered!==prop.count||!prop.count?'پوشش ناقص':!p.property.mapped?'حساب تعیین نشده':'نیاز به بررسی'):''}
+      ${prop?row('اعتبار گزارش برای حساب',p.property.ok?'پذیرفته شد':Date.now()-ST.amlakDep.at>dayMs?'گزارش قدیمی':prop.covered!==prop.count||!prop.count?'پوشش ناقص':!p.property.mapped?'حساب تعیین نشده':'نیاز به بررسی'):''}
+      ${prop?row('سهم املاک در جمع بالا',p.accounts.some(x=>source(x.a)==='PROPERTY'&&x.live!=null)?fmt(p.property.value):'لحاظ نشده'):''}
       ${propertyControl()}
       ${link('new-account','افزودن حساب سرمایه‌گذاری')}
       ${row('حساب‌های قیمت‌گذاری‌شده',fmt(p.priced))}${row('سایر سرمایه‌گذاری‌ها با مبلغ دفتر',fmt(p.unpriced))}
       ${forms?forms+btn('save-hold','ذخیرهٔ مشخصات',true)+'<div id="w-hold-status" role="status"></div>':'هنوز حساب سرمایه‌گذاری ندارید.'}`);
-    const scenario=block('plan','پیش‌بینی کسری نقدینگی',`<p>سناریوی بدون درآمد تازه، با خرج یکنواخت و فروش دارایی انتخابی به ارزش نمایش‌داده‌شده، بدون هزینهٔ فروش. بازپرداخت ودیعه و خرج‌های پیش‌بینی‌نشده لحاظ نشده‌اند.</p>
+    const scenario=block('plan','پیش‌بینی کسری نقدینگی',`${p.unlinked.length?'<p class="warn">گردش بدون حساب در وجه نقد لحاظ نشده است. سناریو را پس از تطبیق دوباره بررسی کنید.</p>':''}<p>سناریوی بدون درآمد تازه، با خرج یکنواخت و فروش دارایی انتخابی به ارزش نمایش‌داده‌شده، بدون هزینهٔ فروش. بازپرداخت ودیعه و خرج‌های پیش‌بینی‌نشده لحاظ نشده‌اند.</p>
       ${debt>0?row('ودیعهٔ قابل استرداد',fmt(debt)):''}
       ${input('monthly','هزینهٔ ۳۰ روز بدون اقساط · تومان',Number.isSafeInteger(w.monthly)?w.monthly:'')}
       ${btn('save-plan','محاسبه و ذخیره',true)}<div id="w-plan-status" role="status"></div>
@@ -529,12 +599,7 @@ const Wealth=(()=>{
       ${row('آخرین وضعیت املاک',dateText(ST.amlakDep?.at))}${row('آخرین وضعیت صرافی',dateText(ST.sarafiAt))}
       ${row('در صف املاک / صرافی',fmt(ST.amlakOutbox?.length||0)+' / '+fmt(ST.sarafiOutbox?.length||0))}
       ${btn('deposits','تطبیق ودیعه‌ها')}${btn('amlak','بررسی اتصال املاک')+btn('sarafi','بررسی اتصال صرافی')}`);
-    const alerts=[p.unpriced&&'بعضی حساب‌ها با ماندهٔ دفتر محاسبه می‌شوند. تاریخ ارزش‌گذاری را بررسی کنید.',sarafiDataInvalid&&'آخرین گزارش صرافی پذیرفته نشد. تاریخ و بهای تومانی خرج‌های ارزی را بررسی کنید.',p.incomplete&&'قیمت یا پوشش دارایی‌های انتخابی کامل نیست. برآورد کل متوقف شد.',
-      ST.amlakDep?.at&&Date.now()-ST.amlakDep.at>dayMs&&'گزارش املاک قدیمی است. ابتدا وضعیت را از املاک ارسال کنید.',p.adjustment&&'تعدیل تسویهٔ صرافی را بررسی کنید.',p.future&&'مانده شامل ثبت آینده است. پیش‌بینی متوقف شد.',p.missingSchedule?'برنامهٔ اقساط وام فعال ناقص است. پیش‌بینی تا تکمیل برنامه متوقف شد.':p.risk&&'پرداخت‌های تخصیص‌نیافته یا سابقهٔ ناقص را با بانک تطبیق دهید.',
-      p.unlinked.length&&'تراکنش بدون حساب دارید. مانده‌ها نیاز به بررسی دارند.',hasUnknownLoanDebt()&&'اصل بعضی وام‌ها نامعلوم است. ارزش خالص قطعی نیست.',
-      ST.tx.some(t=>t.nature==='pendingReceipt')&&'گردش بانکی تعیین‌تکلیف‌نشده دارید. بدهی و درآمد را بررسی کنید.',
-      depMismatch()?'مبلغ ودیعه با املاک اختلاف دارد.':DepositReview.compare().different&&'تطبیق ودیعه به تفکیک ملک کامل نیست.'].filter(Boolean);
-    $('wm-body').innerHTML=summary+alerts.map(s=>`<p class="warn">${s}</p>`).join('')+quality+market+holdings+reports+scenario;
+    $('wm-body').innerHTML=summary+quality+market+holdings+reports+scenario;
     defaults=new Map([...$('wm-body').querySelectorAll('input,select')].map(e=>[e.id,e.value]));
     for(let [id,v,issue] of drafts){
       // Row order can change during refresh. Never attach a draft to a different account.
@@ -546,8 +611,7 @@ const Wealth=(()=>{
       field.value=v;if(issue)fieldIssue(field,issue);
     }
     for(const select of $('wm-body').querySelectorAll('select[id^="w-code"]')){
-      const n=select.id.slice(6);
-      if(select.value==='PROPERTY')$('w-qty'+n).disabled=$('w-band'+n).disabled=true;
+      positionFields(select);
     }
     if(drafts.length)editing=true;
     for(const id of opened)if(id&&$(id))$(id).open=true;
@@ -615,6 +679,11 @@ const Wealth=(()=>{
     if(__appLocked||stateReplacing||session!==stateEpoch){cls('wm');return;}
     if(savingSection)return message('ذخیره در حال انجام است.');
     message('');
+    if(action.startsWith('goto-')){
+      const target=$('w-'+action.slice(5));target.open=true;
+      target.querySelector('summary').focus({preventScroll:true});
+      target.scrollIntoView?.({block:'start'});return;
+    }
     if(action==='save-hold'||action==='save-plan')return saveSection(action==='save-hold');
     if(action==='fetch'||action==='history')return update(action==='history');
     if(action==='refresh-property')return refreshProperty();
@@ -686,10 +755,7 @@ const Wealth=(()=>{
   };
   $('wm-body').onchange=e=>{
     if(e.target.id.startsWith('w-code')){
-      const n=e.target.id.slice(6),property=e.target.value==='PROPERTY';
-      $('w-qty'+n).disabled=property;
-      $('w-band'+n).disabled=property;
-      if(property)$('w-band'+n).value='31';
+      positionFields(e.target);
     }
     if(e.target.id==='w-unit'){unit=e.target.value;render(editing);}
     if(e.target.id==='w-auto'){

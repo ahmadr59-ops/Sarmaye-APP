@@ -222,7 +222,7 @@ test('valid network HTML updates cache; first offline navigation gives a readabl
 
 test('in-flight currency response cannot mutate state after a restore epoch changes',async t=>{
   const f=setup(t);await f.boot();let release;
-  f.w.__get=()=>new Promise(r=>release=r);f.run("ghOn=()=>true;ghCfg=()=>({owner:'test',repo:'mock',token:'mock'});verifyPrivate=async()=>{};ghFetch=__get");const task=f.run('sarafiSync()');
+  f.w.__get=()=>new Promise(r=>release=r);f.run("ghOn=()=>true;ghCfg=()=>({owner:'test',repo:'mock',token:'mock'});verifyPrivate=async()=>{};FxChannel.active=()=>'x'.repeat(22);FxChannel.load=async()=>({ref:'x'.repeat(22)});ghFetch=__get");const task=f.run('sarafiSync()');
   await new Promise(r=>setImmediate(r));
   f.run('stateEpoch++');release({ok:true,json:async()=>({type:'file',encoding:'base64',content:Buffer.from(JSON.stringify({target:500,at:100})).toString('base64')})});
   assert.equal(await task,false);assert.equal(f.run(`ST.accounts.some(a=>a.bank==='ارز')`),false);
@@ -906,8 +906,24 @@ test('modal scroll lock persists through stacked sheets and restores previous pa
  f.run(`cls('accm');syncModalScroll()`);assert.equal(f.w.document.body.style.position,'');assert.equal(restored,230);
 });
 test('connection badge requires successful read and never claims destination import',async t=>{
- const f=setup(t);f.run(`ghOn=()=>true;ghCfg=()=>({owner:'example',repo:'demo',token:'mock'});verifyPrivate=async()=>{};ghFetch=async()=>({ok:true,json:async()=>({type:'file',sha:'a'.repeat(40),encoding:'base64',content:ghB64(JSON.stringify({items:{}}))})})`);
- f.w.document.getElementById('bridge-body').innerHTML='<div id="bridge-access"></div>';await f.run("checkBridgeAccess('sarafi')");assert.ok(f.w.document.getElementById('bridge-access').classList.contains('ok'));
+ const f=setup(t);
+ f.run(`ghOn=()=>true;ghCfg=()=>({owner:'example',repo:'demo',token:'mock'});verifyPrivate=async()=>{};ghFetch=async()=>({ok:true,json:async()=>({type:'file',sha:'a'.repeat(40),encoding:'base64',content:ghB64(JSON.stringify({items:{}}))})})`);
+ const badge=f.w.document.getElementById('bridge-body');badge.innerHTML='<div id="bridge-access"></div>';
+ const ok=()=>badge.querySelector('#bridge-access').classList.contains('ok');
+ await f.run("checkBridgeAccess('sarafi')");assert.equal(ok(),false);
+ await f.run(`(async()=>{
+   const l=await FxChannel.derive(FxChannel.generate(),CostLink.destination());
+   await FxChannel.bind(l,()=>true);
+   await checkBridgeAccess('sarafi');
+ })()`);
+ assert.equal(ok(),false);
+ await f.run(`(async()=>{
+   const l=await FxChannel.load(CostLink.destination());
+   const content=await FxChannel.seal(l,'proof',{purpose:'pair'});
+   ghFetch=async()=>({ok:true,json:async()=>({type:'file',sha:'a'.repeat(40),encoding:'base64',content})});
+   await checkBridgeAccess('sarafi');
+ })()`);
+ assert.ok(ok());
  f.run(`ghFetch=async()=>({ok:true,json:async()=>({type:'file'})})`);await f.run("checkBridgeAccess('sarafi')");assert.equal(f.w.document.getElementById('bridge-access').classList.contains('ok'),false);
  f.run(`ghFetch=async()=>({ok:false,status:403})`);await f.run("checkBridgeAccess('sarafi')");assert.equal(f.w.document.getElementById('bridge-access').classList.contains('ok'),false);
 });
@@ -2062,4 +2078,15 @@ test('24.74 dashboard keeps SMS in quick entry, monthly bars respect privacy, no
  f.run("openQuick();document.getElementById('qa-amt').value='123';smsPasteQuick()");
  assert.ok(d.querySelector('#qam.on'));assert.equal(d.activeElement.id,'smst');
  f.run("cls('smsm')");assert.equal(d.getElementById('qa-amt').value,'123');
+});
+
+test('cancel payment returns to the same schedule without changing balances or dues',async t=>{
+ const f=await simpleLoan(t);
+ const before=copy(f.run('ST'));
+ f.run("openLoanSchedule('l');toggleLoanDueSelection(ST.loans[0].schedule[0].id,true);beginSelectedLoanPayment()");
+ const d=f.w.document;
+ f.run(d.querySelector('#loanpaym [onclick="cancelLoanPayment()"]').getAttribute('onclick'));
+ assert.ok(d.getElementById('loanschedulem').classList.contains('on'));
+ assert.ok(!d.getElementById('loanpaym').classList.contains('on'));
+ assert.deepEqual(copy(f.run('ST')),before);
 });

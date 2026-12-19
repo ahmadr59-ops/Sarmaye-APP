@@ -287,9 +287,10 @@ const SarmayeModel = (() => {
     const position=tables.Position[1], ym=position[0].slice(0,7);
     const history=[['month_j','observed_utc','assets','known_liabilities','net_worth'],
       ...previous.slice(1).filter(row=>row[0]!==ym),[ym,timestamp,position[4],position[7],position[8]]];
-    const meta=[['field','value'],['schema',schema],['revision','1.4'],['scope',scope],['snapshot_utc',timestamp],
+    const meta=[['field','value'],['schema',schema],['revision','1.5'],['scope',scope],['snapshot_utc',timestamp],
       ['app',APP_VERSION],['currency','TOMAN (10 IRR)'],['as_of_j',position[0]],['as_of_g',position[1]],
       ['amount_encoding','TOMAN amounts can be numbers or numeric text (including exponent notation). Parse both as decimals before summing. Source values reflect app precision.'],
+      ['valuation','Valuation.covered_assets is a gross subtotal through today. partial excludes accounts. review requires reconciliation. book uses ledger only. mixed replaces priced balances once. Do not add Position or property to these amounts.'],
       ['coverage','Recorded entries only. Missing periods and blank cells are unknown.'],
       ['warning','Verify snapshot time. Interest is in expense. Unsplit is outside expense.'],
       ['source','Device ledger. Balances include future entries. History is observed, not reconstructed.']];
