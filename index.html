@@ -821,7 +821,7 @@ html body,html[data-theme=dark] body{background:var(--bg)}
     <div class="more-grid">
       <button type="button" class="more-tile" onclick="openAccList()">
         <span class="more-tile-top"><span class="tile-icon" aria-hidden="true"><svg viewBox="0 0 24 24" width="21" height="21" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="5" width="18" height="14" rx="2"/><path d="M3 10h18"/></svg></span><span class="stt-arrow" aria-hidden="true">‹</span></span>
-        <span><b>حساب‌ها و دارایی‌ها</b><br><small id="acc-count-display">موجودی و گردش حساب</small></span>
+        <span><b>حساب‌ها</b><br><small id="acc-count-display">موجودی و گردش حساب</small></span>
       </button>
       <button type="button" class="more-tile" onclick="openBudgetMgr()">
         <span class="more-tile-top"><span class="tile-icon" aria-hidden="true"><svg viewBox="0 0 24 24" width="21" height="21" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="9"/><path d="M12 3v9h9"/></svg></span><span class="stt-arrow" aria-hidden="true">‹</span></span>
@@ -836,23 +836,30 @@ html body,html[data-theme=dark] body{background:var(--bg)}
         <span><b>تراکنش‌های تکراری</b><br><small id="rec-count">قبوض، اجاره و اشتراک‌ها</small></span>
       </button>
     </div>
+    <div class="stt-list" style="margin-top:10px">
+      <button type="button" class="stt-row" id="wealth-open" disabled>
+        <span class="stt-ic" style="background:linear-gradient(145deg,#158168,#1656A6)" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M3 3v18h18M6 15l5-6 4 3 6-8M16 4h5v5"/></svg></span>
+        <span class="stt-info"><strong>ثروت و نقدینگی</strong><span>دارایی امروز و توان پرداخت</span></span>
+        <span class="stt-arrow" aria-hidden="true">‹</span>
+      </button>
+      <button type="button" class="stt-row" id="wealth-review" disabled>
+        <span class="stt-ic" aria-hidden="true"><svg viewBox="0 0 24 24"><rect x="5" y="4" width="14" height="17" rx="3"/><path d="M9 4V2h6v2M9 12l2 2 4-5"/></svg></span>
+        <span class="stt-info"><strong>بررسی‌های من</strong><span>رفع ابهام در حساب‌ها و بدهی‌ها</span></span>
+        <span class="stt-arrow" aria-hidden="true">‹</span>
+      </button>
+    </div>
   </div>
 
   <!-- Group 2: Data, Backup & Bridges -->
   <div class="stt-sec">
-    <div class="stt-sec-lbl">داده‌ها، پشتیبان و ارتباطات</div>
+    <div class="stt-sec-lbl">داده‌ها و اتصال‌ها</div>
     <div class="stt-list">
       <button type="button" class="stt-row" onclick="openProtection()">
         <span class="stt-ic" style="background:linear-gradient(145deg,#2ECC71,#146C38)" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M4 16v5h16v-5M12 17V3m-5 5 5-5 5 5"/></svg></span>
         <span class="stt-info"><strong>پشتیبان و بازیابی</strong><span id="more-backup-status">ساخت نسخه یا بازگرداندن اطلاعات</span></span>
         <span class="stt-arrow" aria-hidden="true">‹</span>
       </button>
-      <button type="button" class="stt-row" id="wealth-open" disabled>
-        <span class="stt-ic" style="background:linear-gradient(145deg,#158168,#1656A6)" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M3 3v18h18M6 15l5-6 4 3 6-8M16 4h5v5"/></svg></span>
-        <span class="stt-info"><strong>ثروت و نقدینگی</strong><span>بازار، ارزش روز، تعهدات و بررسی دفتر</span></span>
-        <span class="stt-arrow" aria-hidden="true">‹</span>
-      </button>
-      <details class="ux-more connections"><summary>اتصال‌ها · املاک، صرافی و هوش مصنوعی</summary>
+      <details class="ux-more connections"><summary>اتصال به برنامه‌ها و هوش مصنوعی</summary>
       <button type="button" class="stt-row" id="ai-open" disabled>
         <span class="stt-ic" style="background:linear-gradient(145deg,#168C89,#144DA6)" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M10 3c1 6 2 8 8 9-6 1-7 3-8 9-1-6-2-8-8-9 6-1 7-3 8-9ZM19 2v6m-3-3h6"/></svg></span>
         <span class="stt-info"><strong>اتصال به هوش مصنوعی</strong><span id="ai-label">در دسترس نیست</span></span>
@@ -872,7 +879,7 @@ html body,html[data-theme=dark] body{background:var(--bg)}
       </div>
       </details>
       <details id="settings-advanced" class="ux-more" style="padding:0 15px">
-        <summary style="display:flex;align-items:center;justify-content:space-between"><span>ورود پیامک، فایل و ابزارهای پیشرفته</span><span class="stt-arrow" aria-hidden="true" style="font-size:14px">▾</span></summary>
+        <summary>ورود پیامک و فایل</summary>
         <div style="padding-bottom:12px;display:grid;gap:8px">
           <p class="sg-txt" style="margin:0">خروجی CSV در سربرگ «گزارش ← سالانه و خروجی» قرار دارد.</p>
           <button type="button" class="btn btns" style="margin:0" onclick="cls('setm');openSms()">📋 ورود دستی متن پیامک بانکی</button>
@@ -890,10 +897,38 @@ html body,html[data-theme=dark] body{background:var(--bg)}
   <div class="stt-sec" id="s4-personalize">
     <div class="stt-sec-lbl">برنامه و امنیت</div>
     <div class="stt-list">
+      <button type="button" class="stt-row" onclick="openSecuritySettings()">
+        <span class="stt-ic" style="background:linear-gradient(145deg,#0D4DB5,#0B3D80)" aria-hidden="true"><svg viewBox="0 0 24 24"><rect x="3" y="11" width="18" height="10" rx="2"/><path d="M7 11V7a5 5 0 0110 0v4"/></svg></span>
+        <span class="stt-info"><strong>قفل امنیتی برنامه</strong><span id="lock-status-lbl"></span></span>
+        <span class="stt-arrow" aria-hidden="true">‹</span>
+      </button>
+      <details class="ux-more appearance"><summary>نمایش و مدیریت دسته‌ها</summary>
+      <div class="stt-row static-row" style="flex-wrap:wrap;gap:10px">
+        <span class="stt-ic" style="background:linear-gradient(145deg,#7B68EE,#4A42B0)" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M21 12.79A9 9 0 1111.21 3 7 7 0 0021 12.79z"/></svg></span>
+        <span class="stt-info"><strong>حالت نمایش</strong><span id="theme-lbl">خودکار</span></span>
+        <div class="ttog" id="set-theme" style="margin:0;flex:1 1 200px">
+          <button type="button" class="tb" style="padding:8px 6px;min-height:40px;font-size:12.5px" data-k="auto" onclick="setTheme('auto').then(markTheme)">خودکار</button>
+          <button type="button" class="tb" style="padding:8px 6px;min-height:40px;font-size:12.5px" data-k="light" onclick="setTheme('light').then(markTheme)">روشن</button>
+          <button type="button" class="tb" style="padding:8px 6px;min-height:40px;font-size:12.5px" data-k="dark" onclick="setTheme('dark').then(markTheme)">تیره</button>
+        </div>
+      </div>
+      <div class="stt-row static-row" style="flex-wrap:wrap;gap:10px">
+        <span class="stt-ic" style="background:linear-gradient(145deg,#F06292,#AD1457)" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M4 6h16M4 12h16M4 18h10"/></svg></span>
+        <span class="stt-info"><strong>دسته‌بندی‌ها</strong><span>ویرایش نام، آیکون و رنگ دسته‌ها</span></span>
+        <div style="display:grid;grid-template-columns:1fr 1fr;gap:8px;width:100%">
+          <button type="button" class="btn btns" style="margin:0;padding:10px 8px;font-size:13px" onclick="openCatMgr('income')">درآمدها (<span id="cat-inc-count"></span>)</button>
+          <button type="button" class="btn btns" style="margin:0;padding:10px 8px;font-size:13px" onclick="openCatMgr('expense')">هزینه‌ها (<span id="cat-exp-count"></span>)</button>
+        </div>
+      </div>
+      </details>
       <details class="ux-more release" id="release"><summary>تازه‌های نسخه <span id="release-badge" hidden>جدید</span></summary>
-        <h3>نسخهٔ ۲۴٫۷۶٫۰</h3>
+        <h3>نسخهٔ ۲۴٫۷۷٫۰</h3>
+        <p>در «ثروت و نقدینگی» جمع دارایی، نقد امروز و اقساط نزدیک را ببینید. «جزئیات محاسبه» نشان می‌دهد کدام حساب‌ها در جمع آمده‌اند.</p>
+        <p>از «بیشتر ← بررسی‌های من» دلیل ناقص بودن ارقام را پیدا کنید. باز کردن این فهرست هیچ سندی را تغییر نمی‌دهد.</p>
+        <details><summary>نسخهٔ ۲۴٫۷۶٫۰</summary>
         <p>ثروت و نقدینگی، رقم دفتر تا امروز، جمع قابل محاسبه و موارد خارج از آن را جدا نشان می‌دهد. جمع جزئی در تحلیل هم مشخص است.</p>
         <p>برای ادامهٔ تبادل با صرافی ۳٫۵ از «بیشتر ← صرافی» کد اتصال رمزدار را وارد کنید. تا آن زمان صف حفظ می‌شود. اتصال املاک تغییری ندارد.</p>
+        </details>
         <details><summary>نسخهٔ ۲۴٫۷۵٫۱</summary>
         <p>مشخصات سرمایه‌گذاری و هزینهٔ سناریو جدا ذخیره می‌شوند. تا وقتی صفحه باز است، پیش‌نویس فرم دیگر باقی می‌ماند.</p>
         <p>برای دارایی متصل، ارزش را از مبدأ به‌روز کنید. اگر صندوق صرافی خوانا نباشد، ارسال در صف می‌ماند.</p></details>
@@ -922,30 +957,6 @@ html body,html[data-theme=dark] body{background:var(--bg)}
         <details><summary>نسخهٔ ۲۴٫۷۰٫۰</summary><p>مرور ثروت و نقدینگی و دسترسی به تنظیمات اتصال هوش مصنوعی از بیشتر.</p></details>
       </details>
 
-      <button type="button" class="stt-row" onclick="openSecuritySettings()">
-        <span class="stt-ic" style="background:linear-gradient(145deg,#0D4DB5,#0B3D80)" aria-hidden="true"><svg viewBox="0 0 24 24"><rect x="3" y="11" width="18" height="10" rx="2"/><path d="M7 11V7a5 5 0 0110 0v4"/></svg></span>
-        <span class="stt-info"><strong>قفل امنیتی برنامه</strong><span id="lock-status-lbl"></span></span>
-        <span class="stt-arrow" aria-hidden="true">‹</span>
-      </button>
-      <details class="ux-more appearance"><summary>نمایش و مدیریت دسته‌ها</summary>
-      <div class="stt-row static-row" style="flex-wrap:wrap;gap:10px">
-        <span class="stt-ic" style="background:linear-gradient(145deg,#7B68EE,#4A42B0)" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M21 12.79A9 9 0 1111.21 3 7 7 0 0021 12.79z"/></svg></span>
-        <span class="stt-info"><strong>حالت نمایش</strong><span id="theme-lbl">خودکار</span></span>
-        <div class="ttog" id="set-theme" style="margin:0;flex:1 1 200px">
-          <button type="button" class="tb" style="padding:8px 6px;min-height:40px;font-size:12.5px" data-k="auto" onclick="setTheme('auto').then(markTheme)">خودکار</button>
-          <button type="button" class="tb" style="padding:8px 6px;min-height:40px;font-size:12.5px" data-k="light" onclick="setTheme('light').then(markTheme)">روشن</button>
-          <button type="button" class="tb" style="padding:8px 6px;min-height:40px;font-size:12.5px" data-k="dark" onclick="setTheme('dark').then(markTheme)">تیره</button>
-        </div>
-      </div>
-      <div class="stt-row static-row" style="flex-wrap:wrap;gap:10px">
-        <span class="stt-ic" style="background:linear-gradient(145deg,#F06292,#AD1457)" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M4 6h16M4 12h16M4 18h10"/></svg></span>
-        <span class="stt-info"><strong>دسته‌بندی‌ها</strong><span>ویرایش نام، آیکون و رنگ دسته‌ها</span></span>
-        <div style="display:grid;grid-template-columns:1fr 1fr;gap:8px;width:100%">
-          <button type="button" class="btn btns" style="margin:0;padding:10px 8px;font-size:13px" onclick="openCatMgr('income')">درآمدها (<span id="cat-inc-count"></span>)</button>
-          <button type="button" class="btn btns" style="margin:0;padding:10px 8px;font-size:13px" onclick="openCatMgr('expense')">هزینه‌ها (<span id="cat-exp-count"></span>)</button>
-        </div>
-      </div>
-      </details>
     </div>
   </div>
 
@@ -1309,8 +1320,9 @@ html body,html[data-theme=dark] body{background:var(--bg)}
   <div class="mh"></div>
   <h2 id="accmt">حساب جدید</h2>
   <div class="fg">
-    <label>نام بانک</label>
+    <label for="acc-bank">بانک یا نوع حساب</label>
     <select id="acc-bank" style="width:100%;padding:13px 14px;border:1.5px solid var(--border);border-radius:14px;font-size:16px;font-family:'Vazirmatn',sans-serif;background:#FAFBFD;-webkit-appearance:none">
+      <option value="" disabled>انتخاب بانک یا نوع حساب</option>
       <option value="بانک ملی">بانک ملی</option>
       <option value="بانک ملت">بانک ملت</option>
       <option value="بانک تجارت">بانک تجارت</option>
@@ -1330,6 +1342,7 @@ html body,html[data-theme=dark] body{background:var(--bg)}
       <option value="بانک اقتصاد نوین">بانک اقتصاد نوین</option>
       <option value="بانک آینده">بانک آینده</option>
       <option value="سایر">سایر</option>
+      <option value="سرمایه‌گذاری">سرمایه‌گذاری</option>
       <option value="سرمایه‌گذاری املاک">سرمایه‌گذاری املاک</option>
       <option value="طلا و سکه">طلا و سکه</option>
       <option value="بورس">بورس</option>
@@ -1746,9 +1759,54 @@ html body,html[data-theme=dark] body{background:var(--bg)}
 #wm .wfields:has([hidden]){grid-template-columns:1fr}
 #wm .wlink{min-height:44px}
 #wm .warn{color:var(--rd)}
+#s4 .more-tile{gap:4px;padding:10px 12px;min-height:88px}
+#s4 .tile-icon,#s4 .stt-ic{height:32px;width:32px;border-radius:10px}
+#s4 .stt-info span{color:var(--t2)}
+#s4 .ux-more>summary,#wm summary{min-height:44px;line-height:1.7;padding-block:11px}
+#s4 .more-bridge-split{grid-template-columns:1fr}
+#wm [hidden]{display:none!important}
+#wm{--mdl-bg:var(--card)}
+#wm .mdl{scroll-padding-top:76px}
+#wm .wbar{position:sticky;top:-20px;background:var(--mdl-bg);margin:-8px 0 10px;padding:8px 0;z-index:3;border-bottom:1px solid var(--border)}
+#wm .wbar h2{font-size:17px;line-height:1.6;outline:none}
+#wm .wbar .x-close{position:static;margin:0;flex-shrink:0}
+#wm-back{font-weight:800;min-width:52px}
+#wm-body>details{padding:0;border:none}
+#wm-body>details>summary{display:none}
+#wm-body details details{padding:0}
+#wm .wrow:last-child{border-bottom:none}
+#wm .wrow b{unicode-bidi:plaintext}
+#wm .wsum .wlink{display:block;min-height:44px;font-weight:700;margin:0 auto -8px 0;text-decoration:none}
+#wm .wsum .wrow{padding:6px 0}
+#wm .wmenu .wgo{padding-block:14px}
+#wm .wbox summary small{padding-top:3px}
+#wm .wsum strong small{font-weight:500}
+#wm .wmenu{border:1px solid var(--border);border-radius:16px;overflow:hidden;margin-top:12px}
+#wm .wgo{display:flex;justify-content:space-between;align-items:center;gap:8px;width:100%;padding:12px 14px;background:none;border:0;border-bottom:1px solid var(--border);color:var(--t1);font:inherit;font-weight:700;text-align:right;cursor:pointer}
+#wm .wgo:last-child{border-bottom:0}
+#wm .wgo::after{content:"‹";color:var(--pr);font-size:19px;line-height:1}
+#wm .wgo:active,#wm .wgo:focus-visible{background:var(--prl)}
+#wm .wgo small,#wm .wsum small{display:block;font-weight:500}
+#wm .wsum strong small{display:inline}
+#wm .wgo.wcheck{background:var(--prl);color:var(--pr);margin:12px 0 0;border-radius:14px;border:none}
+#wm .wbox h3{font-size:14px;margin:4px 0}
+#wm .wbox p{margin:4px 0}
+#wm .wbox summary{font-size:13px}
+#wm .wbox summary small{display:block}
+#wm .wbox .warn{color:var(--rd)}
+#wm .wbox+.wbox{margin-top:8px}
+#wm #wm-status:not(:empty){padding:10px;background:var(--prl);border-radius:12px;margin-bottom:12px}
+#wm input[aria-invalid=true]{border-color:var(--rd)}
+#wm :is(button,summary,select,input):focus-visible{outline:2px solid var(--pr);outline-offset:-2px}
+#wm .wentry{padding:8px 0;border-bottom:1px solid var(--border)}
+#wm .wentry:last-child{border:0}
+#wm .wentry small{display:block}
+#wm .wbox details{border:0}
+#wm .wbox details+details{border-top:1px solid var(--border)}
+@media(max-width:380px){#wm .mdl{padding-inline:14px}#wm .wrow b{max-width:56%}#wm .wfields{grid-template-columns:1fr}}
 </style>
 <div class="ov" id="wm" role="dialog" aria-modal="true" aria-labelledby="wm-title"><div class="mdl">
-<div class="whead"><h2 id="wm-title">ثروت و نقدینگی</h2><button class="x-close" aria-label="بستن" onclick="cls('wm')">×</button></div>
+<div class="whead wbar"><button type="button" id="wm-back" class="wlink" hidden>بازگشت</button><h2 tabindex="-1" id="wm-title">ثروت و نقدینگی</h2><button class="x-close" aria-label="بستن" onclick="dismissModal('wm')">×</button></div>
 <div role="status" id="wm-status"></div><div id="wm-body"></div></div></div>
 <div class="ov" id="aim" role="dialog" aria-modal="true" aria-labelledby="ai-title">
   <div class="mdl">
@@ -2453,7 +2511,7 @@ const BANK_STYLE={
 };
 // Fixed id for the auto-created savings account (savings modeled as a transfer, not an expense)
 const SAVINGS_ACC_ID='sav_main';
-const APP_VERSION='v24.76.0';
+const APP_VERSION='v24.77.0';
 const SCHEMA_VERSION=2;
 const BANK_LOGO={
   'بانک ملی':'bank-meli.png',
@@ -3287,7 +3345,7 @@ async function finishSaveTx(a,cat,dsc,day,m,y,accId){
       else if(orig.depositRole==='returned')c.depositReturnedDate={y,m,d:day};}
   }
   if(orig&&!orig.contractId&&cat!==orig.cat&&orig.nature==='deposit'){
-    ntf('⚠️ برای اصلاح ماهیت، از ثروت و نقدینگی ← تطبیق ودیعه‌ها استفاده کنید');return;
+    ntf('⚠️ برای اصلاح ماهیت، از بیشتر ← بررسی‌های من ← تطبیق ودیعه‌ها استفاده کنید');return;
   }
   if(orig&&cat!==orig.cat&&orig.nature==='revaluation'){ntf('⚠️ ارزش‌گذاری درآمد یا هزینه نیست');return;}
   if(orig&&cat!==orig.cat)rec.userEdited=1; // v24.10: a later statement re-import must not undo this
@@ -3864,8 +3922,10 @@ function updateMoreSystemStatuses(){
   for(const target of ['amlak','sarafi']){
     const el=document.getElementById('more-'+target+'-status');if(!el)continue;
     const q=(ST[target+'Outbox']||[]).length,err=!!ST.bridgeErrors?.[target];
-    el.textContent=err?'⚠️ نیازمند بررسی':q?`${toFa(q)} مورد در صف`:ghOn()?'متصل و آماده':'تنظیم‌نشده';
-    el.style.color=err?'var(--rd)':q?'var(--am)':ghOn()?'var(--gr)':'var(--t3)';
+    const dest=CostLink.destination();
+    const paired=ghOn()&&!!dest&&(target==='amlak'?Suite.current()?.dest===dest:!!FxChannel.active(dest));
+    el.textContent=err?'⚠️ نیازمند بررسی':q?`${toFa(q)} مورد در صف`:paired?'اتصال تنظیم شده':'تنظیم‌نشده';
+    el.style.color=err?'var(--rd)':q?'var(--am)':paired?'var(--gr)':'var(--t3)';
   }
   const fxBtn=document.getElementById('set-fx');if(fxBtn)fxBtn.style.display=(ST.fx||[]).length?'':'none';
 }
@@ -5535,7 +5595,7 @@ const HELP=[
   ['تراکنش‌ها','همهٔ ثبت‌ها به تفکیک روز. با لمس ردیف، جزئیات و دکمه ویرایش یا ثبت مشابه را می‌بینید. دو ماه آخر نمایش داده می‌شود؛ برای قبل‌تر «نمایش ماه‌های قبل». بعد از ثبت یا حذف، تا ۶ ثانیه «↶ بازگردانی» دارید.'],
   null,
   ['گزارش','درآمد و هزینهٔ واقعی شما؛ انتقال بین حساب‌ها، پول پیش و اصل وام جزو آن نیستند. از چهار تب بالای صفحه (خلاصهٔ ماه، بودجه و اقساط، ثروت و سرمایه، سالانه و خروجی) بین نماها جابه‌جا شوید. با لمس هر مبلغ یا دسته، ریزتراکنش‌های همان بخش باز می‌شود.'],
-  ['بیشتر','در بخش «مدیریت مالی» به حساب‌ها، بودجه، وام‌ها و تراکنش‌های تکراری دسترسی دارید. «داده‌ها، پشتیبان و ارتباطات» شامل پشتیبان‌گیری، ارتباط املاک و صرافی و ابزارهای ورود فایل/پیامک است و «شخصی‌سازی و امنیت» ظاهر، قفل و دسته‌بندی‌ها را یکجا در اختیار شما می‌گذارد.']];
+  ['بیشتر','حساب‌ها، بودجه، وام و پرداخت‌های تکراری را در «مدیریت مالی» پیدا کنید. «ثروت و نقدینگی» خلاصهٔ امروز، جزئیات محاسبه، ارزش‌گذاری و برنامهٔ نقدینگی را نشان می‌دهد. برای رفع ابهام در ارقام، «بررسی‌های من» را باز کنید. در «داده‌ها و اتصال‌ها» پشتیبان، ورود پیامک و فایل و اتصال اختیاری به املاک، صرافی و هوش مصنوعی قرار دارند. قفل، نمایش و دسته‌ها در «برنامه و امنیت» هستند.']];
 function showHelp(i){const h=HELP[i];if(!h)return;document.getElementById('hlp-t').textContent=h[0];document.getElementById('hlp-b').textContent=h[1];document.getElementById('hlpm').classList.add('on');}
 // ============================================================
 // v24.8 — BANK-BALANCE CHECK, done right: compare the bank's balance with the app's
@@ -6666,6 +6726,7 @@ const __modalParentMap={accm:'acclist',mergem:'accm',loanfm:'loanm',recm:'reclis
 const __modalParentActive={};
 function cls(id){if(id==='ghm'||id==='secm')clearSecretInputs();if(id==='bridgem'){Suite.clearInput();document.getElementById('fx-pair-code')?.remove();}if(id==='txdetailm')document.getElementById('bc-code')?.remove();const e=document.getElementById(id);if(e)e.classList.remove('on');delete __modalParentActive[id];}
 function dismissModal(id){
+  if(id==='wm'&&typeof Wealth!=='undefined'&&!Wealth.canLeave())return;
   if(id==='passpromptm'){resolveSecretModal(false);return;}
   if(id==='catm'){cancelCatEditor();return;}
   if(id==='smsrulesm'){closeSmsRules();return;}
@@ -7239,7 +7300,14 @@ function updateFxCount(){
 async function chkLoansDue(){
   if(!storageHealthy||stateReplacing)return;syncLoanNoticeFlags();let added=false;
   (ST.loans||[]).forEach(l=>loanDueItems(l).filter(s=>s.isDue).forEach(s=>{if(!(ST.notifLog||[]).some(n=>n.type==='loan'&&n.loanId===l.id&&n.dueId===s.id)){ST.notifLog=ST.notifLog||[];ST.notifLog.unshift({id:uid(),type:'loan',loanId:l.id,dueId:s.id,tenName:l.n,date:fmtDate(s.day,s.m,s.y),read:false,resolved:false});added=true;}}));
-  if(added){ST.notifLog=ST.notifLog.slice(0,100);await sv();}chkNotifBadge();
+  if(added){
+    ST.notifLog=ST.notifLog.slice(0,100);
+    const before=ledgerWrite,rev=savedRevision,epoch=stateEpoch;
+    await sv();
+    // This write only updates the reminder log. Never rebase across another writer.
+    if(epoch===stateEpoch&&ledgerWrite===before+1&&typeof Wealth!=='undefined')Wealth.noticeSaved(before,rev);
+  }
+  chkNotifBadge();
 }
 
 // ============================================================
@@ -7550,7 +7618,7 @@ function openAccForm(id){
       pickAccColor(a.color||'#1456A8');
     }
   } else {
-    document.getElementById('acc-bank').value='بانک ملی';
+    document.getElementById('acc-bank').value='';
     document.getElementById('acc-name').value='';
     document.getElementById('acc-accno').value='';
     document.getElementById('acc-cardno').value='';
@@ -7607,7 +7675,7 @@ async function saveAcc(){
   const last4=cardnoRaw.length>=4?cardnoRaw.slice(-4):'';
   const cardno=cardnoRaw.length>0?cardnoRaw.replace(/(\d{4})(?=\d)/g,'$1-'):'';
   // --- Validation ---
-  if(!bank){ntf('⚠️ نام بانک الزامی است');return;}
+  if(!bank){ntf('⚠️ بانک یا نوع حساب را انتخاب کنید');return;}
   if(cardnoRaw&&(cardnoRaw.length<16||cardnoRaw.length>16)){ntf('⚠️ شماره کارت باید ۱۶ رقم باشد');hiErr('acc-cardno');return;}
   if(exp&&!/^\d{2}\/\d{2}$/.test(exp)){ntf('⚠️ تاریخ انقضا باید به صورت YY/MM باشد');hiErr('acc-exp');return;}
   if(iban&&iban.length!==24){ntf('⚠️ شماره شبا باید ۲۴ رقم باشد (بدون IR)');hiErr('acc-iban');return;}
@@ -10645,9 +10713,9 @@ if(reportTrendPanel&&window.matchMedia){
 
 init();
 </script>
-<script defer src="./ai-model.js?v=24.76.0"></script>
-<script defer src="./wealth.js?v=24.76.0"></script>
-<script defer src="./ai-drive.js?v=24.76.0"></script>
-<script defer src="./ai-ui.js?v=24.76.0"></script>
+<script defer src="./ai-model.js?v=24.77.0"></script>
+<script defer src="./wealth.js?v=24.77.0"></script>
+<script defer src="./ai-drive.js?v=24.77.0"></script>
+<script defer src="./ai-ui.js?v=24.77.0"></script>
 </body>
 </html>

@@ -1234,3 +1234,121 @@ test('BTC without USD, unapplied property and unresolved debts stay explicit',t=
  assert.equal(run('sarafiAcc(true)'),null);
  assert.ok(run('fxNeedsChoice()'));
 });
+
+function morePanel(t){
+  const f=fixture(t),el=id=>f.w.document.getElementById(id);
+  const current=()=>{
+    const pages=f.w.document.querySelectorAll('#wm-body > :not([hidden])');
+    assert.equal(pages.length,1);
+    return pages[0];
+  };
+  const click=async key=>{
+    const b=current().querySelector('[data-act="'+key+'"]');
+    assert.ok(b,'Missing action '+key+' on '+current().id);
+    b.click();await f.run('saveQueue');await new Promise(r=>setImmediate(r));
+  };
+  return {...f,el,current,click};
+}
+test('More: fresh and bank-only books show no irrelevant alerts, services or property defaults',async t=>{
+  const {run,el,current,click}=morePanel(t);
+  run('ST=def();ST.accounts=[];ensureSavingsAccount()');
+  el('wealth-open').click();
+  assert.ok(current().querySelector('[data-act="first-account"]'));
+  run("cls('wm');ST.accounts.push({id:'b',bank:'bank',kind:'bank',initBalance:123})");
+  const before=run('JSON.stringify(ST)');
+  el('wealth-open').click();
+  assert.match(current().textContent,/۱۲۳/);
+  assert.doesNotMatch(current().textContent,/املاک|صرافی|وام|اقساط|بررسی‌های من|دلار/);
+  assert.equal(el('wm-back').hidden,true);
+  assert.equal(el('w-unit'),null);
+  await click('goto-hold');await click('new-account');
+  assert.equal(el('acc-bank').value,'سرمایه‌گذاری');
+  assert.equal(run("accKind({bank:document.getElementById('acc-bank').value})"),'invest');
+  assert.equal(run('JSON.stringify(ST)'),before);
+});
+test('More: GitHub credentials alone do not indicate a paired service',t=>{
+  const {run,el}=morePanel(t);
+  run("ghOn=()=>true;CostLink.destination=()=>'example';updateMoreSystemStatuses()");
+  for(const name of ['amlak','sarafi'])assert.equal(el('more-'+name+'-status').textContent,'تنظیم‌نشده');
+  assert.equal(el('ai-open').closest('details').open,false);
+  assert.equal(el('set-theme').closest('details').classList.contains('appearance'),true);
+  assert.ok(!el('release').contains(el('lock-status-lbl')));
+});
+test('More: missing FX rate deep links to the right day, back restores the queue and no journal entry changes',async t=>{
+  const {run,el,current,click}=morePanel(t);
+  run(`ST=def();ST.accounts=[{id:'bank',bank:'bank',kind:'bank',initBalance:300},
+    {id:'inv',bank:'<img onerror=bad>',kind:'invest',initBalance:900}];
+    ST.wealth={positions:[{id:'inv',code:'EUR',qty:2,band:31}]}`);
+  const before=run('JSON.stringify(ST)');
+  el('wealth-open').click();assert.match(current().textContent,/جمع جزئی/);
+  assert.equal(run('Wealth.plan().subtotal'),300);
+  await click('goto-quality');assert.equal(current().id,'w-quality');
+  assert.equal(current().querySelector('img'),null);
+  assert.match(current().textContent,/یورو/);
+  await click('rate-EUR');
+  assert.equal(el('w-asset').value,'EUR');assert.ok(el('w-entry').open);
+  assert.equal(el('w-day').value,run('Wealth.plan().day'));
+  el('w-price').value='۲۰۰';await click('manual');
+  el('wm-back').click();assert.equal(current().id,'w-quality');
+  assert.equal(current().querySelector('[data-act="rate-EUR"]'),null);
+  el('wm-back').click();assert.equal(current().id,'w-home');
+  assert.doesNotMatch(current().textContent,/جمع جزئی|بررسی‌های من/);
+  assert.equal(run('Wealth.plan().subtotal'),700);
+  assert.equal(run('JSON.stringify(ST)'),before);
+});
+test('More: unresolved loan and pending receipt are actionable. Unknown principal is not displayed as zero',async t=>{
+  const {run,el,current,click}=morePanel(t);
+  run("post('pending','income',90,'deposit',{nature:'pendingReceipt'});ST.loans[1].n='demo-simple'");
+  const before=run('JSON.stringify(ST)');
+  el('wealth-review').click();
+  assert.equal(current().id,'w-quality');assert.match(current().textContent,/demo-simple/);
+  assert.match(current().textContent,/نوع گردش/);
+  assert.ok(current().querySelector('[data-act^="tx-"]'));
+  await click('debt-1');assert.ok(el('w-loan1').open);
+  assert.equal(current().id,'w-detail');assert.match(current().textContent,/جمع اصل وام‌هاناقص/);
+  assert.equal(el('w-principal1').value,'');
+  el('wm-back').click();assert.equal(current().id,'w-quality');
+  assert.equal(run('JSON.stringify(ST)'),before);
+});
+test('More: an automatic due reminder alone does not invalidate a draft, intervening saves still block writes',async t=>{
+  const {run,el,current,click}=morePanel(t);
+  await run("openDB()");
+  run("ST.loans[1].schedule[0].m=7;ST.notifLog=[]");
+  el('wealth-open').click();await click('goto-plan');
+  el('w-monthly').value='900';await run('chkLoansDue()');
+  assert.ok(run('ST.notifLog.length>0'));
+  await click('save-plan');
+  assert.equal(run('ST.wealth?.monthly'),900);
+  assert.equal(current().id,'w-plan');
+  el('w-monthly').value='1100';
+  await run('sv()');await run('ST.notifLog=[];chkLoansDue()');
+  await click('save-plan');
+  assert.match(el('w-plan-status').textContent,/تغییر/);
+  assert.equal(run('ST.wealth.monthly'),900);
+});
+test('More: failed principal storage leaves the loan and journal untouched and keeps input',async t=>{
+  const {run,el,click}=morePanel(t);
+  const before=run('JSON.stringify([ST.loans,ST.tx])');
+  el('wealth-review').click();await click('debt-1');
+  el('w-principal1').value='120';
+  run("sv=async()=>{throw Error('quota')}");
+  await click('principal-1');
+  assert.equal(run('JSON.stringify([ST.loans,ST.tx])'),before);
+  assert.equal(el('w-principal1').value,'120');
+  assert.equal(el('w-principal1').disabled,false);
+  assert.match(el('wm-status').textContent,/ذخیره نشد/);
+});
+test('More: leaving a typed plan requires confirmation, opening reports on demand keeps the draft',async t=>{
+  const {w,el,click,current,run}=morePanel(t);
+  el('wealth-open').click();await click('goto-plan');
+  el('w-monthly').value='333';
+  el('w-monthly').dispatchEvent(new w.Event('input',{bubbles:true}));
+  el('wm-back').click();await click('goto-reports');
+  assert.ok(el('w-unit'));assert.equal(current().id,'w-reports');
+  w.confirm=()=>false;run("dismissModal('wm')");
+  assert.ok(el('wm').classList.contains('on'));
+  el('wm-back').click();await click('goto-plan');
+  assert.equal(el('w-monthly').value,'333');
+  w.confirm=()=>true;run("dismissModal('wm')");
+  assert.ok(!el('wm').classList.contains('on'));
+});

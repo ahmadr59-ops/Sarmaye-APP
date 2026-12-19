@@ -90,11 +90,12 @@ const Wealth=(()=>{
   }
   let fetching=false,lastAttempt=0;
   async function update(history=false,automatic=false){
-    if(fetching||__appLocked||stateReplacing)return;
+    if(__appLocked||stateReplacing)return;
+    if(fetching)return marketMessage('دریافت قیمت در حال انجام است.');
     const generation=stateEpoch;
     fetching=true;
     if(!history)lastAttempt=Date.now();
-    message('در حال دریافت قیمت‌های عمومی…');
+    marketMessage('در حال دریافت قیمت‌های عمومی…');
     try{
       const result=history?await Promise.all(['USD','GOLD'].map(async c=>[c,parseHistory(c,await get('history/'+symbols[c]+'.json'))])):
         await current();
@@ -120,9 +121,9 @@ const Wealth=(()=>{
       }
       save(data);
       if($('wm').classList.contains('on')&&session===stateEpoch&&revision===savedRevision)render(editing);
-      message(history?'نرخ‌های معتبر روزانه ذخیره شدند. برآورد با نرخ پیشین در گزارش مشخص است.':
+      marketMessage(history?'نرخ‌های معتبر روزانه ذخیره شدند. برآورد با نرخ پیشین در گزارش مشخص است.':
         toFa(count)+' از ۵ نرخ امروز پذیرفته شد. '+(jumps?toFa(jumps)+' تغییر بیش از ۱۵٪ رد شد. پس از بررسی، دستی وارد کنید.':count<5?'زمان، واحد یا جهش نرخ‌های دیگر را بررسی کنید.':''));
-    }catch{message('دریافت یا ذخیره کامل نشد. آخرین نرخ محفوظ است. اتصال را بررسی یا نرخ دستی ثبت کنید.');}
+    }catch{marketMessage('دریافت یا ذخیره کامل نشد. آخرین نرخ محفوظ است. اتصال را بررسی یا نرخ دستی ثبت کنید.');}
     finally{fetching=false;}
   }
   function enabled(){try{return localStorage.getItem(auto)==='yes';}catch{return false;}}
@@ -297,9 +298,13 @@ const Wealth=(()=>{
       if(fxWaiting().length||ST.sarafiOutbox?.length||Math.abs(calcAccBalance(a.id)-fx.target)>=1)return 'تطبیق انتقال‌های صرافی';
     }else if(!c.code)return 'انتخاب روش ارزش‌گذاری';
     else if(!c.qty||coin(c.code)&&!Number.isSafeInteger(c.qty))return 'اصلاح تعداد یا وزن';
-    const codes=linked(a)?fx.lots.filter(l=>l.qty>0).map(l=>l.code):c.code==='BTC'?['BTC','USD']:[c.code];
-    const missing=[...new Set(codes)].filter(k=>Object.hasOwn(names,k)&&!daily(data,k,nowDay()));
+    const missing=missingCodes(a,data);
     return missing.length?'نرخ امروز لازم است · '+missing.map(k=>names[k]).join(' و '):'بررسی مقدار یا منبع';
+  }
+  function missingCodes(a,data){
+    const c=config(a.id);
+    const codes=linked(a)?ST.fxSnapshot.lots.filter(l=>l.qty>0).map(l=>l.code):c.code==='BTC'?['BTC','USD']:[c.code];
+    return [...new Set(codes)].filter(k=>Object.hasOwn(names,k)&&!daily(data,k,nowDay()));
   }
   function plan(data=cache()){
     const day=nowDay(),buckets=days.map(()=>0),property=propertyState(),now=today();
@@ -386,7 +391,14 @@ const Wealth=(()=>{
   const options=(set,v)=>Object.entries(set).map(([k,label])=>`<option value="${esc(k)}" ${String(v)===k?'selected':''}>${esc(label)}</option>`).join('');
   const input=(key,label,value='',mode='numeric')=>`<label>${esc(label)}<input inputmode="${mode}" dir="ltr" id="w-${key}" value="${esc(value)}" autocomplete="off"></label>`;
   const block=(id,title,body)=>`<details id="w-${id}"><summary>${esc(title)}</summary>${body}</details>`;
-  const message=s=>{$('wm-status').textContent=s;};
+  const message=s=>{
+    const node=$('wm-status');node.textContent=s;
+    if(s&&$('wm').classList.contains('on'))$('wm').querySelector('.mdl').scrollTop=0;
+  };
+  // Scheduled price checks must not interrupt an unrelated task.
+  const marketMessage=s=>{
+    if(!propertyOnly&&page==='market'&&$('wm').classList.contains('on'))message(s);
+  };
   let unit='TOMAN',editing=false,session,revision,accountIds=[],issues=[],loanIds=[];
   let checkingProperty=false,propertyNote='',propertyOnly=false;
   function propertyControl(){
@@ -449,10 +461,15 @@ const Wealth=(()=>{
     }
   }
   let savingSection=false,defaults=new Map(),panelWrite=0;
+  function noticeSaved(before,rev){
+    if(!$('wm').classList.contains('on')||session!==stateEpoch||__appLocked||stateReplacing||savingSection||
+       revision!==rev||ledgerWrite!==before+1||(panelWrite!==before&&panelWrite!==ledgerWrite))return;
+    panelWrite=ledgerWrite;revision=savedRevision;
+  }
   function draftsExcept(committed){
     const drafts=[];
     for(const field of $('wm-body').querySelectorAll('input:not([type=checkbox]),select')){
-      if(!field.id||field.closest('details')?.id===committed||field.value===defaults.get(field.id))continue;
+      if(!field.id||field.id==='w-unit'||field.closest('#wm-body > details')?.id===committed||field.value===defaults.get(field.id))continue;
       drafts.push([field.id,field.value,field.getAttribute('aria-invalid')==='true'?field.nextElementSibling?.textContent:'']);
     }
     return drafts;
@@ -474,132 +491,227 @@ const Wealth=(()=>{
     const manual=$('w-manual'+n);
     if(manual)manual.hidden=!!select.value;
   }
-  function render(preserve=false,committed=''){
-    if(__appLocked||stateReplacing)return;
-    $('wm-title').textContent=propertyOnly?'همگام‌سازی املاک':'ثروت و نقدینگی';
-    if(propertyOnly)return propertySheet();
-    if(preserve&&!committed&&savingSection)return;
-    const drafts=preserve?draftsExcept(committed):[];
-    const previousIds=accountIds.slice(),previousLoans=loanIds.slice();
-    const opened=[...$('wm-body').querySelectorAll('details[open]')].map(e=>e.id);
-    const data=cache(),p=plan(data),w=ST.wealth||{},debt=depositLiability();
-    const [,,,dues,,,balance]=p.rows[3];
-    session=stateEpoch;revision=savedRevision;panelWrite=ledgerWrite;editing=false;
-    const usd=rate(data,'USD'),covered=p.accounts.length-p.excluded.length;
-    const title={partial:'جمع جزئی دارایی‌ها',mixed:'برآورد دارایی‌ها با نرخ و دفتر',book:'ماندهٔ دفتر تا امروز',review:'جمع حساب‌ها تا امروز · بررسی شود'}[p.status];
-    const review=[p.unlinked.length&&fmt(p.unlinked.length)+' گردش بدون حساب',p.future&&'ثبت آینده از ماندهٔ امروز کنار گذاشته شد',
-      p.missingSchedule?'برنامهٔ وام ناقص است':p.risk&&'تخصیص پرداخت را با بانک بررسی کنید',...p.netIssues,
-      p.adjustment&&'تعدیل تسویهٔ صرافی'].filter(Boolean);
-    const summary=`<section class="wsum"><div class="whead"><b>${title}</b><span>${esc(localDay(p.day))}</span></div>
-      <strong>${fmt(p.subtotal)} <small>تومان</small></strong>
-      <small>${fmt(covered)} از ${fmt(p.accounts.length)} حساب · ${fmt(p.priced)} با ارزیابی · ${fmt(p.unpriced)} سرمایه‌گذاری دفتری</small>
-      ${usd?row(p.incomplete?'دلار · فقط همین جمع جزئی':'دلار · معادل همین مبلغ',p.subtotal==null?'—':fmt(p.subtotal/usd,2)):link('goto-market','برای تبدیل به دلار، نرخ امروز را بگیرید')}
-      ${p.status!=='book'?row('ماندهٔ دفتر تا امروز',fmt(p.bookToday)):''}
-      ${p.future?row('دفتر با ثبت‌های آینده',fmt(assetsTotal())):''}
-      ${p.net!=null?row('خالص برآوردی پس از بدهی',fmt(p.net)):p.netIssues.length?row('خالص برآوردی','نیاز به بررسی بدهی'):''}</section>
-      ${p.excluded.length?`<div class="wbox"><b>خارج از جمع · ${fmt(p.excluded.length)} حساب</b>
-      ${p.excluded.map(x=>row(getAccName(x.a.id),x.problem)).join('')}
-      ${link('goto-hold','بررسی حساب‌ها')}　${link('goto-market','نرخ‌های امروز')}</div>`:''}
-      <div class="wbox">${row('نقد و بانک تا امروز',fmt(p.cash))}
-      ${row('اقساط تا ۳۰ روز با معوق',p.future?'بررسی ثبت آینده':fmt(dues))}
-      ${row('ماندهٔ سناریوی ۳۰ روزه',balance!=null?fmt(balance):p.future?'ثبت آینده':p.risk?'بررسی وام':'هزینه تعیین نشده')}
-      ${link('goto-plan','هزینه و فرض‌های سناریو')}</div>
-      ${review.length?`<div class="wbox"><b>نیاز به بررسی</b><p>${esc(review.join(' · '))}</p>${link('goto-quality','بررسی دفتر و بدهی‌ها')}</div>`:''}`;
-    const priceList=Object.keys(symbols).map(c=>{
-      const q=quote(data,c);
-      return row(names[c],q?fmt(q.v,2):'—')+(q?`<small class="${q.day===p.day?'':'warn'}">${q.day!==p.day?'قدیمی · ':''}${q.source==='manual'?'دستی':esc(q.source)}${q.board===true?' · مطابق صرافی':''} · ${c==='SEKE'?'ثبت تابلو':'زمان نرخ'} ${dateText(q.at)}${q.received?' · دریافت '+dateText(q.received):''}</small>`:'');
-    }).join('');
-    const market=block('market','نرخ بازار و تاریخچه',`<p>تابلوی صرافی و Iran Market · قیمت تومانی، به‌جز بیت‌کوین · زمان تهران. نرخ قدیمی در ارزش امروز استفاده نمی‌شود. تطبیق صرافی فقط نشانهٔ برابری دو قیمت است. برای امامی، زمان دریافت از تابلوی صرافی مبناست. برای نوسان بیش از ۱۵٪، نرخ را بررسی و دستی وارد کنید.</p>
-      ${priceList}${btn('fetch','دریافت نرخ‌های روز',true)}
-      <label><input id="w-auto" type="checkbox" ${enabled()?'checked':''}> دریافت خودکار در اپ باز · هر ۸ ساعت، در صورت کمبود نرخ هر ۱۵ دقیقه</label>
-      <p>درخواست به GitHub فقط برای قیمت عمومی است. نشانی اینترنتی دستگاه برای میزبان قابل مشاهده است.</p>
-      ${btn('history','دریافت آرشیو دلار و طلا')}
-      <small>برای ماه‌های گذشته · حدود ۲٫۴ مگابایت پیش از فشرده‌سازی. آخرین روز آرشیو دلار و طلا به ترتیب ${['USD','GOLD'].map(c=>esc(Object.keys(data.history[c]||{}).sort().at(-1)||'—')).join(' و ')}.</small>
-      <details><summary>نرخ دستی یک روز</summary><p>برای همان تاریخ بر نرخ دریافتی اولویت دارد. با پاک کردن مقدار و ذخیره، نرخ دستی حذف می‌شود.</p>
-      <select aria-label="نماد" id="w-asset">${options(names,'USD')}</select>
-      <label>روز میلادی<input id="w-day" type="date" value="${p.day}" max="${p.day}"></label>
-      ${input('price','تومان برای هر واحد، برای بیت‌کوین دلار','','decimal')}${btn('manual','ذخیرهٔ نرخ دستی')}</details>`);
+  // One visible page per task. Keep the other fields mounted while navigating.
+  const views={home:'ثروت و نقدینگی',quality:'بررسی‌های من',detail:'جزئیات محاسبه',hold:'ارزش‌گذاری',plan:'برنامهٔ نقدینگی',market:'نرخ‌های بازار',reports:'روند ماهانه'};
+  const go=(id,title,hint='',style='')=>`<button type="button" class="wgo ${style}" data-act="goto-${id}"><span>${esc(title)}${hint?`<small>${esc(hint)}</small>`:''}</span></button>`;
+  let page='home',trail=[];
+  function reportMarkup(data){
     const digits=unit==='TOMAN'?0:unit==='USD'?2:5;
     const rows=converted(data).filter(r=>r[1]===unit).reverse();
-    const reports=block('reports','روند ماهانهٔ دارایی و مخارج',`<p>گردش با نرخ روز ثبت و دارایی دفتری با نرخ آخر دوره. در گذشته، نزدیک‌ترین نرخ قبلی تا سه روز با علامت برآورد به کار می‌رود. ماه جاری تا امروز است. ماه بدون ثبت و نرخ نامعلوم بازسازی نمی‌شوند.</p>
+    return `<p>گردش با نرخ روز ثبت و دارایی دفتری با نرخ آخر دوره. در گذشته، نزدیک‌ترین نرخ قبلی تا سه روز با علامت برآورد به کار می‌رود. ماه جاری تا امروز است. ماه بدون ثبت و نرخ نامعلوم بازسازی نمی‌شوند.</p>
       <select aria-label="واحد گزارش" id="w-unit">${options({TOMAN:'تومان',USD:'دلار',GOLD:'گرم طلای ۱۸'},unit)}</select>
       ${rows.map(([ym,,inc,cur,dur,net,miss,last,,assets,est,gap,used])=>`<div class="wbox"><strong>${toFa(ym)}</strong>
         ${row('درآمد',fmt(inc,digits))}${row('جاری',fmt(cur,digits))}${row('بادوام',fmt(dur,digits))}
         ${row('خالص گردش',fmt(net,digits))}${row('دارایی پایان دوره',fmt(assets,digits))}
         ${est?`<small class="warn">${fmt(est)} روز برآوردی · فاصله تا ${fmt(gap)} روز</small>`:''}
         ${used&&used!==last?`<small class="warn">نرخ پایان دوره از ${esc(used)}</small>`:''}
-        ${miss?`<small class="warn">${fmt(miss)} روز گردش بدون نرخ</small>`:''}</div>`).join('')||'هنوز تراکنشی نیست.'}`);
-    accountIds=[];
-    const forms=p.accounts.filter(x=>x.invest).map(({a,used,problem,book})=>{
-      const i=accountIds.push(a.id)-1,c=config(a.id),last=valLast(a.id);
-      return `<div class="wbox"><strong>${esc(getAccName(a.id))}${a.archived?' · بایگانی':''}</strong>
+        ${miss?`<small class="warn">${fmt(miss)} روز گردش بدون نرخ</small>`:''}</div>`).join('')||'هنوز تراکنشی نیست.'}`;
+  }
+  function displayPage(){
+    const reports=$('w-reports');
+    if(page==='reports'&&!reports.querySelector('#w-unit')){
+      try{reports.insertAdjacentHTML('beforeend',reportMarkup(cache()));}
+      catch{message('گزارش ماهانه آماده نشد. تاریخ ثبت‌ها و نرخ‌ها را بررسی کنید.');}
+    }
+    $('wm-title').textContent=views[page];
+    $('wm-back').hidden=!trail.length;
+    for(const key of Object.keys(views)){
+      const el=$('w-'+key);
+      el.hidden=key!==page;
+      if(key===page&&key!=='home')el.open=true;
+    }
+  }
+  function visit(key,anchor){
+    if(!Object.hasOwn(views,key)||propertyOnly)return;
+    const mdl=$('wm').querySelector('.mdl');
+    if(page!==key)trail.push({page,top:mdl.scrollTop,focus:document.activeElement?.dataset?.act});
+    page=key;message('');displayPage();mdl.scrollTop=0;
+    const el=$(anchor)||$('wm-title');
+    if(anchor){
+      const parent=el.closest('details');if(parent)parent.open=true;
+      el.scrollIntoView?.({block:'center'});
+    }
+    el.focus({preventScroll:true});
+  }
+  $('wm-back').onclick=()=>{
+    if(savingSection||propertyOnly||!trail.length)return;
+    const prev=trail.pop();page=prev.page;message('');displayPage();
+    $('wm').querySelector('.mdl').scrollTop=prev.top;
+    const action=[...$('w-'+page).querySelectorAll('[data-act]')].find(b=>b.dataset.act===prev.focus);
+    (action||$('wm-title')).focus({preventScroll:true});
+  };
+
+  // A review is an explanation and a route to the original record, never a posting.
+  function reviewPages(p,debt,data){
+    issues=[];loanIds=ST.loans.map(l=>l.id);
+    const checks=[],findings=audit(),match=DepositReview.compare();
+    const card=(title,reason,controls)=>`<div class="wbox"><h3>${esc(title)}</h3><p>${esc(reason)}</p>${controls}</div>`;
+    const txLink=t=>link('tx-'+(issues.push(t.id)-1),fmtDate(t.day,t.m,t.y)+' · '+fmt(t.a)+' تومان');
+    const txList=list=>list.map(txLink).join('<br>');
+    for(const x of p.excluded){
+      const i=accountIds.indexOf(x.a.id);
+      const c=source(x.a);
+      const missing=x.problem.startsWith('نرخ امروز')?missingCodes(x.a,data):[];
+      const action=missing.length?missing.map(k=>link('rate-'+k,'نرخ '+names[k])).join('<br>'):
+        x.problem==='ثبت آینده در حساب'?txList(ST.tx.filter(t=>t.accId===x.a.id&&!reportRecorded(t))):
+        linked(x.a)?link('sarafi','بررسی صرافی'):c==='PROPERTY'&&p.property.mapped===1?link('property-report','بررسی گزارش املاک'):link('position-'+i,'تنظیم ارزش حساب');
+      checks.push(card(getAccName(x.a.id),'خارج از جمع دارایی‌ها · '+x.problem,action));
+    }
+    const loans=ST.loans.map((l,i)=>{
+      const dues=loanDueItems(l),left=dues.reduce((s,x)=>s+x.left,0),simple=isSimpleLoan(l),active=l.active!==false;
+      const missing=loanInstallments(l.id).filter(g=>!loanGroupAllocations(g).length).length;
+      const historical=(l.historicalUnconfirmed||[]).length;
+      const principal=simple?confirmedPrincipal(l)?.value:l.remaining;
+      const reasons=[];
+      if(active&&!loanPlan(l).length)reasons.push('برنامهٔ اقساط ناقص است.');
+      if(active&&missing)reasons.push(fmt(missing)+' پرداخت به قسطی وصل نشده است.');
+      if(active&&historical)reasons.push('سابقهٔ پرداخت به تأیید نیاز دارد.');
+      if(principal==null&&(simple?(dues.some(d=>d.left>0)||historical):active))reasons.push('ماندهٔ اصل نامعلوم است. خالص دارایی قابل محاسبه نیست.');
+      if(findings.dueLoans.has(l.id))reasons.push('دو سررسید هم‌تاریخ و هم‌مبلغ وجود دارد.');
+      if(reasons.length)checks.push(card(l.n||'وام',reasons.join(' '),
+        (missing||historical?link('loan-'+i,'تطبیق پرداخت‌ها')+'　':'')+link('debt-'+i,'جزئیات وام')));
+      return `<details id="w-loan${i}"><summary>${esc(l.n||'وام')}${active?'':' · غیرفعال'}</summary>
+        ${row('ماندهٔ اصل',fmt(principal))}${row('جمع اقساط باقی‌مانده',dues.length?fmt(left):'برنامه ثبت نشده')}
+        ${missing?row('پرداخت بدون تخصیص',fmt(missing)):''}
+        ${link('loan-'+i,'پرداخت‌ها')}　${link('schedule-'+i,'برنامهٔ اقساط')}
+        ${simple&&active?`<p>ماندهٔ اصل طبق بانک، بدون سود آینده. تغییر برنامه یا پرداخت به تأیید دوباره نیاز دارد. برای لغو، مقدار را پاک کنید.</p>
+          ${l.bankPrincipal?row('تأیید قبلی',dateText(l.bankPrincipal.at)):''}
+          ${input('principal'+i,'ماندهٔ اصل · تومان',principal??'')+btn('principal-'+i,'تأیید ماندهٔ اصل')}`:''}</details>`;
+    }).join('');
+    const pending=ST.tx.filter(t=>t.nature==='pendingReceipt');
+    if(pending.length)checks.push(card('نوع گردش مشخص نیست','تا تعیین نوع این '+fmt(pending.length)+' گردش، بدهی و درآمد قطعی نیست.',txList(pending)));
+    const depositIssue=ST.amlakDep?.incomplete||depMismatch()||match.different||unpostedDeposits().length||match.unassigned&&match.available;
+    if(depositIssue)
+      checks.push(card('ودیعه‌ها',ST.amlakDep?.incomplete?'گزارش املاک ناقص است.':unpostedDeposits().length?'دریافت ثبت‌نشده در قرارداد وجود دارد.':'مبلغ یا ارتباط ودیعه با ملک را تطبیق دهید.',
+        link('deposits','تطبیق ودیعه‌ها')+(ST.amlakDep?.incomplete?link('amlak','بررسی اتصال املاک'):'')));
+    const orphan=ST.tx.filter(t=>t.loanId&&!loanIds.includes(t.loanId));
+    if(orphan.length)checks.push(card('پرداخت بدون وام','وام مرتبط با این ثبت‌ها پیدا نشد.',txList(orphan)));
+    if(p.unlinked.length)checks.push(card('گردش بدون حساب','این گردش‌ها در ماندهٔ حساب‌ها محاسبه نشده‌اند.',txList(p.unlinked)));
+    if(findings.unmatched.length)checks.push(card('انتقال ناقص','حساب مقابل را بررسی کنید.',txList(findings.unmatched)));
+    if(findings.unknown.length)checks.push(card('دستهٔ نامشخص','دسته‌بندی این تراکنش‌ها را بررسی کنید.',txList(findings.unknown)));
+    const future=ST.tx.filter(t=>!reportRecorded(t)&&!p.excluded.some(x=>x.a.id===t.accId));
+    if(future.length)checks.push(card('ثبت‌های آینده','در ماندهٔ امروز لحاظ نشده‌اند. تاریخ را فقط اگر اشتباه است اصلاح کنید.',txList(future)));
+    const extra=findings.duplicate.length?`<details id="w-similar"><summary>شباهت تراکنش‌ها · ${fmt(findings.duplicate.length)} جفت</summary>
+      <p>هم‌مبلغ بودن دلیل حذف نیست. هر دو ثبت را بررسی کنید.</p>
+      ${findings.duplicate.map(([a,b])=>'<div class="wentry">'+txLink(a)+' / '+txLink(b)+'</div>').join('')}</details>`:'';
+    const count=checks.length;
+    const quality=block('quality',views.quality,(checks.join('')||'<p>موردی برای پیگیری در محاسبات پیدا نشد.</p>')+extra+
+      (debt||match.pending||match.unassigned||ST.amlakDep?link('deposits','تطبیق ودیعه‌ها'):'')+go('detail','جزئیات محاسبه'));
+    const accounts=p.accounts.map(x=>`<div class="wentry">${row(getAccName(x.a.id)+(x.a.archived?' · بایگانی':''),x.used==null?'خارج از جمع':fmt(x.used))}
+      <small>${esc(x.problem||(x.live==null?'ماندهٔ دفتر':(source(x.a)==='PROPERTY'?'گزارش املاک':linked(x.a)?'گزارش صرافی و نرخ روز':'نرخ روز')+' · به جای '+fmt(x.book)+' دفتر'))}</small></div>`).join('');
+    const synced=[['amlak','املاک',ST.amlakDep?.at],['sarafi','صرافی',ST.sarafiAt]].map(([key,label,at])=>{
+      const queue=ST[key+'Outbox']?.length;
+      return at||queue||ST.bridgeErrors?.[key]?row('آخرین گزارش '+label,dateText(at))+(queue?row('در صف ارسال',fmt(queue)):'')+link(key,'وضعیت اتصال '+label):'';
+    }).join('');
+    const usd=rate(data,'USD');
+    const principalTotal=hasUnknownLoanDebt()?row('جمع اصل وام‌ها','ناقص')+(loansDebt()?row('فقط بخش معلوم',fmt(loansDebt())):''):row('جمع اصل وام‌های فعال',fmt(loansDebt()));
+    const detail=block('detail',views.detail,`<p>تومان · ${esc(localDay(p.day))} · هر حساب یک بار در جمع می‌آید.</p>
+      ${row('دفتر تا امروز',fmt(p.bookToday))}${p.future?row('دفتر با ثبت‌های آینده',fmt(assetsTotal())):''}
+      ${row(p.incomplete?'جمع جزئی دارایی‌ها':'جمع دارایی‌ها تا امروز',fmt(p.subtotal))}
+      ${usd&&p.subtotal!=null?row(p.incomplete?'دلار · فقط جمع جزئی':'معادل دارایی به دلار',fmt(p.subtotal/usd,2)):''}
+      ${p.unpriced?row('سرمایه‌گذاری با ماندهٔ دفتر',fmt(p.unpriced)):''}
+      ${accounts?'<div class="wbox">'+accounts+'</div>':''}
+      ${loans?`<div class="wbox"><h3>وام‌ها</h3>${principalTotal}<p>مجموع اقساط می‌تواند شامل سود باشد.</p>${loans}</div>`:''}
+      ${debt||ST.amlakDep?row('ودیعه در سرمایه',fmt(debt))+(ST.amlakDep?row('ودیعه در املاک',fmt(ST.amlakDep.total)):'')+link('deposits','تطبیق ودیعه‌ها'):''}
+      ${p.net!=null?row('خالص پس از کسر اصل وام و ودیعه',fmt(p.net)):p.netIssues.length||p.incomplete?'<p>تا تکمیل دارایی و بدهی، خالص برآورد نمی‌شود.</p>':''}
+      ${p.adjustment?row('تعدیل تسویهٔ صرافی',fmt(p.adjustment))+'<p>تسویه‌ها و مبالغ در راه بر ارزش حساب اثر دارند. تعدیل مثبت در وجه قابل فروش لحاظ نمی‌شود.</p>':''}
+      ${synced?'<details id="w-synced"><summary>گزارش‌های دریافتی</summary>'+synced+'</details>':''}`);
+    return {quality,detail,count};
+  }
+  function render(preserve=false,committed=''){
+    if(__appLocked||stateReplacing)return;
+    $('wm-title').textContent=propertyOnly?'همگام‌سازی املاک':'ثروت و نقدینگی';
+    if(propertyOnly)return propertySheet();
+    if(preserve&&!committed&&savingSection)return;
+    const focused=$('wm-body').contains(document.activeElement)?document.activeElement.id:'';
+    const drafts=preserve?draftsExcept(committed):[];
+    const previousIds=accountIds.slice(),previousLoans=loanIds.slice();
+    const opened=[...$('wm-body').querySelectorAll('details[open]')].map(e=>e.id);
+    const data=cache(),p=plan(data),w=ST.wealth||{},debt=depositLiability();
+    const dues=p.rows[3][3];
+    session=stateEpoch;revision=savedRevision;panelWrite=ledgerWrite;editing=false;
+    accountIds=p.accounts.filter(x=>x.invest).map(x=>x.a.id);
+    const {quality,detail,count}=reviewPages(p,debt,data);
+    const covered=p.accounts.length-p.excluded.length;
+    const title={partial:'جمع جزئی دارایی‌ها',mixed:'برآورد دارایی‌ها',book:'دارایی به ارزش دفتر',review:'جمع حساب‌ها · نیازمند بررسی'}[p.status];
+    const scope=p.incomplete?fmt(covered)+' از '+fmt(p.accounts.length)+' حساب · '+fmt(p.excluded.length)+' خارج از جمع':
+      p.unlinked.length?'گردش بدون حساب لحاظ نشده است':p.future?'بدون ثبت‌های آینده':p.priced&&p.unpriced?'نرخ روز و ماندهٔ دفتری':'';
+    const loans=ST.loans.some(l=>l.active!==false);
+    const started=p.accounts.some(x=>x.a.id!==SAVINGS_ACC_ID||x.book)||p.accounts.length>0&&(ST.tx.length||loans||debt);
+    const summary=`<section id="w-home">
+      ${!started?'<div class="wbox"><h3>اولین حساب را اضافه کنید</h3><p>موجودی و دارایی‌ها از حساب‌های شما محاسبه می‌شوند.</p>'+btn('first-account','افزودن حساب',true)+'</div>':
+      `<section class="wsum"><div class="whead"><b>${title}</b><span>${esc(localDay(p.day))}</span></div>
+        <strong>${p.subtotal==null?'قابل محاسبه نیست':fmt(p.subtotal)+' <small>تومان</small>'}</strong>
+        ${scope?'<small>'+scope+'</small>':''}
+        ${p.net!=null&&(loans||debt)?row('خالص پس از بدهی',fmt(p.net)):''}
+        ${p.accounts.some(x=>x.invest)?row('نقد و بانک',fmt(p.cash)):''}
+        ${loans?row('اقساط تا ۳۰ روز با معوق',p.future||p.risk?'نیاز به بررسی':fmt(dues)):''}
+        ${link('goto-detail','جزئیات محاسبه')}
+      </section>`}
+      ${count?go('quality','بررسی‌های من · '+fmt(count)+' مورد',p.incomplete?'کدام حساب‌ها در جمع نیامده‌اند؟':p.netIssues.length?'دلیل نامشخص بودن خالص دارایی':'','wcheck'):''}
+      <div class="wmenu">
+        ${started?go('plan','برنامهٔ نقدینگی','بررسی توان پرداخت تا ۳۰ روز'):''}
+        ${go('hold','ارزش‌گذاری سرمایه‌گذاری‌ها')}
+        ${go('market','نرخ‌های بازار')}
+        ${ST.tx.length?go('reports','روند ماهانهٔ دارایی و مخارج'):''}
+      </div></section>`;
+    const priceList=Object.keys(symbols).map(c=>{
+      const q=quote(data,c);
+      return row(names[c],q?fmt(q.v,2):'—')+(q?`<small class="${q.day===p.day?'':'warn'}">${q.day!==p.day?'قدیمی · ':''}${q.source==='manual'?'دستی':esc(q.source)}${q.board===true?' · مطابق صرافی':''} · ${c==='SEKE'?'ثبت تابلو':'زمان نرخ'} ${dateText(q.at)}${q.received?' · دریافت '+dateText(q.received):''}</small>`:'');
+    }).join('');
+    const market=block('market',views.market,`<p>تومان، به‌جز بیت‌کوین به دلار · زمان تهران. نرخ قدیمی در برآورد امروز استفاده نمی‌شود.</p>
+      ${btn('fetch','دریافت نرخ‌های روز',true)}
+      <label><input id="w-auto" type="checkbox" ${enabled()?'checked':''}> دریافت خودکار هنگام باز بودن برنامه</label>
+      <p>هر ۸ ساعت و برای نرخ ناقص هر ۱۵ دقیقه. درخواست قیمت عمومی به GitHub می‌رود و میزبان نشانی اینترنتی دستگاه را می‌بیند.</p>
+      <details id="w-entry"><summary>ثبت نرخ دستی</summary><p>برای همان تاریخ اولویت دارد. برای حذف نرخ دستی، مقدار را پاک و ذخیره کنید.</p>
+      <select aria-label="نماد" id="w-asset">${options(names,'USD')}</select>
+      <label>روز میلادی<input id="w-day" type="date" value="${p.day}" max="${p.day}"></label>
+      ${input('price','تومان برای هر واحد، برای بیت‌کوین دلار','','decimal')}${btn('manual','ذخیرهٔ نرخ دستی')}</details>
+      ${priceList}
+      <details id="w-history"><summary>منابع و آرشیو نرخ‌ها</summary><p>تابلوی صرافی و Iran Market. تطبیق صرافی فقط نشانهٔ برابری دو قیمت است. برای امامی، زمان دریافت از تابلوی صرافی مبناست. برای نوسان بیش از ۱۵٪، نرخ را بررسی و دستی وارد کنید.</p>
+      ${btn('history','دریافت آرشیو دلار و طلا')}
+      <small>حدود ۲٫۴ مگابایت پیش از فشرده‌سازی. آخرین روز آرشیو دلار و طلا به ترتیب ${['USD','GOLD'].map(c=>esc(Object.keys(data.history[c]||{}).sort().at(-1)||'—')).join(' و ')}.</small></details>`);
+    const reports=block('reports',views.reports,'');
+    const forms=p.accounts.filter(x=>x.invest).map(({a,used,problem,book},i)=>{
+      const c=config(a.id),last=valLast(a.id);
+      return `<details id="w-invest${i}"><summary>${esc(getAccName(a.id))}${a.archived?' · بایگانی':''}<small>${problem?'خارج از جمع · '+esc(problem):(source(a)?'برآورد':'دفتر')+' · '+fmt(used)+' تومان'}</small></summary>
         ${row('دفتر تا امروز',fmt(book))}${problem?row('خارج از جمع',problem):source(a)?row('جایگزین دفتر در جمع',fmt(used)):row('مبنای جمع','ماندهٔ دفتر')}
         ${problem&&linked(a)?link('sarafi','بررسی صرافی'):''}
         ${linked(a)?'<p>مقدار ارز و تعدیلات از صرافی می‌آید. وضعیت باید حداکثر یک روز قبل و بدون انتقال معلق باشد.</p>':
         `<div class="wfields"><label>واحد دارایی<select id="w-code${i}">${options({'':'ارزش دفتر',USD:'دلار',EUR:'یورو',GOLD:'گرم طلای ۱۸',BTC:'بیت‌کوین',SEKE:'سکه امامی',BAHAR:'بهار آزادی',HALF:'نیم سکه',QUARTER:'ربع سکه',PROPERTY:'جمع سهم از املاک'},c.code)}</select></label>
          ${input('qty'+i,'تعداد یا وزن',c.qty??'','decimal')}</div>
          <div id="w-manual${i}">${last?.d?row('آخرین ثبت دستی · '+fmtDate(last.d.d,last.d.m,last.d.y),fmt(last.v)):row('آخرین ثبت دستی','ندارد')}${!a.archived&&(!c.code||source(a)==='SETUP')?link('value-'+i,'ثبت دستی ارزش کل حساب'):''}</div>`}
-        <label>زمان نقد شدن<select id="w-band${i}">${options(Object.fromEntries(days.map((k,i)=>[k,bands[i]])),c.band)}</select></label></div>`;
+        <label>زمان نقد شدن<select id="w-band${i}">${options(Object.fromEntries(days.map((k,i)=>[k,bands[i]])),c.band)}</select></label></details>`;
     }).join('');
     const prop=ST.amlakDep?.portfolio;
-    const holdings=block('hold','ارزش‌گذاری سرمایه‌گذاری‌ها',`<details id="w-guide"><summary>راهنمای ارزش‌گذاری</summary><p>مقدار کل هر حساب تک‌دارایی را پس از خرید و فروش اصلاح کنید. ارزش تخمینی جایگزین مبلغ همان حساب در برآورد می‌شود. ذخیرهٔ مشخصات سندی ثبت نمی‌کند. برای بورس، «ارزش دفتر» و ارزش کل سبد همان کارگزاری را انتخاب کنید. طلای ۱۸ را با وزن خالص و هر نوع سکه را در حساب جدا وارد کنید.</p>
+    const holdings=block('hold',views.hold,`
+      ${link('new-account','افزودن حساب سرمایه‌گذاری')}
+      ${forms?'<div class="wbox">'+forms+'</div>'+btn('save-hold','ذخیرهٔ مشخصات',true)+'<div id="w-hold-status" role="status"></div>':'<p>هنوز حساب سرمایه‌گذاری ندارید.</p>'}
+      <details id="w-guide"><summary>راهنمای ارزش‌گذاری</summary><p>مقدار کل هر حساب تک‌دارایی را پس از خرید و فروش اصلاح کنید. ارزش تخمینی جایگزین مبلغ همان حساب در برآورد می‌شود. ذخیرهٔ مشخصات سندی ثبت نمی‌کند. برای بورس، «ارزش دفتر» و ارزش کل سبد همان کارگزاری را انتخاب کنید. طلای ۱۸ را با وزن خالص و هر نوع سکه را در حساب جدا وارد کنید.</p>
       <p>«جمع سهم از املاک» را فقط به یک حساب سرمایه‌گذاری مخصوص کل املاک وصل کنید. مقدار از املاک می‌آید. اگر ملک‌ها در حساب دیگری هم هستند، ابتدا هم‌پوشانی را رفع کنید. ارزش با ارزیابی بیش از ۹۰ روز یا گزارش قدیمی‌تر از یک روز استفاده نمی‌شود.</p>
       </details>
+      <details id="w-property"><summary>گزارش ارزش املاک</summary>
       ${row('پوشش در آخرین گزارش املاک',prop?fmt(prop.covered)+' از '+fmt(prop.count):'دریافت نشده')}
       ${row('قدیمی‌ترین تاریخ معتبر در گزارش',localDay(prop?.oldest))}
       ${prop?.covered>0&&prop.covered<prop.count?row('جمع ناقص سهم‌های ارزیابی‌شده · خارج از ارزش کل',fmt(prop.value)):''}
       ${prop?.covered>0&&prop.covered===prop.count?row('جمع سهم در گزارش املاک · تومان',fmt(prop.value)):''}
       ${prop?row('اعتبار گزارش برای حساب',p.property.ok?'پذیرفته شد':Date.now()-ST.amlakDep.at>dayMs?'گزارش قدیمی':prop.covered!==prop.count||!prop.count?'پوشش ناقص':!p.property.mapped?'حساب تعیین نشده':'نیاز به بررسی'):''}
-      ${prop?row('سهم املاک در جمع بالا',p.accounts.some(x=>source(x.a)==='PROPERTY'&&x.live!=null)?fmt(p.property.value):'لحاظ نشده'):''}
-      ${propertyControl()}
-      ${link('new-account','افزودن حساب سرمایه‌گذاری')}
-      ${row('حساب‌های قیمت‌گذاری‌شده',fmt(p.priced))}${row('سایر سرمایه‌گذاری‌ها با مبلغ دفتر',fmt(p.unpriced))}
-      ${forms?forms+btn('save-hold','ذخیرهٔ مشخصات',true)+'<div id="w-hold-status" role="status"></div>':'هنوز حساب سرمایه‌گذاری ندارید.'}`);
-    const scenario=block('plan','پیش‌بینی کسری نقدینگی',`${p.unlinked.length?'<p class="warn">گردش بدون حساب در وجه نقد لحاظ نشده است. سناریو را پس از تطبیق دوباره بررسی کنید.</p>':''}<p>سناریوی بدون درآمد تازه، با خرج یکنواخت و فروش دارایی انتخابی به ارزش نمایش‌داده‌شده، بدون هزینهٔ فروش. بازپرداخت ودیعه و خرج‌های پیش‌بینی‌نشده لحاظ نشده‌اند.</p>
+      ${prop?row('سهم املاک در دارایی‌ها',p.accounts.some(x=>source(x.a)==='PROPERTY'&&x.live!=null)?fmt(p.property.value):'لحاظ نشده'):''}
+      ${propertyControl()}</details>`);
+    const scenario=block('plan',views.plan,`
+      ${p.risk||p.future?'<p class="warn">ماندهٔ سناریو به دلیل '+(p.risk?'نقص برنامه یا سابقهٔ وام':'وجود ثبت آینده')+' محاسبه نمی‌شود.</p>'+link('goto-quality','بررسی‌های من'):''}
+      ${p.incomplete?'<p>ارزش مثبت حساب‌های خارج از جمع، قابل فروش فرض نشده است.</p>':''}
+      ${row('نقد و بانک امروز · تومان',fmt(p.cash))}
+      ${p.unlinked.length?'<p class="warn">گردش بدون حساب در وجه نقد لحاظ نشده است. سناریو را پس از تطبیق دوباره بررسی کنید.</p>':''}<p>سناریوی بدون درآمد تازه، با خرج یکنواخت و فروش دارایی انتخابی به ارزش نمایش‌داده‌شده، بدون هزینهٔ فروش. بازپرداخت ودیعه و خرج‌های پیش‌بینی‌نشده لحاظ نشده‌اند.</p>
       ${debt>0?row('ودیعهٔ قابل استرداد',fmt(debt)):''}
       ${input('monthly','هزینهٔ ۳۰ روز بدون اقساط · تومان',Number.isSafeInteger(w.monthly)?w.monthly:'')}
       ${btn('save-plan','محاسبه و ذخیره',true)}<div id="w-plan-status" role="status"></div>
-      ${p.rows.map(([n,,avail,due,spend,less,rest],i)=>`<div class="wbox"><strong>${bands[i]}</strong>
-        ${row('اقساط تجمعی',fmt(due))}${row('وجه نقد پس از اقساط',fmt(less))}
+      ${p.rows.map(([n,,avail,due,spend,less,rest],i)=>`<details id="w-scenario${i}" ${i===3?'open':''}><summary>${bands[i]}${rest!=null?' · '+(rest<0?'کسری ':'مانده ')+fmt(Math.abs(rest)):''}</summary>
+        ${row('اقساط تجمعی'+(p.risk?' · موقت':''),fmt(due))}${row('وجه نقد پس از اقساط',fmt(less))}
         ${row('قابل فروش تا این تاریخ',fmt(avail))}${row('هزینهٔ سناریو',fmt(spend))}
         ${row(rest<0?'کسری احتمالی':'ماندهٔ سناریو',fmt(rest==null?null:Math.abs(rest)))}
-        ${debt>0&&rest!=null?row(rest<debt?'کسری در صورت استرداد کل ودیعه':'مانده پس از استرداد کل ودیعه',fmt(Math.abs(rest-debt))):''}</div>`).join('')}`);
-    issues=p.unlinked.map(t=>t.id);loanIds=ST.loans.map(l=>l.id);
-    const findings=audit();
-    function txLink(t){
-      const i=issues.push(t.id)-1;
-      return link('tx-'+i,fmtDate(t.day,t.m,t.y)+' · '+fmt(t.a)+' ت');
-    }
-    const quality=block('quality','بررسی دفتر، اقساط و اتصال‌ها',`
-      ${row('تراکنش بدون حساب معتبر',fmt(issues.length))}
-      ${p.unlinked.map((t,i)=>link('tx-'+i,fmtDate(t.day,t.m,t.y)+' · '+fmt(t.a)+' ت')).join('<br>')}
-      ${row('انتقال داخلی بدون جفت معتبر',fmt(findings.unmatched.length))}
-      ${findings.unmatched.map(txLink).join('<br>')}
-      ${row('تراکنش با دستهٔ نامعلوم',fmt(findings.unknown.length))}
-      ${findings.unknown.map(txLink).join('<br>')}
-      ${row('شباهت تراکنش‌ها · نیازمند بررسی',fmt(findings.duplicate.length))}
-      ${findings.duplicate.map(([a,b])=>txLink(a)+' / '+txLink(b)).join('<br>')}
-      <p>هم‌مبلغ بودن به‌تنهایی دلیل حذف نیست. هر دو ثبت را بررسی کنید.</p>
-      ${row('اصل بدهی معلومِ وام‌ها',fmt(loansDebt()))}
-      <p>برای تطبیق پرداخت‌ها، روی وام بزنید. مبلغ اقساط با ماندهٔ اصل تفاوت دارد.</p>
-      ${ST.loans.map((l,i)=>{
-        const dues=loanDueItems(l),missing=loanInstallments(l.id).filter(g=>!loanGroupAllocations(g).length).length;
-        return `<div class="wbox">${link('loan-'+i,l.n||'وام')}${row('اصل',fmt(isSimpleLoan(l)?confirmedPrincipal(l)?.value:l.remaining))}
-        ${findings.dueLoans.has(l.id)?'<p class="warn">دو سررسید هم‌تاریخ و هم‌مبلغ را بررسی کنید.</p>':''}
-        ${link('schedule-'+i,'برنامهٔ اقساط')}
-        ${isSimpleLoan(l)&&l.active!==false?`<details><summary>ماندهٔ اصل طبق بانک</summary>
-          <p>فقط اصل بدهی امروز، بدون سود آینده. با تغییر پرداخت یا برنامه دوباره تأیید کنید. برای لغو مقدار را پاک کنید.</p>
-          ${row('تأیید قبلی',dateText(l.bankPrincipal?.at))}
-          ${input('principal'+i,'تومان',confirmedPrincipal(l)?.value??'')+btn('principal-'+i,'تأیید ماندهٔ اصل')}</details>`:''}
-        ${row('اقساط باقی‌مانده',fmt(dues.reduce((s,x)=>s+x.left,0)))}${row('پرداخت بدون تخصیص',fmt(missing))}</div>`;
-      }).join('')}
-      ${row('ودیعه در سرمایه',fmt(debt))}${row('ودیعه نزد شما در املاک',fmt(ST.amlakDep?.total))}
-      ${row('تعدیل تسویهٔ صرافی در آخرین گزارش',fmt(p.adjustment))}
-      ${p.adjustment?'<p>تفاوت ماندهٔ صرافی و ارزش خود ارز، شامل تسویه‌ها و مبالغ در راه است. اگر پرداخت شامل کارمزد است، مبلغ معامله را در صرافی تطبیق دهید. تعدیل مثبت در وجه قابل فروش نیامده است.</p>':''}
-      ${row('آخرین وضعیت املاک',dateText(ST.amlakDep?.at))}${row('آخرین وضعیت صرافی',dateText(ST.sarafiAt))}
-      ${row('در صف املاک / صرافی',fmt(ST.amlakOutbox?.length||0)+' / '+fmt(ST.sarafiOutbox?.length||0))}
-      ${btn('deposits','تطبیق ودیعه‌ها')}${btn('amlak','بررسی اتصال املاک')+btn('sarafi','بررسی اتصال صرافی')}`);
-    $('wm-body').innerHTML=summary+quality+market+holdings+reports+scenario;
+        ${debt>0&&rest!=null?row(rest<debt?'کسری در صورت استرداد کل ودیعه':'مانده پس از استرداد کل ودیعه',fmt(Math.abs(rest-debt))):''}</details>`).join('')}`);
+    $('wm-body').innerHTML=summary+quality+detail+market+holdings+reports+scenario;
     defaults=new Map([...$('wm-body').querySelectorAll('input,select')].map(e=>[e.id,e.value]));
     for(let [id,v,issue] of drafts){
       // Row order can change during refresh. Never attach a draft to a different account.
@@ -614,7 +726,15 @@ const Wealth=(()=>{
       positionFields(select);
     }
     if(drafts.length)editing=true;
-    for(const id of opened)if(id&&$(id))$(id).open=true;
+    for(let id of opened){
+      id=id.replace(/^w-(invest|loan)(\d+)$/,(_,type,i)=>{
+        const loan=type==='loan',key=(loan?previousLoans:previousIds)[+i];
+        return 'w-'+type+(loan?loanIds:accountIds).indexOf(key);
+      });
+      if(id&&$(id))$(id).open=true;
+    }
+    displayPage();
+    if(focused&&$(focused)&&!$(focused).disabled)$(focused).focus({preventScroll:true});
   }
   function num(id){
     const raw=normDigits($(id).value).trim();
@@ -629,7 +749,7 @@ const Wealth=(()=>{
     const note=(text,bad=true)=>{status.className=bad?'warn':'';status.textContent=text;};
     if(savingSection||checkingProperty)return note('عملیات قبلی هنوز تمام نشده است. دوباره تلاش کنید.');
     if(!storageHealthy||revision!==savedRevision||panelWrite!==ledgerWrite)return note('وضعیت دفتر تغییر کرده یا ذخیره ممکن نیست. صفحه را دوباره باز کنید.');
-    const invalid=(field,text)=>{fieldIssue(field,text);field.focus({preventScroll:true});field.scrollIntoView?.({block:'center'});note(text);};
+    const invalid=(field,text)=>{fieldIssue(field,text);field.closest('details').open=true;field.focus({preventScroll:true});field.scrollIntoView?.({block:'center'});note(text);};
     let patch;
     if(!hold){
       const field=$('w-monthly');let monthly;
@@ -675,40 +795,75 @@ const Wealth=(()=>{
     $(section+'-status').textContent=hold?'مشخصات سرمایه‌گذاری ذخیره شد.':'هزینهٔ سناریو ذخیره شد.';
     refreshInvestmentViews();
   }
+  function canLeave(){
+    if(savingSection){message('ذخیره در حال انجام است.');return false;}
+    return !editing||!draftsExcept('').some(([id])=>!['w-asset','w-day'].includes(id))||
+      confirm('تغییرات ذخیره‌نشدهٔ این صفحه کنار گذاشته شود؟');
+  }
   async function act(action){
     if(__appLocked||stateReplacing||session!==stateEpoch){cls('wm');return;}
     if(savingSection)return message('ذخیره در حال انجام است.');
     message('');
-    if(action.startsWith('goto-')){
-      const target=$('w-'+action.slice(5));target.open=true;
-      target.querySelector('summary').focus({preventScroll:true});
-      target.scrollIntoView?.({block:'start'});return;
+    if(action.startsWith('goto-'))return visit(action.slice(5));
+    if(action.startsWith('position-'))return visit('hold','w-code'+action.slice(9));
+    if(action.startsWith('debt-')){
+      const id='w-loan'+action.slice(5);
+      $(id).open=true;visit('detail');
+      const summary=$(id).querySelector('summary');
+      summary.focus({preventScroll:true});summary.scrollIntoView?.({block:'start'});return;
+    }
+    if(action==='property-report'){
+      $('w-property').open=true;return visit('hold','w-property-refresh');
+    }
+    if(action.startsWith('rate-')){
+      const code=action.slice(5);
+      if($('w-price').value&&($('w-asset').value!==code||$('w-day').value!==nowDay())){
+        visit('market','w-asset');message('پیش‌نویس نرخ قبلی باقی است. ابتدا آن را ذخیره یا پاک کنید.');return;
+      }
+      $('w-asset').value=code;$('w-day').value=nowDay();
+      visit('market','w-asset');message('نرخ '+names[code]+' برای امروز لازم است. '+(coin(code)&&code!=='SEKE'?'نرخ را دستی وارد کنید.':'نرخ روز را دریافت یا دستی ثبت کنید.'));return;
     }
     if(action==='save-hold'||action==='save-plan')return saveSection(action==='save-hold');
     if(action==='fetch'||action==='history')return update(action==='history');
     if(action==='refresh-property')return refreshProperty();
     if(action==='property-details')return review('hold');
     if(action.startsWith('principal-')){
-      if(!storageHealthy||revision!==savedRevision)return message('دفتر تغییر کرد. صفحه را دوباره باز کنید.');
+      if(!storageHealthy||revision!==savedRevision||panelWrite!==ledgerWrite)return message('دفتر تغییر کرد. صفحه را دوباره باز کنید.');
       const i=+action.slice(10),l=ST.loans.find(x=>x.id===loanIds[i]),value=num('w-principal'+i);
       if(!isSimpleLoan(l)||l.active===false||value!==null&&(!Number.isSafeInteger(value)||value<0))throw Error('principal');
       if(value===0&&loanDueItems(l).some(d=>d.left>0))return message('اقساط باز دارید. برای ماندهٔ نامعلوم، کادر را خالی بگذارید.');
       if(!confirm((value==null?'لغو ماندهٔ تأییدشده':fmt(value)+' تومان ماندهٔ اصل امروز')+' · '+l.n+'؟'))return;
+      const previous=l.bankPrincipal,epoch=stateEpoch,write=ledgerWrite,field=$('w-principal'+i);
+      savingSection=true;field.disabled=true;
       if(value===null)delete l.bankPrincipal;
       else l.bankPrincipal={value,at:Date.now(),basis:principalBasis(l)};
-      await sv();if(session!==stateEpoch||__appLocked)return;
-      rDash();render(true);return message('ماندهٔ اصل به‌روز شد. تراکنشی تغییر نکرد.');
+      const proposed=l.bankPrincipal;
+      try{await sv();}
+      catch{
+        if(l.bankPrincipal===proposed){
+          if(previous===undefined)delete l.bankPrincipal;else l.bankPrincipal=previous;
+        }
+        if(epoch===stateEpoch&&!__appLocked)return message('تأیید ذخیره نشد. فضای دستگاه و وضعیت دفتر را بررسی کنید.');
+        return;
+      }finally{savingSection=false;field.disabled=false;}
+      if(epoch!==stateEpoch||__appLocked||stateReplacing||!field.isConnected)return;
+      if(ledgerWrite!==write+1||l.bankPrincipal!==proposed)return message('دفتر هم‌زمان تغییر کرد. نتیجه را دوباره بررسی کنید.');
+      defaults.set('w-principal'+i,field.value);rDash();render(true);return message('ماندهٔ اصل به‌روز شد. تراکنشی تغییر نکرد.');
     }
     if(action==='manual'){
       if(revision!==savedRevision)return message('دفتر تغییر کرد. صفحه را دوباره باز کنید.');
       const c=$('w-asset').value,d=$('w-day').value,v=num('w-price'),data=cache();
       if(!Object.hasOwn(symbols,c)||!validDay(d)||d>nowDay()||v!==null&&!pos(v))throw Error('quote');
+      if(v===null&&!data.manual[c]?.[d])return message('برای این روز نرخ دستی ثبت نشده است.');
+      if(v===null&&!confirm('نرخ دستی '+names[c]+' برای '+localDay(d)+' حذف شود؟'))return;
       data.manual[c]??={};
       if(v===null)delete data.manual[c][d];else data.manual[c][d]={v,day:d,source:'manual',at:Date.now()};
-      save(data);render(true);message('نرخ دستی روی دستگاه به‌روز شد.');return;
+      save(data);$('w-price').value='';render(true,'w-market');message('نرخ دستی روی دستگاه به‌روز شد.');return;
     }
+    if(!canLeave())return;
     cls('wm');
-    if(action==='new-account'){openAccForm();document.getElementById('acc-bank').value='سرمایه‌گذاری املاک';return;}
+    if(action==='first-account')return openAccForm();
+    if(action==='new-account'){openAccForm();$('acc-bank').value='سرمایه‌گذاری';$('accmt').textContent='حساب سرمایه‌گذاری جدید';return;}
     if(action.startsWith('value-'))return openVal(accountIds[+action.slice(6)]);
     if(action.startsWith('schedule-'))return openLoanSchedule(loanIds[+action.slice(9)]);
     if(action.startsWith('tx-'))return openTxDetails(issues[+action.slice(3)]);
@@ -724,18 +879,17 @@ const Wealth=(()=>{
       $('wm').querySelector('.x-close').focus({preventScroll:true});
       return;
     }
-    const target=mode==='market'?$('w-market'):$('w-hold');
-    target.open=true;
     const setup=mode==='hold'?accountIds.findIndex(id=>ST.accounts.some(a=>a.id===id&&!a.archived&&source(a)==='SETUP')):-1;
-    const anchor=setup>=0?$('w-code'+setup):target.querySelector('summary');
-    anchor.focus({preventScroll:true});
-    anchor.scrollIntoView?.({block:'center'});
+    visit(['market','quality'].includes(mode)?mode:'hold',setup>=0?'w-code'+setup:null);
   }
+  $('wealth-review').disabled=false;
+  $('wealth-review').onclick=()=>review('quality');
   $('wealth-open').disabled=false;
   $('wealth-open').onclick=()=>openPanel(false);
   function openPanel(compact){
     if(__appLocked||stateReplacing)return false;
-    propertyOnly=compact;
+    propertyOnly=compact;page='home';trail=[];$('wm-back').hidden=true;
+    $('wm-body').textContent='';
     message('');
     if(!checkingProperty)propertyNote='';
     try{render();$('wm').classList.add('on');$('wm').querySelector('.mdl').scrollTop=0;return true;}
@@ -750,7 +904,7 @@ const Wealth=(()=>{
   $('wm-body').oninput=e=>{
     if(['w-unit','w-auto'].includes(e.target.id))return;
     fieldIssue(e.target,'');
-    const status=$(e.target.closest('details')?.id+'-status');if(status)status.textContent='';
+    const status=$(e.target.closest('#wm-body > details')?.id+'-status');if(status)status.textContent='';
     editing=draftsExcept('').length>0;
   };
   $('wm-body').onchange=e=>{
@@ -770,5 +924,5 @@ const Wealth=(()=>{
   // A deferred script can finish after the first dashboard render.
   setTimeout(()=>{if(ST?.accounts?.length)refreshInvestmentViews();},0);
   setTimeout(tick,4000);setInterval(tick,15*60000);
-  return {source,estimates,tasks,review,audit,reconcile,parseLatest,parseHistory,converted,plan,exportTables,update,quote};
+  return {source,estimates,tasks,review,noticeSaved,canLeave,audit,reconcile,parseLatest,parseHistory,converted,plan,exportTables,update,quote};
 })();
