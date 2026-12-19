@@ -629,7 +629,7 @@ html body,html[data-theme=dark] body{background:var(--bg)}
     <svg viewBox="0 0 24 24" style="width:32px;height:32px;stroke:#fff;stroke-width:1.8;fill:none;stroke-linecap:round;stroke-linejoin:round"><rect x="3" y="11" width="18" height="10" rx="2"/><path d="M7 11V7a5 5 0 0110 0v4"/></svg>
   </div>
   <div style="color:#fff;font-family:'Vazirmatn',sans-serif;font-weight:800;font-size:16px;margin-bottom:4px">سرمایه قفل است</div>
-  <div id="lockmsg" style="color:rgba(255,255,255,.6);font-family:'Vazirmatn',sans-serif;font-size:12.5px;margin-bottom:20px">کد امنیتی را وارد کنید</div>
+  <div id="lockmsg" style="max-width:310px;text-align:center;color:rgba(255,255,255,.6);font-family:'Vazirmatn',sans-serif;font-size:12.5px;margin-bottom:20px">کد امنیتی را وارد کنید</div>
   <input id="lockpin" type="password" inputmode="numeric" maxlength="8" autocomplete="off" style="width:180px;text-align:center;letter-spacing:6px;font-size:20px;padding:12px;border-radius:14px;border:1.5px solid rgba(255,255,255,.25);background:rgba(255,255,255,.08);color:#fff;font-family:'Vazirmatn',sans-serif" onkeydown="if(event.key==='Enter')submitLockPin()">
   <button type="button" id="lock-submit-btn" onclick="submitLockPin()" style="margin-top:14px;width:180px;padding:11px;border-radius:14px;border:none;background:linear-gradient(145deg,#2E83DE,#0D4DB5);color:#fff;font-family:'Vazirmatn',sans-serif;font-weight:700;font-size:14px;cursor:pointer">ورود</button>
   <button type="button" id="lockbio" onclick="unlockWithBiometric()" style="display:none;margin-top:10px;width:180px;padding:10px 12px;border-radius:14px;border:1px solid rgba(255,255,255,.28);background:rgba(255,255,255,.10);color:#fff;font-family:'Vazirmatn',sans-serif;font-weight:700;font-size:12.5px;cursor:pointer">ورود با اثر انگشت / چهره</button>
@@ -1057,7 +1057,8 @@ html body,html[data-theme=dark] body{background:var(--bg)}
   <h2>پشتیبان GitHub</h2>
   <p id="gh-status" class="ux-note"></p>
   <button type="button" id="gh-compare" class="btn btns" hidden onclick="ghCompare()">مقایسه با GitHub بدون جایگزینی</button>
-  <div class="ux-note" id="gh-comparison" role="status" style="white-space:pre-line"></div>
+  <div class="ux-note" id="gh-comparison" role="status" style="white-space:pre-line;overflow-wrap:anywhere"></div>
+  <button type="button" class="btn btns" id="gh-local-copy" style="display:none" onclick="cls('ghm');openBackupModal()">ساخت فایل پشتیبان از این دستگاه</button>
   <details style="margin-bottom:12px"><summary style="font-size:12.5px;color:var(--pr);font-weight:700;cursor:pointer">راهنمای یک‌باره (حدود ۳ دقیقه)</summary>
     <ol style="font-size:12px;color:var(--t2);line-height:2;padding-right:18px;margin-top:6px">
       <li>در github.com یک ریپوی <b>Private</b> با نام <code>sarmaye-backup</code> بسازید.</li>
@@ -1538,6 +1539,7 @@ html body,html[data-theme=dark] body{background:var(--bg)}
     <div id="sec-bio-wrap" class="ux-section" hidden>
       <div style="font-size:13px;font-weight:700">ورود بیومتریک (اثر انگشت / تشخیص چهره)</div>
       <p id="sec-bio-status" class="ux-note" style="margin:4px 0 8px"></p>
+      <button type="button" class="btn btns" id="sec-bio-repair" style="display:none" onclick="registerBiometric()">ساخت دوبارهٔ کلید ورود</button>
       <button type="button" class="btn btns" id="sec-bio-btn" style="margin:0" onclick="toggleBiometricLock()">فعال‌سازی ورود بیومتریک</button>
     </div>
     <button class="btn btns" onclick="document.getElementById('sec-on-view').style.display='none';document.getElementById('sec-off-view').style.display='block'">تغییر کد عبور</button>
@@ -2517,7 +2519,7 @@ const BANK_STYLE={
 };
 // Fixed id for the auto-created savings account (savings modeled as a transfer, not an expense)
 const SAVINGS_ACC_ID='sav_main';
-const APP_VERSION='v24.79.1';
+const APP_VERSION='v24.79.2';
 const SCHEMA_VERSION=2;
 const BANK_LOGO={
   'بانک ملی':'bank-meli.png',
@@ -5111,6 +5113,7 @@ const GH_PROOF='srm_gh_revision',GH_ISSUE='srm_gh_issue';
 let ghFailures=0;
 function refreshBackupTasks(){rTodo();chkNotifBadge();}
 function resetGhTracking(){
+  ghReviewed=null;
   clearTimeout(ghTimer);ghFailures=0;
   for(const key of [GH_PROOF,GH_ISSUE,GH_LAST,GH_PENDING])localStorage.removeItem(key);
 }
@@ -5157,7 +5160,7 @@ function ghAcknowledge(c,sha,rev,at){
   if(ghCfg().lastSha!==sha)throw Error('ثبت شناسهٔ پشتیبان روی دستگاه انجام نشد');
   localStorage.setItem(GH_LAST,String(at));
   localStorage.setItem(GH_PROOF,String(rev||''));
-  localStorage.removeItem(GH_PENDING);
+  localStorage.removeItem(GH_PENDING);ghReviewed=null;
   localStorage.removeItem(GH_ISSUE);ghFailures=0;clearTimeout(ghTimer);
   if(stateRevision(ST)!==rev)ghSchedule();
   ghStatus();refreshBackupTasks();
@@ -5172,6 +5175,28 @@ function ghOrderedJSON(data){
   return JSON.stringify(data,(_,v)=>v&&typeof v==='object'&&!Array.isArray(v)
     ?Object.fromEntries(Object.keys(v).sort().map(k=>[k,v[k]])):v);
 }
+function ghTransactionDetails(remote,local){
+  const text=v=>typeof v==='string'?v.replace(/[\u0000-\u001f\u202a-\u202e\u2066-\u2069]/g,' ').trim().slice(0,140):'';
+  const describe=(s,t)=>{
+    const cat=t.cat?s.cats?.[t.tp]?.find?.(x=>x.id===t.cat):null;
+    const acc=t.accId?s.accounts?.find?.(x=>x.id===t.accId):null;
+    const kind=t.isTransfer?'انتقال':t.tp==='income'?'واریز':t.tp==='expense'?'برداشت':'تراکنش';
+    return [validLoanDate(t.y,t.m,t.day)?fmtDate(t.day,t.m,t.y):'',kind,
+      Number.isFinite(t.a)?money(t.a):'',text(acc?.bank),text(acc?.name),text(cat?.n),text(t.dsc)].filter(Boolean).join(' · ');
+  };
+  const a=new Map(local.tx.map(t=>[t.id,t])),b=new Map(remote.tx.map(t=>[t.id,t]));
+  if(a.size!==local.tx.length||b.size!==remote.tx.length||[...a.keys(),...b.keys()].some(id=>!id))
+    throw Error('شناسهٔ تراکنش تکراری یا ناقص است');
+  const lines=[];
+  for(const [label,s,rows,other] of [['فقط در GitHub',remote,b,a],['فقط روی دستگاه',local,a,b]]){
+    for(const [id,t] of rows)if(!other.has(id))lines.push(label+'\n'+describe(s,t));
+  }
+  for(const [id,t] of a)if(b.has(id)&&ghOrderedJSON(t)!==ghOrderedJSON(b.get(id))){
+    lines.push('روی دستگاه · '+describe(local,t)+'\nدر GitHub · '+describe(remote,b.get(id)));
+  }
+  if(lines.length>10)lines.splice(10,lines.length-10,'۱۰ مورد اول از '+toFa(lines.length)+' اختلاف نمایش داده شد.');
+  return lines.join('\n\n');
+}
 function ghDiffSummary(remote,local){
   const txMap=s=>new Map(s.tx.map(t=>[t.id,ghOrderedJSON(t)]));
   const a=txMap(local),b=txMap(remote);
@@ -5181,16 +5206,22 @@ function ghDiffSummary(remote,local){
   const diff=[...new Set([...Object.keys(local),...Object.keys(remote)])].filter(k=>
     !['tx','_storageRev','_savedAt'].includes(k)&&ghOrderedJSON(local[k])!==ghOrderedJSON(remote[k]));
   const more=[...new Set(diff.map(k=>groups[k]||'سایر اطلاعات و تنظیمات'))];
-  const line=(label,s)=>label+' · '+toFa(s.tx.length)+' تراکنش · '+(s._savedAt?new Date(s._savedAt).toLocaleString('fa-IR'):'زمان نامشخص');
+  const line=(label,s)=>'\u200f'+label+' · '+toFa(s.tx.length)+' تراکنش · '+(s._savedAt?new Date(s._savedAt).toLocaleString('fa-IR'):'زمان نامشخص');
   return [line('این دستگاه',local),line('GitHub',remote),
     'فقط روی دستگاه '+toFa(only(a,b))+' · فقط در GitHub '+toFa(only(b,a))+' · با محتوای متفاوت '+toFa(changed),
     more.length?'تفاوت در '+more.join('، '):'',
-    'دو نسخه متفاوت‌اند. پیش از انتخاب نسخه، از گوشی فایل پشتیبان بگیرید.'].filter(Boolean).join('\n');
+    ghTransactionDetails(remote,local),
+    'ارسال متوقف است. ابتدا از گوشی فایل بگیرید. فقط اگر اطلاعات گوشی کامل است، «پشتیبان الان» را بزنید و جایگزینی در GitHub را تأیید کنید.'].filter(Boolean).join('\n');
+}
+let ghReviewed=null;
+function clearGhComparison(){
+  document.getElementById('gh-comparison').textContent='';
+  document.getElementById('gh-local-copy').style.display='none';
 }
 async function ghCompare(){
   if(ghBusy||!ghOn()||!storageHealthy||__appLocked)return;
   const c=ghCfg(),dest=CostLink.destination(),out=document.getElementById('gh-comparison');
-  ghBusy=true;out.textContent='در حال مقایسه روی این دستگاه…';
+  clearGhComparison();ghBusy=true;out.textContent='در حال مقایسه روی این دستگاه…';
   try{
     await saveQueue;
     if(!ghUnchanged(c))return;
@@ -5208,7 +5239,12 @@ async function ghCompare(){
     if(ghComparable(remote)===ghComparable(snapshot)){
       if(!ghAcknowledge(c,file.sha,stateRevision(snapshot),Date.now()))throw Error();
       out.textContent='دو نسخه یکسان‌اند. پشتیبان‌گیری خودکار فعال است. فایلی جایگزین نشد.';
-    }else out.textContent=ghDiffSummary(remote,snapshot);
+    }else{
+      if(!document.getElementById('ghm').classList.contains('on'))return;
+      out.textContent=ghDiffSummary(remote,snapshot);
+      ghReviewed={dest,sha:file.sha,rev:stateRevision(snapshot)};
+      document.getElementById('gh-local-copy').style.display='flex';
+    }
   }catch{
     if(ghUnchanged(c))out.textContent='مقایسه کامل نشد. اتصال و رمز پشتیبان را بررسی کنید. هیچ فایلی جایگزین نشد.';
   }finally{ghBusy=false;}
@@ -5239,6 +5275,8 @@ async function ghBackup(silent){
           c.lastSha=sha;
         }else{
           if(!ghUnchanged(c))return false;
+          if(ghReviewed&&(ghReviewed.dest!==dest||ghReviewed.sha!==sha||ghReviewed.rev!==stateRevision(snapshot)))
+            throw Object.assign(new Error('پس از مقایسه، اطلاعات تغییر کرد. دوباره مقایسه کنید.'),{conflict:true});
           if(silent||!confirm('نسخهٔ پشتیبان GitHub تغییر کرده است. فقط اگر اطلاعات این دستگاه کامل است، آن را جایگزین نسخهٔ GitHub کنید. تاریخچه قبلی حفظ می‌شود. ادامه می‌دهید؟'))
             throw Object.assign(new Error('ارسال خودکار متوقف شد. دو نسخه را مقایسه کنید.'),{conflict:true});
         }
@@ -5310,7 +5348,7 @@ function ghStatus(){
   const compare=document.getElementById('gh-compare');
   compare.hidden=!ghOn()||!conflict;
   compare.style.display=compare.hidden?'none':'block';
-  document.getElementById('gh-comparison').textContent='';
+  clearGhComparison();
   const el=document.getElementById('gh-status');if(!el)return;
   if(!ghOn()&&ghRawCfg().session){el.textContent='اتصال موقت پایان یافت. برای ادامهٔ پشتیبان و تبادل، توکن و رمز را دوباره وارد کنید.';return;}
   if(!ghOn()&&ghRawCfg().enc){el.textContent='تنظیمات رمزگذاری‌شده باز نشد. قفل و دسترسی GitHub را بررسی کنید.';return;}
@@ -6926,7 +6964,7 @@ async function undoRestore(){
 // ============================================================
 const __modalParentMap={accm:'acclist',mergem:'accm',loanfm:'loanm',recm:'reclistm'};
 const __modalParentActive={};
-function cls(id){if(id==='ghm'||id==='secm')clearSecretInputs();if(id==='bridgem'){Suite.clearInput();document.getElementById('fx-pair-code')?.remove();}if(id==='txdetailm')document.getElementById('bc-code')?.remove();const e=document.getElementById(id);if(e)e.classList.remove('on');delete __modalParentActive[id];}
+function cls(id){if(id==='ghm')clearGhComparison();if(id==='ghm'||id==='secm')clearSecretInputs();if(id==='bridgem'){Suite.clearInput();document.getElementById('fx-pair-code')?.remove();}if(id==='txdetailm')document.getElementById('bc-code')?.remove();const e=document.getElementById(id);if(e)e.classList.remove('on');delete __modalParentActive[id];}
 function dismissModal(id){
   if(id==='wm'&&typeof Wealth!=='undefined'&&!Wealth.canLeave())return;
   if(id==='passpromptm'){resolveSecretModal(false);return;}
@@ -8437,10 +8475,12 @@ async function deriveBioAesKey(devSecretBytes,credRawBytes){
   const digest=await crypto.subtle.digest('SHA-256',joined);
   return crypto.subtle.importKey('raw',digest,{name:'AES-GCM'},false,['encrypt','decrypt']);
 }
-async function wrapPinForBio(rawWrapBytes,credRawBytes,devSecretBytes){
+async function wrapPinForBio(rawWrapBytes,credRawBytes,devSecretBytes,transports=bioCfg()?.transports){
+  const previous=localStorage.getItem(BIO_CFG_KEY);
   const aesKey=await deriveBioAesKey(devSecretBytes,credRawBytes),iv=crypto.getRandomValues(new Uint8Array(12));
   const cipher=new Uint8Array(await crypto.subtle.encrypt({name:'AES-GCM',iv},aesKey,rawWrapBytes));
-  localStorage.setItem(BIO_CFG_KEY,JSON.stringify({credB64:buf2b64(credRawBytes),iv:buf2b64(iv),data:buf2b64(cipher)}));
+  if(__appLocked||rawWrapBytes!==__pinRawBytes||previous!==localStorage.getItem(BIO_CFG_KEY))throw Error('وضعیت قفل تغییر کرد');
+  localStorage.setItem(BIO_CFG_KEY,JSON.stringify({credB64:buf2b64(credRawBytes),transports,iv:buf2b64(iv),data:buf2b64(cipher)}));
 }
 async function clearBiometricConfig(){
   try{localStorage.removeItem(BIO_CFG_KEY);}catch(e){}
@@ -8451,26 +8491,45 @@ function renderBiometricSettings(){
   if(!bioSupported()){wrap.hidden=true;return;}
   wrap.hidden=false;const on=bioConfigured();
   const st=document.getElementById('sec-bio-status'),btn=document.getElementById('sec-bio-btn');
-  if(st)st.textContent=on?'فعال روی این دستگاه — هنگام باز کردن اپ قفل‌شده، درخواست تأیید چهره یا اثر انگشت خودکار نمایش داده می‌شود.':'غیرفعال — در صورت پشتیبانی گوشی یا سیستم، بدون تایپ کد وارد شوید.';
+  document.getElementById('sec-bio-repair').style.display=on?'flex':'none';
+  if(st)st.textContent=on?'اگر گوشی کلید ورود (Passkey) را پیدا نمی‌کند، برای همین نشانی کلید تازه بسازید. کد قفل برنامه تغییر نمی‌کند. نشانی فعلی '+location.hostname:'غیرفعال — در صورت پشتیبانی گوشی یا سیستم، بدون تایپ کد وارد شوید.';
   if(btn)btn.textContent=on?'غیرفعال کردن ورود بیومتریک':'فعال‌سازی ورود بیومتریک';
 }
 async function toggleBiometricLock(){
   if(!bioSupported()){ntf('⚠️ این مرورگر یا دستگاه از ورود بیومتریک پشتیبانی نمی‌کند');return;}
+  if(bioRegistering)return;
   if(bioConfigured()){await clearBiometricConfig();renderBiometricSettings();ntf('ورود بیومتریک غیرفعال شد');return;}
+  return registerBiometric();
+}
+let bioRegistering=false;
+async function registerBiometric(){
+  if(bioRegistering||!bioSupported()||__appLocked||!ST.security?.enabled)return;
   if(!__pinRawBytes){ntf('⚠️ برای فعال‌سازی بیومتریک، ابتدا یک‌بار کد عبور را تغییر دهید یا مجدداً وارد شوید');return;}
+  const key=__pinRawBytes,prior=localStorage.getItem(BIO_CFG_KEY);
+  const current=()=>!__appLocked&&key===__pinRawBytes&&prior===localStorage.getItem(BIO_CFG_KEY);
+  bioRegistering=true;
   try{
     const challenge=crypto.getRandomValues(new Uint8Array(32)),userId=crypto.getRandomValues(new Uint8Array(16));
     const cred=await navigator.credentials.create({publicKey:{
       challenge,rp:{name:'سرمایه'},user:{id:userId,name:'sarmaye-local',displayName:'کاربر سرمایه'},
       pubKeyCredParams:[{type:'public-key',alg:-7},{type:'public-key',alg:-257}],
-      authenticatorSelection:{authenticatorAttachment:'platform',userVerification:'required'},timeout:60000
+      hints:['client-device'],
+      authenticatorSelection:{authenticatorAttachment:'platform',residentKey:'required',requireResidentKey:true,userVerification:'required'},timeout:60000
     }});
-    if(!cred||!cred.rawId)throw new Error('گواهی بیومتریک دریافت نشد');
-    const devSecret=crypto.getRandomValues(new Uint8Array(32));
-    await dbSet('bio_secret',buf2b64(devSecret));
-    await wrapPinForBio(__pinRawBytes,new Uint8Array(cred.rawId),devSecret);
-    renderBiometricSettings();ntf('✅ ورود بیومتریک فعال شد');
-  }catch(e){if(e?.name!=='NotAllowedError')ntf('⚠️ فعال‌سازی بیومتریک انجام نشد: '+(e.message||'عدم پشتیبانی دستگاه'));}
+    if(!cred?.rawId?.byteLength||!current())return;
+    // Keep the old pairing intact until the new passkey and its wrapper are ready.
+    const stored=await dbGet('bio_secret');
+    if(!current())return;
+    const secret=stored?b642buf(stored):crypto.getRandomValues(new Uint8Array(32));
+    if(!stored)await dbSet('bio_secret',buf2b64(secret));
+    if(!current())return;
+    const transports=cred.response?.getTransports?.()||[];
+    await wrapPinForBio(key,new Uint8Array(cred.rawId),secret,transports);
+    renderBiometricSettings();updateLockStatusLabel();
+    ntf('کلید ورود ذخیره شد. دفعهٔ بعد تأیید خودکار را امتحان کنید.');
+  }catch(e){
+    if(!__appLocked)ntf(e?.name==='NotAllowedError'?'کلید جدید ذخیره نشد. تنظیمات Passkeys گوشی را بررسی کنید.':'ساخت کلید انجام نشد. با کد قفل وارد شوید.');
+  }finally{bioRegistering=false;}
 }
 let bioAttempt=null,autoBioLock=null;
 function tryAutoBiometric(){
@@ -8506,7 +8565,9 @@ async function requestBiometric(attempt){
     if(!devSecretB64){await clearBiometricConfig();updateLockBioBtn();ntf('⚠️ اطلاعات بیومتریک این دستگاه یافت نشد؛ کد عبور را وارد کنید');return false;}
     const assertion=await navigator.credentials.get({signal:attempt.controller.signal,publicKey:{
       challenge:crypto.getRandomValues(new Uint8Array(32)),
-      allowCredentials:[{id:b642buf(cfg.credB64),type:'public-key'}],
+      hints:['client-device'],
+      allowCredentials:[{id:b642buf(cfg.credB64),type:'public-key',
+        transports:cfg.transports?.length?cfg.transports:['internal']}],
       userVerification:'required',timeout:60000
     }});
     if(!active()||!assertion?.rawId)return false;
@@ -8521,7 +8582,7 @@ async function requestBiometric(attempt){
   }finally{
     if(__appLocked&&attempt.lock===lockPromise&&pinCooldownRemaining()===0){
       const msg=document.getElementById('lockmsg');
-      if(msg)msg.textContent='کد را وارد کنید یا دوباره با چهره یا اثر انگشت تلاش کنید';
+      if(msg)msg.textContent='با کد وارد شوید. اگر کلید پیدا نشد، در «قفل امنیتی برنامه» دوباره کلید بسازید.';
     }
   }
 }
@@ -8618,7 +8679,7 @@ function clearSecretInputs(){
 function wipeUnlockedSecrets(){
   clearSecretInputs();
   document.getElementById('ghm')?.classList.remove('on');
-  document.getElementById('gh-comparison').textContent='';
+  clearGhComparison();
   try{window.dispatchEvent(new Event('sarmaye-pause'));}catch(_){}
   __appLocked=true;__pinWrapKey=null;__ghSecretCache=null;
   if(__pinRawBytes){try{__pinRawBytes.fill(0);}catch(e){}__pinRawBytes=null;}
@@ -11008,9 +11069,9 @@ if(reportTrendPanel&&window.matchMedia){
 
 init();
 </script>
-<script defer src="./ai-model.js?v=24.79.1"></script>
-<script defer src="./wealth.js?v=24.79.1"></script>
-<script defer src="./ai-drive.js?v=24.79.1"></script>
-<script defer src="./ai-ui.js?v=24.79.1"></script>
+<script defer src="./ai-model.js?v=24.79.2"></script>
+<script defer src="./wealth.js?v=24.79.2"></script>
+<script defer src="./ai-drive.js?v=24.79.2"></script>
+<script defer src="./ai-ui.js?v=24.79.2"></script>
 </body>
 </html>

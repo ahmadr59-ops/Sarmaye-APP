@@ -2252,3 +2252,48 @@ test('read-only GitHub comparison checks the entire encrypted state including no
   assert.match(message(),/یکسان/);assert.equal(storage.has('srm_gh_issue'),false);
   assert.equal(run('ghCfg().lastSha'),'origin');assert.equal(run('!!pendingGhBackup()'),false);
 });
+
+test('passkey repair preserves the old pairing on cancel and registers a discoverable platform credential',async t=>{
+  const {auth,run,d}=await biometricFixture(t);
+  run('openSecuritySettings()');
+  assert.equal(d.getElementById('sec-bio-repair').style.display,'flex');
+  const pin=run('ST.security.pinHash'),cfg=copy(run('bioCfg()')),secret=await run("dbGet('bio_secret')");
+  auth.create=async()=>{throw Object.assign(Error(),{name:'NotAllowedError'});};
+  await run('registerBiometric()');
+  assert.deepEqual(copy(run('bioCfg()')),cfg);
+  assert.equal(await run("dbGet('bio_secret')"),secret);
+  const id=new Uint8Array([66,77,88]).buffer;let options;
+  auth.create=async o=>{options=o;return {rawId:id,response:{getTransports:()=>['internal','hybrid']}};};
+  await run('registerBiometric()');
+  assert.equal(options.publicKey.authenticatorSelection.residentKey,'required');
+  assert.equal(options.publicKey.authenticatorSelection.authenticatorAttachment,'platform');
+  assert.equal(run('ST.security.pinHash'),pin);
+  assert.notEqual(run('bioCfg().credB64'),cfg.credB64);
+  auth.respond=async()=>({rawId:id});
+  run('lockApp()');assert.equal(await run('bioAttempt.result'),true);
+  assert.deepEqual(copy(auth.options.publicKey.allowCredentials[0].transports),['internal','hybrid']);
+  assert.equal(auth.options.publicKey.userVerification,'required');
+});
+test('comparison identifies a remote-only transaction locally, clears on close and detects a newer remote version',async t=>{
+  const {run,api,storage,w}=await backupFixture(t);
+  storage.set('srm_gh_issue','conflict');
+  const content=await run(`(async()=>ghB64(JSON.stringify(await encryptJSON({...ST,tx:[...ST.tx,
+    {id:'r',tp:'expense',a:41500,m:8,y:1405,day:28,cat:'e2',dsc:'<i>خرید</i>'}]},ghCfg().pass))))()`);
+  api.file={sha:'r1',content,encoding:'base64'};
+  await run('openGhModal();ghCompare()');
+  const box=w.document.getElementById('gh-comparison');
+  assert.match(box.textContent,/فقط در GitHub ۱/);
+  assert.match(box.textContent,/۱۴۰۵\/۰۹\/۲۸/);
+  assert.match(box.textContent,/۴۱٬۵۰۰ تومان/);
+  assert.match(box.textContent,/سوپرمارکت/);
+  assert.match(box.textContent,/خرید/);assert.equal(box.children.length,0);
+  assert.equal(run('ST.tx.length'),1);assert.equal(api.puts,0);
+  run("cls('ghm')");assert.equal(box.textContent,'');
+  api.file.sha='r2';run('openGhModal()');
+  w.confirm=()=>true;assert.equal(await run('ghBackup(false)'),false);
+  assert.equal(api.puts,0);assert.equal(storage.get('srm_gh_issue'),'conflict');
+  await run('ghCompare()');w.confirm=()=>false;
+  assert.equal(await run('ghBackup(false)'),false);assert.equal(api.puts,0);
+  w.confirm=()=>true;assert.equal(await run('ghBackup(false)'),true);
+  assert.equal(api.puts,1);assert.equal(storage.has('srm_gh_issue'),false);
+});
