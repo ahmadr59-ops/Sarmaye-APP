@@ -295,6 +295,7 @@ const Wealth=(()=>{
         property.age>90?'ارزیابی بیش از ۹۰ روز':'بررسی گزارش املاک';
     }
     if(linked(a)){
+      if(fxWaiting().some(row=>row.t.fxReview))return 'مغایرت پرداخت را در صرافی بررسی کنید';
       if(sarafiDataInvalid||!fx||fx.account!==a.id||fx.at!==ST.sarafiAt||!fx.lots?.length||Date.now()-fx.at>dayMs||fx.at>Date.now()+300000)return 'به‌روزرسانی گزارش صرافی';
       if(fxWaiting().length||ST.sarafiOutbox?.length||Math.abs(calcAccBalance(a.id)-fx.target)>=1)return 'تطبیق انتقال‌های صرافی';
     }else if(!c.code)return 'انتخاب روش ارزش‌گذاری';

@@ -1,8 +1,8 @@
-const CACHE = 'sarmaye-v24-78-0';
+const CACHE = 'sarmaye-v24-79-0';
 const FILES = [
   './',
   './index.html',
-  './wealth.js?v=24.78.0','./ai-model.js?v=24.78.0','./ai-drive.js?v=24.78.0','./ai-ui.js?v=24.78.0',
+  './wealth.js?v=24.79.0','./ai-model.js?v=24.79.0','./ai-drive.js?v=24.79.0','./ai-ui.js?v=24.79.0',
   './manifest.json',
   './icon-32.png',
   './icon-152.png',
