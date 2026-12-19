@@ -2120,3 +2120,19 @@ test('24.79 FX spending follows category changes unless the user classified it l
   assert.equal(f.run("imported.cat='local';refresh('سفر');imported.cat"),'local');
   assert.equal(f.run("ST.tx.filter(t=>t.sfSpend).length"),1);
 });
+
+test('24.79 receipts from older currency books cannot certify a new valuation',async t=>{
+  const f=setup(t);await f.boot();
+  f.run(`ST=migrateState(def());
+    const leg={id:'bank',a:10000000,y:1405,m:8,day:28,isTransfer:true,transferId:'x',tp:'expense',fxRef:'b',fxResult:'settled'};
+    ST.tx=[leg];ST.sarafiOutbox=[];
+    const status={v:2,phase:'active',revision:1,target:-1000000,receipts:{settled:['b'],ignored:[],waiting:[]}};`);
+  assert.equal(f.run('fxWaiting().length'),1);
+  assert.equal(f.run('fxReconcile(status).hold'),true);
+  assert.match(f.run('fxPendingRow(fxWaiting()[0])'),/رسید قدیمی/);
+  f.run('queueBankReview(leg,fxBankStamp(leg))');
+  assert.equal(f.run('ST.sarafiOutbox[0].id'),'b');
+  assert.equal(f.run('ST.sarafiOutbox[0].rev'),1);
+  assert.equal(f.run('fxReconcile(status).hold'),true);
+  assert.equal(f.run("status.receipts.stamps=[['b','pay|10000000|1405|8|28|1']];fxReconcile(status).hold"),false);
+});

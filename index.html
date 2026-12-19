@@ -2817,7 +2817,7 @@ function rDash(){
     }
     const fxNote=document.getElementById('fx-pending'),waiting=fxWaiting(),count=waiting.length;
     fxNote.hidden=!count&&ST.fxPhase!=='advance';
-    fxNote.textContent=waiting.some(x=>x.t.fxReview)?'مغایرت پرداخت · در صرافی بررسی کنید ←':count?'صرافی · '+toFa(count)+' انتقال در انتظار تطبیق ←':'صرافی · در انتظار اولین تحویل ارز ←';
+    fxNote.textContent=waiting.some(x=>legacyFxReceipt(x.t))?'صرافی · رسید قدیمی نیاز به بررسی دارد ←':waiting.some(x=>x.t.fxReview)?'مغایرت پرداخت · در صرافی بررسی کنید ←':count?'صرافی · '+toFa(count)+' انتقال در انتظار تطبیق ←':'صرافی · در انتظار اولین تحویل ارز ←';
     if(nwHint) nwHint.style.display=(ST.accounts&&ST.accounts.length)?'none':'block';
   }
   const rc=document.getElementById('rtx');
@@ -6220,8 +6220,9 @@ function fxTransfers(){
 }
 function fxItemStamp(b){return [b.kind,b.a,b.date.y,b.date.m,b.date.d,b.rev||0].join('|');}
 function fxBankStamp(t){return [t.tp==='expense'?'pay':'recv',t.a,t.y,t.m,t.day,t.fxRev||0].join('|');}
+function legacyFxReceipt(t){return !!t.fxResult&&!t.fxVerified;}
 function fxWaiting(){
-  return fxTransfers().filter(x=>!x.t.fxResult);
+  return fxTransfers().filter(x=>!x.t.fxResult||legacyFxReceipt(x.t));
 }
 function fxReconcile(st){
   const rows=fxTransfers(),r=st.receipts;
@@ -6275,7 +6276,7 @@ function fxReconcile(st){
     if(!result)target+=delta;
     marks.push({id,t,result,verified,conflict});
   }
-  return Number.isSafeInteger(target)?{target,marks,hold:marks.some(x=>x.conflict)}:null;
+  return Number.isSafeInteger(target)?{target,marks,hold:marks.some(x=>x.conflict||(x.result&&!x.verified))}:null;
 }
 function sarafiSpends(list,eu){
   const ok=list.filter(x=>x&&x.id&&x.toman>0&&x.date);const ids=new Set(ok.map(x=>x.id));
@@ -7987,6 +7988,30 @@ function showTransferRepair(leg){
  if(!confirm('این دو ثبت متعلق به یک انتقال بین '+getAccName(leg.accId)+' و '+getAccName(t.accId)+' هستند؟'))return;
  leg.transferId=t.transferId=uid();await sv();openTransfer(leg.id);rTx();};box.append(select,btn);
 }
+function queueBankReview(t,previous){
+  t.fxRev=(t.fxRev||0)+1;
+  t.fxReview=true;delete t.fxResult;
+  ST.fxSnapshot=null;
+  (ST.sarafiOutbox??=[]).push({id:t.fxRef,sourceTxId:t.id,rev:t.fxRev,previous,
+    a:t.a,kind:t.tp==='expense'?'pay':'recv',date:{y:t.y,m:t.m,d:t.day},createdAt:Date.now()});
+}
+async function reviewLegacyFx(id){
+  const t=fxTransfers().find(x=>x.id===id)?.t;
+  if(!t?.fxRef||!legacyFxReceipt(t)||ST.sarafiOutbox?.some(q=>q.id===id))return;
+  if(__appLocked||stateReplacing||!storageHealthy||!ghOn()||!FxChannel.active(CostLink.destination()))
+    return ntf('اتصال صرافی و امکان ذخیره را بررسی کنید.');
+  if(!confirm('صرافی را به نسخهٔ ۳.۷ یا جدیدتر به‌روز کرده‌اید؟ گردش برای بررسی فرستاده می‌شود. در صرافی ابتدا پرداخت‌های قبلی را بررسی کنید.'))return;
+  queueBankReview(t,fxBankStamp(t));
+  try{await sv();}catch{return ntf('ذخیره تأیید نشد. دفتر را دوباره باز کنید.');}
+  if(__appLocked||stateReplacing)return;
+  rDash();openBridgeStatus('sarafi');scheduleFxCheck();
+}
+function fxPendingRow({t,id,delta}){
+  const title=(delta>0?'پرداخت':'دریافت')+' · '+toFa(t.y+'/'+(t.m+1)+'/'+t.day);
+  if(legacyFxReceipt(t))return uxRow(title+' · رسید قدیمی',money(t.a))+
+    '<button type="button" class="btn btns" data-ref="'+esc(id)+'" onclick="reviewLegacyFx(this.dataset.ref)">بررسی دوباره با صرافی به‌روز</button>';
+  return uxRow(title+(t.fxReview?' · مغایرت':' · منتظر تطبیق'),money(t.a));
+}
 function transferEditAllowed(leg,pair){
  if(!pair){ntf('طرف دیگر انتقال مشخص نیست؛ ابتدا دو ثبت را بررسی کنید.');return false;}
  const ids=[leg.id,pair.id],queued=(ST.sarafiOutbox||[]).some(x=>ids.includes(x.sourceTxId));
@@ -8030,11 +8055,7 @@ async function doTransfer(){
     writeFee(leg.transferId,fee,fromId,day,m,y);
     for(const item of ST.sarafiOutbox||[])if([leg.id,pair.id].includes(item.sourceTxId))Object.assign(item,{a:amt,date:{y,m,d:day}});
     if(bankLeg&&previous!==fxBankStamp(bankLeg)&&!(ST.sarafiOutbox||[]).some(q=>q.id===bankLeg.fxRef)){
-      bankLeg.fxRev=(bankLeg.fxRev||0)+1;
-      bankLeg.fxReview=true;delete bankLeg.fxResult;
-      ST.fxSnapshot=null;
-      (ST.sarafiOutbox??=[]).push({id:bankLeg.fxRef,sourceTxId:bankLeg.id,rev:bankLeg.fxRev,previous,
-        a:amt,kind:bankLeg.tp==='expense'?'pay':'recv',date:{y,m,d:day},createdAt:Date.now()});
+      queueBankReview(bankLeg,previous);
     }
     await sv();scheduleFxCheck();cls('transm');ntf('✅ انتقال ویرایش شد');rDash();rTx();
     return;
@@ -8056,7 +8077,7 @@ async function delTransfer(){
   const pair=findTransferPair(leg);
   if(!pair||sarafiFlushing)return ntf('دو طرف انتقال و وضعیت ارسال را بررسی کنید.');
   const sent=[leg,pair].find(t=>t.fxRef&&!(ST.sarafiOutbox||[]).some(q=>q.id===t.fxRef&&!q.rev));
-  if(sent&&sent.fxResult!=='ignored'){
+  if(sent&&(sent.fxResult!=='ignored'||!sent.fxVerified)){
     ntf('برای حفظ گردش بانک، ابتدا در صرافی اتصال پرداخت را لغو و گردش را نادیده بگیرید.');return;
   }
   if(!confirm('هر دو طرف این انتقال حذف می‌شود. ادامه می‌دهید؟'))return;
@@ -9113,7 +9134,7 @@ function bridgeStateForTx(t){
   if(t.sfSpend)return '<p class="ux-note">مرجع این هزینه «صرافی» است؛ مبلغ، تاریخ و حذف را آنجا اصلاح کنید.</p>';
   const pending=[...(ST.amlakOutbox||[]),...(ST.sarafiOutbox||[])].some(x=>x.sourceTxId===t.id);
   if(t.fxReview)return '<p class="ux-note">'+(pending?'اصلاح در صف ارسال است':'مغایرت پرداخت · در صرافی بررسی کنید')+' · ارزش ارز هنوز قطعی نیست</p>';
-  if(!pending&&t.fxRef&&t.fxResult==='settled'&&!t.fxVerified)return '<p class="ux-note">رسید قدیمی · مبلغ و تاریخ را در صرافی بررسی کنید</p>';
+  if(!pending&&t.fxRef&&legacyFxReceipt(t))return '<p class="ux-note">رسید قدیمی · از بخش ارتباط با صرافی برای بررسی دوباره بفرستید</p>';
   if(!pending&&t.fxRef)return '<p class="ux-note">'+(t.fxResult==='settled'?'در صرافی تطبیق شد':t.fxResult==='ignored'?'در صرافی نادیده گرفته شد · مانده را بررسی کنید':'ارسال شده · در انتظار تطبیق در صرافی')+'</p>';
   const sent=(ST.bridgeLog||[]).some(x=>x.sourceTxId===t.id);
   return `<p class="ux-note">${pending?'در صف ارسال':sent?'به صندوق مقصد ارسال شده؛ ثبت نهایی را در مقصد بررسی کنید':'ارسال قدیمی؛ وضعیت نهایی از این نسخه مشخص نیست'}. اصلاح مبلغ یا حذف را در اپ مقصد نیز بررسی کنید.</p>`;
@@ -9127,7 +9148,8 @@ function openBridgeStatus(target=null){
     const name=target==='amlak'?'املاک':'صرافی',queue=ST[target+'Outbox']||[],history=(ST.bridgeLog||[]).filter(x=>x.target===target).slice(-10).reverse();
     return `<div class="ux-section"><h3>${name}</h3><p class="ux-note">${ST.bridgeErrors?.[target]?'نیازمند بررسی اتصال؛ موارد ارسال‌نشده در صف حفظ شده‌اند.':queue.length?'در انتظار ارسال':target==='sarafi'&&fxWaiting().length?'برای تکمیل تطبیق، صرافی را باز کنید':'موردی در صف ارسال نیست'}</p>
       ${queue.map(x=>uxRow('در صف ارسال',money(x.a||0))).join('')}
-      ${target==='sarafi'?fxWaiting().filter(x=>!queue.some(q=>q.id===x.id)).map(x=>uxRow((x.delta>0?'پرداخت':'دریافت')+(x.t.fxReview?' · مغایرت':' · منتظر تطبیق'),money(x.t.a))).join(''):''}
+      ${target==='sarafi'?fxWaiting().filter(x=>!queue.some(q=>q.id===x.id)).map(fxPendingRow).join(''):''}
+      ${target==='sarafi'&&fxWaiting().some(x=>legacyFxReceipt(x.t)||x.t.fxReview)?'<p class="ux-note">تا پایان بررسی، ارزش ارز و خرج‌های ارزی به‌روز نمی‌شوند. ابتدا صرافی را به نسخهٔ ۳.۷ یا جدیدتر به‌روز کنید.</p>':''}
       ${target==='sarafi'&&sarafiDataInvalid?'<p class="ux-note">گزارش قابل تطبیق نیست. نسخه و اتصال صرافی را بررسی کنید.</p>':''}
       <details><summary>سوابق و عیب‌یابی</summary>
       ${history.map(x=>uxRow('ارسال به صندوق · '+new Date(x.at).toLocaleString('fa-IR'),money(x.a))).join('')}
