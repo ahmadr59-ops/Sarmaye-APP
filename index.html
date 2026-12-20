@@ -433,6 +433,17 @@ html[data-theme="dark"] #bch .part-durable,html[data-theme="dark"] #trend-legend
 @media(min-width:900px){
  #loanpaym .pay-sticky,#txdetailm .ux-actions{bottom:-24px}
 }
+.link-row{display:flex;align-items:center;justify-content:space-between;gap:12px;margin:4px 0;font:inherit}
+.link-row strong{font-size:15px}.link-row button[role=switch]{cursor:pointer;position:relative;border:0;width:52px;min-width:52px;height:44px;padding:0;background:transparent;box-shadow:none;flex:none}
+.link-row button[role=switch]::before,.link-row button[role=switch]::after{content:"";position:absolute;border-radius:40px;transition:background .18s,left .18s}
+.link-row button[role=switch]::before{inset:7px 1px;background:#788499}
+.link-row button[role=switch]::after{width:24px;height:24px;left:4px;top:10px;background:#fff;box-shadow:0 1px 4px #0003}
+.link-row button[aria-checked=true]::before{background:#138463}.link-row button[aria-checked=true]::after{left:24px}
+.link-state{font-size:13px;line-height:1.9;margin:2px 0 12px;overflow-wrap:anywhere}
+.link-state small{display:block;font-size:12px;opacity:.82}
+.link-tools{margin:10px 0;font-size:13px;line-height:1.9}
+.link-tools>summary{padding:12px 2px;cursor:pointer;font-weight:600}
+.link-tools button,.link-tools input{margin-block:5px}
 </style>
 <style>
 /* Shared product palette and responsive workspace */
@@ -1055,7 +1066,7 @@ html body,html[data-theme=dark] body{background:var(--bg)}
 <div class="mdl">
   <div class="mh"></div>
   <h2>پشتیبان GitHub</h2>
-  <p id="gh-status" class="ux-note"></p>
+  <div id="auto-github-control"></div><p id="gh-status" class="ux-note"></p>
   <button type="button" id="gh-compare" class="btn btns" hidden onclick="ghCompare()">مقایسه با GitHub بدون جایگزینی</button>
   <div class="ux-note" id="gh-comparison" role="status" style="white-space:pre-line;overflow-wrap:anywhere"></div>
   <button type="button" class="btn btns" id="gh-local-copy" style="display:none" onclick="cls('ghm');openBackupModal()">ساخت فایل پشتیبان از این دستگاه</button>
@@ -1079,7 +1090,7 @@ html body,html[data-theme=dark] body{background:var(--bg)}
     <button class="btn btns" style="margin:0" onclick="ghShowHistory()">نسخه‌ها و بازیابی</button>
   </div>
   <div id="gh-hist" style="max-height:34vh;overflow-y:auto;margin-top:8px"></div>
-  <button class="btn" id="gh-off" style="margin-top:12px;background:transparent;color:var(--rd);border:1px solid var(--rdl)" onclick="ghDisable()">غیرفعال کردن روی این دستگاه</button>
+  <button class="btn" id="gh-off" style="margin-top:12px;background:transparent;color:var(--rd);border:1px solid var(--rdl)" onclick="ghDisable()">حذف دسترسی GitHub از این دستگاه</button>
   <button class="btn btns" onclick="cls('ghm')">بستن</button>
 </div>
 </div>
@@ -2519,7 +2530,7 @@ const BANK_STYLE={
 };
 // Fixed id for the auto-created savings account (savings modeled as a transfer, not an expense)
 const SAVINGS_ACC_ID='sav_main';
-const APP_VERSION='v24.79.3';
+const APP_VERSION='v24.80.0';
 const SCHEMA_VERSION=2;
 const BANK_LOGO={
   'بانک ملی':'bank-meli.png',
@@ -3933,6 +3944,7 @@ function updateMoreSystemStatuses(){
     const dest=CostLink.destination();
     const paired=ghOn()&&!!dest&&(target==='amlak'?Suite.current()?.dest===dest:!!FxChannel.active(dest));
     const property=target==='amlak',last=property?Suite.current()?.read:fxLastChecked;
+    if(property?Suite.stopped():fxStopped()){el.textContent='متوقف در این دستگاه';el.style.color='var(--t3)';continue;}
     const issue=err||(paired&&(property?Suite.paused()||Suite.failed():sarafiDataInvalid||fxCheckFailed));
     const pending=paired&&!property?fxWaiting().length:0;
     el.textContent=issue?'نیاز به بررسی':q?`${toFa(q)} مورد در صف`:pending?toFa(pending)+' در انتظار تطبیق':paired?(last?'بررسی شد · '+new Date(last).toLocaleTimeString('fa-IR',{hour:'2-digit',minute:'2-digit'}):'در انتظار بررسی'):'تنظیم‌نشده';
@@ -4627,23 +4639,49 @@ const FxChannel=(()=>{
    const ref=active(dest);if(!ref)return;
    localStorage.removeItem(pointer);device('delete',ref).catch(()=>{});
  }
- return {generate,derive,active,path,seal,open,load,bind,forget};
+ return {registered:()=>!!localStorage.getItem(pointer),generate,derive,active,path,seal,open,load,bind,forget};
 })();
 
+let fxFlowVersion=0;
+function fxStopped(){return localStorage.getItem('sarmaye-fx-paused')==='1';}
+function fxToggle(){
+ if(!FxChannel.registered()){
+   if(!ghOn()){document.getElementById('bridge-config').open=true;document.getElementById('connect-repo').focus();return;}
+   document.getElementById('fx-manual').open=true;
+   document.getElementById('fx-pair-code').focus();return;
+ }
+ if(fxStopped()&&(fxReading||sarafiFlushing))return ntf('در حال پایان درخواست قبلی هستیم. چند لحظه دیگر دوباره بزنید.');
+ if(!FxChannel.active(CostLink.destination()))return openBridgeConnectionSettings();
+ try{
+   if(fxStopped())localStorage.removeItem('sarmaye-fx-paused');
+   else localStorage.setItem('sarmaye-fx-paused','1');
+ }catch{return ntf('ذخیرهٔ وضعیت ممکن نشد.');}
+ fxFlowVersion++;clearTimeout(fxCheckTimer);openBridgeStatus(bridgeView);updateMoreSystemStatuses();
+ if(!fxStopped())retryBridge('sarafi');
+}
 function fxPanel(){
- const ref=FxChannel.active(CostLink.destination());
- return `<section class="ux-section"><h3>صرافی</h3><b>اتصال رمزدار</b>
- ${fxNeedsChoice()?'<p class="warn">حساب اختصاصی را تأیید کنید. اگر بایگانی شده، ابتدا آن را فعال کنید.</p><select id="fx-choice" aria-label="حساب صرافی"><option value="">انتخاب حساب</option>'+ST.accounts.filter(a=>fxAccountRef(a)&&!a.archived).map(a=>'<option value="'+esc(a.id)+'">'+esc(getAccName(a.id))+'</option>').join('')+'</select><button class="btn btns" onclick="fxChoose()">تأیید حساب صرافی</button>':''}
- <p class="ux-note">${ref?'کلید روی این دستگاه فعال است. آخرین گزارش دریافت‌شده '+(ST.sarafiAt?new Date(ST.sarafiAt).toLocaleString('fa-IR'):'ثبت نشده'):'در صرافی ۳٫۵ از تنظیمات پشتیبان GitHub، تبادل با سرمایه را فعال و کد بسازید. هر دو اپ باید از یک مخزن خصوصی استفاده کنند. تا اتصال، صف شما حفظ می‌شود.'}</p>
- ${ref?'<button class="btn btns" onclick="fxDisconnect()">قطع اتصال رمزدار در این دستگاه</button>':`<label for="fx-pair-code">کد اتصال از صرافی</label>
+ const ref=FxChannel.active(CostLink.destination()),known=FxChannel.registered(),on=!!ref&&!fxStopped();
+ const last=ref&&fxLastChecked;
+ const state=!known?'هنوز متصل نشده':fxStopped()?'متوقف در این دستگاه':!ref?'دسترسی را بررسی کنید':
+   navigator.onLine===false?'آفلاین':fxCheckFailed||sarafiDataInvalid||ST.bridgeErrors?.sarafi?'نیاز به بررسی':
+   last?'تبادل خودکار روشن است':'در انتظار دریافت گزارش';
+ return `<section class="ux-section" id="fx-connect">
+ <div class="link-row"><strong>اتصال به صرافی</strong><button type="button" role="switch" aria-checked="${on}" aria-label="تبادل با صرافی" onclick="fxToggle()"></button></div>
+ <div class="link-state" role="status">${state}${last?`<small>آخرین دریافت موفق · ${new Date(last).toLocaleString('fa-IR')}</small>`:''}</div>
+ ${on?'<button type="button" class="btn btns" onclick="retryBridge(\'sarafi\')">همگام‌سازی اکنون</button>':''}
+  ${fxNeedsChoice()?'<p class="warn">حساب اختصاصی را تأیید کنید. اگر بایگانی شده، ابتدا آن را فعال کنید.</p><select id="fx-choice" aria-label="حساب صرافی"><option value="">انتخاب حساب</option>'+ST.accounts.filter(a=>fxAccountRef(a)&&!a.archived).map(a=>'<option value="'+esc(a.id)+'">'+esc(getAccName(a.id))+'</option>').join('')+'</select><button class="btn btns" onclick="fxChoose()">تأیید حساب صرافی</button>':''}
+ ${known?'<details class="link-tools"><summary>تنظیمات پیشرفته</summary><button class="btn btns" onclick="fxDisconnect()">حذف اتصال این دستگاه</button></details>':
+ `<p class="ux-note">در صرافی ← تنظیمات ← اتصال به برنامه‌ها، کلید سرمایه را روشن کنید.</p>
+ <details class="link-tools" id="fx-manual"><summary>اتصال با کد</summary>
+ <label for="fx-pair-code">کد اتصال از صرافی</label>
  <input id="fx-pair-code" type="password" dir="ltr" autocomplete="off" autocapitalize="off" placeholder="FX1-…" style="width:100%;font-size:16px">
- <p class="ux-note">با اتصال، مبلغ، جهت و تاریخ انتقال‌های انتخابی و شناسهٔ آن‌ها ارسال و گزارش و هزینه‌های ارز دریافت می‌شود. نام حساب و بانک ارسال نمی‌شود.</p>
- <button class="btn btnp" onclick="fxPair(this)">اتصال با کد و همگام‌سازی</button>`}
+ <p class="ux-note">مبلغ، جهت و تاریخ انتقال‌های انتخابی ارسال و گزارش و هزینه‌های ارزی دریافت می‌شود.</p>
+ <button id="fx-submit" class="btn btnp" onclick="fxPair(this)">تأیید و اتصال</button></details>`}
  <p id="fx-result" class="ux-note" role="status"></p></section>`;
 }
 function fxDisconnect(){
  if(!confirm('تبادل در این دستگاه متوقف می‌شود. سوابق و فایل‌های رمزدار باقی می‌مانند. ادامه؟'))return;
- FxChannel.forget(CostLink.destination());fxCheckFailed=false;fxLastChecked=0;openBridgeStatus('sarafi');
+ localStorage.removeItem('sarmaye-fx-paused');FxChannel.forget(CostLink.destination());fxCheckFailed=false;fxLastChecked=0;openBridgeStatus('sarafi');
 }
 async function fxPair(btn){
  const inp=document.getElementById('fx-pair-code'),out=document.getElementById('fx-result');
@@ -4656,9 +4694,9 @@ async function fxPair(btn){
    await verifyPrivate(dest);if(!valid())throw Error();
    const f=await CostLink.request(dest,FxChannel.path(l,'proof'));
    if((await FxChannel.open(l,'proof',f)).purpose!=='pair'||!valid())throw Error();
-   await FxChannel.bind(l,valid);inp.value='';
+   await FxChannel.bind(l,valid);localStorage.removeItem('sarmaye-fx-paused');inp.value='';
    if(!valid())return;
-   openBridgeStatus('sarafi');await retryBridge('sarafi');
+   clearTimeout(fxCheckTimer);openBridgeStatus('sarafi');await retryBridge('sarafi');
  }catch{out.textContent='اتصال تأیید نشد. کد، اینترنت و یکسان بودن مخزن خصوصی را بررسی کنید.';}
  finally{btn.disabled=inp.disabled=false;}
 }
@@ -4679,7 +4717,7 @@ async function ghInboxUpdate(mut,file,unchanged=()=>true){
   const dest=CostLink.destination(),epoch=stateEpoch;
   const link=await FxChannel.load(dest);
   function check(){
-    if(FxChannel.active(dest)!==link.ref)throw Error('اتصال صرافی تغییر کرد');
+    if(fxStopped()||FxChannel.active(dest)!==link.ref)throw Error('اتصال صرافی تغییر کرد');
     if(!dest||dest!==CostLink.destination()||epoch!==stateEpoch||__appLocked||stateReplacing||!storageHealthy||!unchanged())throw Error('ارسال متوقف شد');
   }
   check();await verifyPrivate(dest);
@@ -5118,7 +5156,7 @@ function resetGhTracking(){
   for(const key of [GH_PROOF,GH_ISSUE,GH_LAST,GH_PENDING])localStorage.removeItem(key);
 }
 function pendingGhBackup(){
-  return ghOn()&&!__appLocked&&storageHealthy&&(ST.tx?.length||ST.accounts?.length||ST.loans?.length)&&
+  return !automaticBackupPaused()&&ghOn()&&!!ghCfg().pass&&!__appLocked&&storageHealthy&&(ST.tx?.length||ST.accounts?.length||ST.loans?.length)&&
     (!stateRevision(ST)||localStorage.getItem(GH_PROOF)!==String(stateRevision(ST)));
 }
 function resumeGhBackup(){
@@ -5250,6 +5288,7 @@ async function ghCompare(){
   }finally{ghBusy=false;}
 }
 async function ghBackup(silent){
+  if(silent&&(!ghCfg().pass||automaticBackupPaused()))return false;
   if(!ghOn()||!storageHealthy||__appLocked)return false;
   if(ghBusy){if(silent)scheduleGhAttempt(15000);return false;}
   ghBusy=true;const c=ghCfg();
@@ -5324,7 +5363,21 @@ async function ghBackup(silent){
     if(!silent)ntf('⚠️ پشتیبان GitHub · '+(e.message||'اتصال برقرار نشد'));return false;}
   finally{ghBusy=false;}
 }
-function ghSchedule(){if(ghOn())scheduleGhAttempt(15000);}
+function automaticBackupPaused(){return localStorage.getItem(GH_KEY+'-pause-auto')==='1';}
+function toggleAutoBackup(){
+ if(ghBusy)return ntf('پس از پایان پشتیبان‌گیری دوباره بزنید.');
+ try{
+   if(automaticBackupPaused())localStorage.removeItem(GH_KEY+'-pause-auto');
+   else localStorage.setItem(GH_KEY+'-pause-auto','1');
+ }catch{return ntf('ذخیرهٔ وضعیت ممکن نشد.');}
+ clearTimeout(ghTimer);
+ if(!automaticBackupPaused())ghSchedule();
+ ghStatus();
+}
+function autoBackupControl(){
+ return ghOn()&&ghCfg().pass?`<div class="link-row"><strong>پشتیبان خودکار GitHub</strong><button role="switch" type="button" aria-checked="${!automaticBackupPaused()}" aria-label="پشتیبان خودکار GitHub" onclick="toggleAutoBackup()"></button></div>`:'';
+}
+function ghSchedule(){if(ghOn()&&ghCfg().pass&&!automaticBackupPaused())scheduleGhAttempt(15000);}
 document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='visible'&&ST&&pendingGhBackup())ghSchedule();});
 async function ghHistory(){
   const r=await ghFetch('/commits?path='+encodeURIComponent(GH_FILE)+'&per_page=15');
@@ -5344,6 +5397,7 @@ async function ghRestore(sha){
   }catch(e){ntf('⚠️ بازیابی GitHub: '+(e.message||'اتصال برقرار نشد'));}
 }
 function ghStatus(){
+  document.getElementById('auto-github-control').innerHTML=autoBackupControl();
   const conflict=localStorage.getItem(GH_ISSUE)==='conflict';
   const compare=document.getElementById('gh-compare');
   compare.hidden=!ghOn()||!conflict;
@@ -5356,6 +5410,7 @@ function ghStatus(){
   const c=ghCfg(),raw=ghRawCfg();const last=+localStorage.getItem(GH_LAST)||0;
   if(!c.pass){el.textContent='ارسال پشتیبان متوقف است. رمز پشتیبان GitHub را وارد کنید';return;}
   const prot=raw.enc?' · 🔒 توکن روی دستگاه رمزنگاری‌شده':(raw.session?' · اتصال موقت تا بارگذاری مجدد':' · تنظیمات قدیمی بدون رمزنگاری محلی است. قفل ورود را فعال کنید.');
+  if(automaticBackupPaused()&&!conflict){el.textContent='پشتیبان خودکار متوقف است. می‌توانید دستی پشتیبان بگیرید.';return;}
   el.textContent=`خودکار؛ حدود ۱۵ ثانیه پس از آخرین تغییر، هنگام بازبودن اپ و دسترسی به اینترنت — ${c.owner}/${c.repo}${c.pass?' (پشتیبان رمزنگاری‌شده)':''}${prot}؛ `+(last?'آخرین تأیید پشتیبان در '+new Date(last).toLocaleString('fa-IR'):'هنوز پشتیبانی ثبت نشده');
   if(conflict)el.textContent='ارسال خودکار متوقف است. برای بررسی تفاوت پشتیبان با اطلاعات این دستگاه، دو نسخه را مقایسه کنید.'+
     (last?' آخرین تأیید روی این دستگاه '+new Date(last).toLocaleString('fa-IR'):'');
@@ -5383,7 +5438,7 @@ async function saveGhCfg(){
   ntf('⏳ آزمایش اتصال و اولین پشتیبان…');
   if(await ghBackup(false)){document.getElementById('gh-off').style.display='';}
 }
-function ghDisable(){if(!confirm('پشتیبان GitHub روی این دستگاه غیرفعال شود؟ (نسخه‌های روی GitHub پاک نمی‌شوند)'))return;
+function ghDisable(){if(!confirm('دسترسی GitHub و تبادل‌های متصل در این دستگاه قطع شوند؟ فایل‌های مخزن باقی می‌مانند.'))return;
   FxChannel.forget(CostLink.destination());__ghSecretCache=null;localStorage.removeItem(GH_KEY);localStorage.removeItem(GH_KEY+'_legacy_rev');resetGhTracking();refreshBackupTasks();ghStatus();cls('ghm');ntf('پشتیبان GitHub غیرفعال شد');}
 async function ghShowHistory(){
   const box=document.getElementById('gh-hist');box.innerHTML='<div style="font-size:12px;color:var(--t3)">در حال دریافت…</div>';
@@ -6017,7 +6072,7 @@ function fxChoose(){
 }
 let sarafiFlushing=false;
 async function flushSarafiOutbox(){
-  if(sarafiFlushing||__appLocked||!storageHealthy||stateReplacing)return 0;
+  if(fxStopped()||sarafiFlushing||__appLocked||!storageHealthy||stateReplacing)return 0;
   sarafiFlushing=true;
   try{return await sendSarafiOutbox();}finally{sarafiFlushing=false;}
 }
@@ -6057,7 +6112,7 @@ async function sendSarafiOutbox(){
       return box.length;
     }
   }catch{}
-  if(epoch===stateEpoch&&!__appLocked)await recordBridgeFailure('sarafi');return 0;
+  if(!fxStopped()&&epoch===stateEpoch&&!__appLocked)await recordBridgeFailure('sarafi');return 0;
 }
 // No fallback to an unsigned legacy report after pairing.
 async function amlakDepSync(){return Suite.sync();}
@@ -6455,11 +6510,15 @@ function scheduleFxCheck(){
   clearTimeout(fxCheckTimer);
   fxCheckTimer=setTimeout(async()=>{
     if(document.hidden||navigator.onLine===false||__appLocked||!storageHealthy||stateReplacing||
-       !ghOn()||!FxChannel.active(CostLink.destination()))return;
+       fxStopped()||!ghOn()||!FxChannel.active(CostLink.destination()))return;
     try{
       await flushSarafiOutbox();
       await sarafiSync();
-      if(!__appLocked)updateMoreSystemStatuses();
+      if(!__appLocked){
+        updateMoreSystemStatuses();
+        const box=document.getElementById('fx-connect');
+        if(box&&document.getElementById('bridgem').classList.contains('on')&&!box.querySelector('details[open],select,input')&&!box.contains(document.activeElement))box.outerHTML=fxPanel();
+      }
     }catch{fxCheckFailed=true;}
   },1000);
 }
@@ -6468,9 +6527,10 @@ function sarafiSync(){
   return fxReading;
 }
 async function readFxReport(){
-  if(!ghOn()||__appLocked||stateReplacing||!storageHealthy)return false;
+  if(fxStopped()||!ghOn()||__appLocked||stateReplacing||!storageHealthy)return false;
   const epoch=stateEpoch,dest=CostLink.destination();
-  const current=()=>epoch===stateEpoch&&dest===CostLink.destination()&&!__appLocked&&!stateReplacing&&storageHealthy;
+  const flow=fxFlowVersion;
+  const current=()=>flow===fxFlowVersion&&!fxStopped()&&epoch===stateEpoch&&dest===CostLink.destination()&&!__appLocked&&!stateReplacing&&storageHealthy;
   try{
     if(!FxChannel.active(dest))return false;
     await verifyPrivate(dest);if(!current())return false;
@@ -8675,7 +8735,7 @@ function updateLockStatusLabel(){
 }
 let lockResolve=null,lockPromise=null,appStarted=false;
 function clearSecretInputs(){
-  for(const id of ['gh-token','gh-pass','sec-pin1','sec-pin2','lockpin','fx-pair-code']){
+  for(const id of ['connect-token','gh-token','gh-pass','sec-pin1','sec-pin2','lockpin','fx-pair-code']){
     const el=document.getElementById(id);if(el)el.value='';
   }
 }
@@ -9356,14 +9416,45 @@ function bridgeStateForTx(t){
   const sent=(ST.bridgeLog||[]).some(x=>x.sourceTxId===t.id);
   return `<p class="ux-note">${pending?'در صف ارسال':sent?'به صندوق مقصد ارسال شده؛ ثبت نهایی را در مقصد بررسی کنید':'ارسال قدیمی؛ وضعیت نهایی از این نسخه مشخص نیست'}. اصلاح مبلغ یا حذف را در اپ مقصد نیز بررسی کنید.</p>`;
 }
+function bridgeAccessForm(){
+ const c=ghCfg();
+ return `<details id="bridge-config" class="link-tools" ${ghOn()?'':'open'}><summary>${ghOn()?'دسترسی و عیب‌یابی':'راه‌اندازی یک‌بارهٔ دسترسی'}</summary>
+ ${!ghOn()?`<p class="ux-note">مخزن خصوصی مشترک هر سه برنامه را در سرمایه معرفی کنید. ${ST.security?.enabled?'':'بدون قفل، دسترسی تا پایان همین نشست فعال است.'}</p>
+ <div class="fg"><label for="connect-repo">مخزن خصوصی</label><input id="connect-repo" dir="ltr" autocapitalize="off" autocomplete="off" placeholder="owner/repository" value="${c.owner&&c.repo?esc(c.owner+'/'+c.repo):''}"></div>
+ <div class="fg"><label for="connect-token">توکن محدود به همین مخزن با مجوز خواندن و نوشتن Contents</label><input type="password" id="connect-token" dir="ltr" autocomplete="off"></div>
+ <button class="btn btnp" onclick="saveBridgeAccess(this)">تأیید دسترسی</button>`:
+ '<button class="btn btns" onclick="checkBridgeAccess(bridgeView)">آزمایش دسترسی</button>'}
+ <div id="bridge-access" role="status"></div>
+ <button class="btn btns" onclick="openBridgeConnectionSettings()">تنظیمات پیشرفتهٔ GitHub</button>
+ </details>`;
+}
+async function saveBridgeAccess(btn){
+ const el=document.getElementById('bridge-access'),inp=document.getElementById('connect-token');
+ const dest=document.getElementById('connect-repo').value.trim().toLowerCase(),prior=localStorage.getItem(GH_KEY);
+ if(!/^[a-z0-9-]+\/[a-z0-9_.-]+$/.test(dest)||!inp.value.trim()||/\/\.{1,2}$/.test(dest)){el.textContent='نام مالک و مخزن را با / جدا و توکن را وارد کنید.';return;}
+ if(ghOn()||ghRawCfg().enc||ghRawCfg().pass){el.textContent='ابتدا دسترسی ذخیره‌شده را بررسی کنید.';return;}
+ const [owner,repo]=dest.split('/'),token=inp.value.trim(),ctl=new AbortController();
+ const timer=setTimeout(()=>ctl.abort(),15000);
+ btn.disabled=true;el.textContent='در حال بررسی دسترسی…';
+ try{
+   const r=await fetch('https://api.github.com/repos/'+dest,{headers:{Authorization:'Bearer '+token},redirect:'error',credentials:'omit',referrerPolicy:'no-referrer',cache:'no-store',signal:ctl.signal});
+   const body=await r.json();
+   if(!r.ok||!body.private||body.full_name?.toLowerCase()!==dest||body.permissions?.push===false)throw Error();
+   if(!btn.isConnected||!document.getElementById('bridgem').classList.contains('on')||__appLocked||stateReplacing||!storageHealthy||localStorage.getItem(GH_KEY)!==prior)throw Error();
+   await persistGhCfgObject({owner,repo,token,pass:''});inp.value='';
+   if(!__appLocked){openBridgeStatus(bridgeView);ntf('مخزن تأیید شد. در برنامهٔ دیگر کلید اتصال را روشن کنید.');}
+ }catch{el.textContent='دسترسی تأیید نشد. نام مخزن، توکن و اینترنت را بررسی کنید.';}
+ finally{clearTimeout(timer);btn.disabled=false;}
+}
+
 function openBridgeConnectionSettings(){cls('bridgem');openGhModal();}
 let bridgeView=null;
 function openBridgeStatus(target=null){
   bridgeView=['amlak','sarafi'].includes(target)?target:null;document.getElementById('bridge-title').textContent=bridgeView==='amlak'?'ارتباط با املاک':bridgeView==='sarafi'?'ارتباط با صرافی':'ارتباط با املاک و صرافی';
   const box=document.getElementById('bridge-body');
-  box.innerHTML='<div id="bridge-access" class="connection-badge" role="status">در حال بررسی اتصال…</div><p class="ux-note">'+(ghOn()?'هنگام باز بودن برنامه‌ها تبادل خودکار است. اگر مقصد بسته است، دریافت ممکن است تا باز شدن آن طول بکشد.':'برای ارسال، ابتدا اتصال GitHub را تنظیم کنید؛ صف موجود حفظ می‌شود.')+'</p><button class="btn btns" onclick="openBridgeConnectionSettings()">تنظیم اتصال GitHub</button><p class="ux-note">تطبیق قرارداد در املاک و معامله در صرافی انجام می‌شود.</p>'+(bridgeView?[bridgeView]:['amlak','sarafi']).map(target=>{
+  box.innerHTML=(bridgeView?[bridgeView]:['amlak','sarafi']).map(target=>{
     const name=target==='amlak'?'املاک':'صرافی',queue=ST[target+'Outbox']||[],history=(ST.bridgeLog||[]).filter(x=>x.target===target).slice(-10).reverse();
-    return `<div class="ux-section"><h3>${name}</h3><p class="ux-note">${ST.bridgeErrors?.[target]?'نیازمند بررسی اتصال؛ موارد ارسال‌نشده در صف حفظ شده‌اند.':queue.length?'در انتظار ارسال':target==='sarafi'&&fxWaiting().length?'برای تکمیل تطبیق، صرافی را باز کنید':'موردی در صف ارسال نیست'}</p>
+    return `<details class="link-tools" ${queue.length||ST.bridgeErrors?.[target]||target==='sarafi'&&(fxWaiting().length||sarafiDataInvalid)?'open':''}><summary>صف و سوابق ${name}</summary><div class="ux-section"><h3>${name}</h3><p class="ux-note">${ST.bridgeErrors?.[target]?'نیازمند بررسی اتصال؛ موارد ارسال‌نشده در صف حفظ شده‌اند.':queue.length?'در انتظار ارسال':target==='sarafi'&&fxWaiting().length?'برای تکمیل تطبیق، صرافی را باز کنید':'موردی در صف ارسال نیست'}</p>
       ${queue.map(x=>uxRow('در صف ارسال',money(x.a||0))).join('')}
       ${target==='sarafi'?fxWaiting().filter(x=>!queue.some(q=>q.id===x.id)).map(fxPendingRow).join(''):''}
       ${target==='sarafi'&&fxWaiting().some(x=>legacyFxReceipt(x.t)||x.t.fxReview)?'<p class="ux-note">تا پایان بررسی، ارزش ارز و خرج‌های ارزی به‌روز نمی‌شوند. ابتدا صرافی را به نسخهٔ ۳.۷ یا جدیدتر به‌روز کنید.</p>':''}
@@ -9371,11 +9462,15 @@ function openBridgeStatus(target=null){
       <details><summary>سوابق و عیب‌یابی</summary>
       ${history.map(x=>uxRow('ارسال به صندوق · '+new Date(x.at).toLocaleString('fa-IR'),money(x.a))).join('')}
       ${!history.length?'<p class="ux-note">هنوز ارسال تأییدشده‌ای در این نسخه ثبت نشده است.</p>':''}
-      <button class="btn btns" onclick="retryBridge('${target}')">بررسی دوبارهٔ ارتباط با ${name}</button></details>${target==='amlak'&&(ST.amlakDep||depositLiability()>0)?`<button type="button" class="btn btns" onclick="cls('bridgem');openDepCompare()">مقایسهٔ ودیعه‌ها با «املاک»</button>`:''}${target==='amlak'&&(ST.rentalContracts||[]).length?`<button type="button" class="btn btns" onclick="exportRentForAmlak()">📤 خروجی قراردادهای قدیمی برای انتقال به «املاک»</button>`:''}</div>`;
-  }).join('');if(bridgeView==='sarafi')box.insertAdjacentHTML('afterbegin',fxPanel());if(bridgeView!=='sarafi'){box.insertAdjacentHTML('afterbegin',Suite.panel());box.insertAdjacentHTML('beforeend','<div class="ux-section" id="bc-status"></div>');BuildingCosts.status().catch(()=>{});}
-  document.getElementById('bridgem').classList.add('on');checkBridgeAccess(bridgeView);
+      <button class="btn btns" onclick="retryBridge('${target}')">بررسی دوبارهٔ ارتباط با ${name}</button></details>${target==='amlak'&&(ST.amlakDep||depositLiability()>0)?`<button type="button" class="btn btns" onclick="cls('bridgem');openDepCompare()">مقایسهٔ ودیعه‌ها با «املاک»</button>`:''}${target==='amlak'&&(ST.rentalContracts||[]).length?`<button type="button" class="btn btns" onclick="exportRentForAmlak()">📤 خروجی قراردادهای قدیمی برای انتقال به «املاک»</button>`:''}</div></details>`;
+  }).join('');if(bridgeView!=='amlak')box.insertAdjacentHTML('afterbegin',fxPanel());if(bridgeView!=='sarafi'){box.insertAdjacentHTML('afterbegin',Suite.panel());box.insertAdjacentHTML('beforeend','<details class="link-tools" id="legacy-costs"><summary>اتصال‌های قدیمی املاک</summary><div class="ux-section" id="bc-status"></div></details>');BuildingCosts.status().then(()=>{
+    const old=document.getElementById('legacy-costs');if(old&&!old.querySelector('#bc-status')?.textContent.trim())old.hidden=true;
+  }).catch(()=>{});}
+  box.insertAdjacentHTML('beforeend',bridgeAccessForm());
+  document.getElementById('bridgem').classList.add('on');
 }
 async function retryBridge(target){
+ if(target==='amlak'?Suite.stopped():fxStopped())return ntf('ابتدا کلید تبادل را روشن کنید.');
  const view=bridgeView,el=document.getElementById('fx-result');
  if(target==='amlak'){await Suite.sync(true);if(!__appLocked&&bridgeView===view&&document.getElementById('bridgem').classList.contains('on'))openBridgeStatus(view);return;}
  const dest=CostLink.destination();
@@ -10476,7 +10571,7 @@ const BuildingCosts=(()=>{
  let timer;
  const allowed=t=>t?.tp==='expense'&&isPnL(t)&&!t.isOpening&&!t.isTransfer&&!t.transferFeeFor&&!t.loanId&&!t.fxId&&!t.isRent&&!t.sfSpend&&!t.contractId;
  const links=async()=>await dbGet(store)||[];
- const live=()=>storageHealthy&&!stateReplacing&&!__appLocked&&ghOn()&&!!stateRevision(ST);
+ const live=()=>!Suite.stopped()&&!Suite.paused()&&storageHealthy&&!stateReplacing&&!__appLocked&&ghOn()&&!!stateRevision(ST);
  const el=id=>document.getElementById(id);
  function collect(ref){
    return ST.tx.filter(t=>allowed(t)&&t.building?.ref===ref&&reportRecorded(t)).map(t=>{
@@ -10789,7 +10884,7 @@ const Suite=(()=>{
  function paused(){return !!link&&localStorage.getItem(restoreKey)===link.ref;}
  function resume(){
    if(!paused()||busy||!BookPort.live()||!confirm('پس از بررسی دفتر بازیابی‌شده، تبادل این سبد ادامه پیدا کند؟'))return;
-   localStorage.removeItem(restoreKey);schedule();paint();
+   localStorage.removeItem(restoreKey);localStorage.removeItem(manualKey);schedule();paint();
  }
 
  let loading=null,stage='';
@@ -10815,25 +10910,51 @@ const Suite=(()=>{
    if(e?.name==='OperationError'||e?.name==='DataError')return 'باز کردن فایل رمزدار ممکن نشد. کد سبد و مخزن را بررسی کنید.';
    return e?.name==='Error'&&/[\u0600-\u06ff]/.test(e.message)?e.message:'اتصال تأیید نشد. تنظیمات GitHub و کد سبد را بررسی کنید.';
  }
+ const manualKey=storeKey+'-paused';
+ function stopped(){return localStorage.getItem(manualKey)==='1';}
+ function toggle(){
+   if(busy)return;
+   if(!link){if(!ghOn()){el('bridge-config').open=true;el('connect-repo').focus();return;}el('book-manual').open=true;el('book-key').focus();return;}
+   if(!CostLink.destination()||link.dest!==CostLink.destination())return openBridgeConnectionSettings();
+   if(paused())return resume();
+   try{
+     if(stopped())localStorage.removeItem(manualKey);
+     else localStorage.setItem(manualKey,'1');
+   }catch{return ntf('ذخیرهٔ وضعیت ممکن نشد.');}
+   clearTimeout(timer);again=false;paint();updateMoreSystemStatuses();
+   if(!stopped())sync(true);
+ }
+ function compact(){
+   const match=link&&link.dest===CostLink.destination();
+   const on=match&&!stopped()&&!paused();
+   const state=busy?'در حال بررسی…':!link?'هنوز متصل نشده':paused()?'دفتر بازیابی شده، نیاز به بررسی دارد':
+      stopped()?'متوقف در این دستگاه':!match?'دسترسی را بررسی کنید':navigator.onLine===false?'آفلاین':
+      error?'تبادل تأیید نشد':!link.read||!link.sent?'در انتظار اولین تبادل':
+      Date.now()-link.remoteAt>86400000?'اطلاعات طرف مقابل قدیمی است':'تبادل خودکار روشن است';
+   return `<div class="link-row"><strong>اتصال به املاک</strong>
+     <button type="button" role="switch" aria-label="تبادل با املاک" aria-checked="${!!on}" onclick="Suite.toggle()" ${busy?'disabled':''}></button></div>
+     <div class="link-state" role="status">${state}
+     ${link?.read&&link.sent?`<small>آخرین دریافت موفق · ${fmt(link.read)}</small>`:''}</div>
+     ${link&&paused()?'<button class="btn" onclick="Suite.resume()">بررسی کردم، ادامهٔ تبادل</button>':''}
+     ${on?`<button type="button" class="btn btns" onclick="Suite.sync(true)" ${busy?'disabled':''}>همگام‌سازی اکنون</button>`:''}`;
+ }
  function panel(){
    const dest=CostLink.destination(),ok=link&&link.dest===dest,past=link?.remoteAt&&Date.now()-link.remoteAt>86400000;
    const state=busy?stage||'در حال بررسی…':link?(!ok?'مخزن یا دسترسی تغییر کرده':error?'اتصال ذخیره شده · نیاز به بررسی':link.read&&link.sent?'متصل · تبادل تأیید شد':'اتصال ذخیره شده · در انتظار تبادل'):'';
    const alert=`<div id="book-error" class="review-error" role="alert" ${error?'':'hidden'}>${esc(error)}</div>`;
    return `<section id="book-connect" aria-busy="${busy}">
-     <strong>ارتباط با املاک</strong>
-     ${paused()?'<button class="btn" type="button" onclick="Suite.resume()">ادامهٔ تبادل پس از بررسی بازیابی</button>':''}
-     ${link?`<p role="status">${state}</p>${alert}
-       <details><summary>جزئیات اتصال</summary><small>آخرین ارسال هزینه و واریز · ${fmt(link.sent)}<br>آخرین خواندن فهرست املاک · ${fmt(link.read)}<br>زمان دادهٔ مقابل · ${fmt(link.remoteAt)} ${past?' · قدیمی':''}</small>
+     ${compact()}${link?alert:''}
+     ${link?`<details class="link-tools"><summary>جزئیات و تنظیمات پیشرفته</summary><small>آخرین ارسال · ${fmt(link.sent)}<br>زمان اطلاعات املاک · ${fmt(link.remoteAt)}</small>
        <div>${BookPort.summary(link)}</div>
-       <button type="button" class="btn btns" onclick="Suite.sync(true)" ${busy?'disabled':''}>به‌روزرسانی دوطرفه</button>
-       <button type="button" class="btn btns" onclick="Suite.off()" ${busy?'disabled':''}>قطع اتصال سبد در این دستگاه</button></details>`:
-       `<p class="ux-note">با تأیید شما، فهرست و سهم ملک‌های فعلی و آینده، ماندهٔ ودیعه به تفکیک ملک، وضعیت تطبیق و گردش‌های انتخابی هنگام باز بودن اپ به‌صورت رمزدار مبادله می‌شوند. سابقه در مخزن می‌ماند. برای هر اپ یک دستگاه فرستنده انتخاب کنید.</p>
-       <div class="ux-note">${dest?`مخزن انتخابی <bdi dir="ltr">${esc(dest)}</bdi>`:'ابتدا همان مخزن خصوصی املاک را از «تنظیم اتصال GitHub» انتخاب کنید.'}</div>
+       <button type="button" class="btn btns" onclick="Suite.off()" ${busy?'disabled':''}>حذف اتصال این دستگاه</button></details>`:
+       `<p class="ux-note">در املاک ← تنظیمات ← اتصال به برنامه‌ها، کلید سرمایه را روشن کنید.</p>
+       <details id="book-manual" class="link-tools"><summary>اتصال با کد</summary>
+       <p class="ux-note">فهرست املاک، سهم، ودیعه و گردش‌های انتخابی مبادله می‌شوند.</p>
        <label for="book-key">کد سبد از املاک</label>
        <input id="book-key" placeholder="C1-…" type="password" autocomplete="off" dir="ltr" autocapitalize="none" autocorrect="off" spellcheck="false" aria-describedby="book-error book-progress" ${busy?'readonly':''}>
        <div role="status" id="book-progress">${busy?state:''}</div>
        ${alert}
-       <button type="button" id="book-pair" class="btn btnp" data-dest="${esc(dest)}" onclick="Suite.pair()" ${busy?'disabled':''}>${busy?'در حال اتصال…':'تأیید و اتصال رمزدار به املاک'}</button>`}
+       <button type="button" id="book-pair" class="btn btnp" data-dest="${esc(dest)}" onclick="Suite.pair()" ${busy?'disabled':''}>${busy?'در حال اتصال…':'تأیید و اتصال رمزدار به املاک'}</button></details>`}
    </section>`;
  }
  function paint(){
@@ -10845,6 +10966,7 @@ const Suite=(()=>{
      btn.textContent=busy?'در حال اتصال…':'تأیید و اتصال رمزدار به املاک';
      box.setAttribute('aria-busy',String(busy));
      note.textContent=error;note.hidden=!error;
+     if(error||busy)el('book-manual').open=true;
      el('book-progress').textContent=busy?stage||'در حال بررسی…':'';
    }else box.outerHTML=panel();
  }
@@ -10857,7 +10979,7 @@ const Suite=(()=>{
    node?.scrollIntoView?.({block:'nearest'});
  }
  function schedule(){
-   if(!link||document.hidden||navigator.onLine===false)return;
+   if(!link||stopped()||paused()||document.hidden||navigator.onLine===false)return;
    clearTimeout(timer);timer=setTimeout(()=>sync(),1800);
  }
  async function pair(){
@@ -10898,7 +11020,7 @@ const Suite=(()=>{
  }
  async function off(){
    if(!link||busy||!confirm('کلید این دستگاه حذف شود؟ اپ دیگر را هم جداگانه قطع کنید. سابقهٔ رمزدار مخزن و ثبت‌های دفتر باقی می‌مانند.'))return;
-   await dbSet(storeKey,null);clearTimeout(timer);link=null;error='';paint();BookPort.repaint();
+   await dbSet(storeKey,null);localStorage.removeItem(manualKey);clearTimeout(timer);link=null;error='';paint();BookPort.repaint();
  }
  async function readStatus(){
    if(!ghOn())return {error:'اتصال خصوصی GitHub را در «بیشتر ← املاک» بررسی کنید.'};
@@ -10909,14 +11031,14 @@ const Suite=(()=>{
    return {at:link.remoteAt,status:link.data.status};
  }
  async function sync(manual=false,readOnly=false){
-   if(!link)return false;
+   if(!link||stopped())return false;
    if(busy){
      if(manual||readOnly)return new Promise(resolve=>waiters.push({resolve,manual}));
      again=true;return false;
    }
    if(!manual&&(document.hidden||!BookPort.live()))return false;
    busy=true;error='';progress('خواندن فهرست به‌روز از املاک…');
-   const l=link,guard=()=>{if(paused()||!BookPort.live()||CostLink.destination()!==l.dest||l!==link)throw Error('اتصال یا دفتر تغییر کرده است');};
+   const l=link,guard=()=>{if(stopped()||paused()||!BookPort.live()||CostLink.destination()!==l.dest||l!==link)throw Error('اتصال یا دفتر تغییر کرده است');};
    try{
      if(paused())throw Error('دفتر بازیابی شده است. برای ادامه، آن را بررسی کنید.');
      guard();await BookPort.ready();guard();
@@ -10969,10 +11091,103 @@ const Suite=(()=>{
  document.addEventListener('visibilitychange',()=>{if(!document.hidden)schedule();else if(link)paint();});
  setInterval(()=>{if(!document.hidden&&link&&BookPort.live())schedule();},300000);
  window.addEventListener('sarmaye-pause',clearInput);
- return {panel,load,pair,schedule,sync,onRestore,resume,paused,readStatus,off,paint,clearInput,current:()=>link,failed:()=>!!error};
+ return {panel,load,pair,toggle,stopped,busy:()=>busy,schedule,sync,onRestore,resume,paused,readStatus,off,paint,clearInput,current:()=>link,failed:()=>!!error};
 })();
 
 window.addEventListener('sarmaye-saved',Suite.schedule);
+
+// The companion initiates the request. No passwords, tokens or codes in links or storage for handoff.
+function receiveLinkRequest(){
+ const app=(location.hash||'').slice('#approve-'.length);
+ if(!['#approve-Amlak','#approve-Sarafi'].includes(location.hash)||!window.opener||window!==window.top)return;
+ const github='https://ahmadr59-ops.github.io',source=window.opener;
+ const same=location.origin===github&&location.pathname.startsWith('/Sarmaye-APP/');
+ const origin=same?github:app==='Amlak'&&location.origin==='https://finational-managment.web.app'?'https://amlak-ahmadr59.web.app':'';
+ if(!origin)return;
+ const property=app==='Amlak',name=property?'املاک':'صرافی';
+ const target=property?'amlak':'sarafi';
+ const active=()=>!__appLocked&&!stateReplacing&&storageHealthy&&appStarted;
+ let port,ended=false;
+ // Initial unlock is allowed. A later lock cancels an in-progress request.
+ const onLock=()=>{if(appStarted||port)stop();};
+ const stop=()=>{
+   ended=true;clearInterval(tick);clearTimeout(timeout);
+   window.removeEventListener('message',request);
+   window.removeEventListener('sarmaye-pause',onLock);window.removeEventListener('pagehide',stop);
+   port?.close();
+ };
+ function end(ok,msg){
+   if(ended)return;
+   port?.postMessage({result:ok?'ok':'failed'});stop();
+   if(active())ntf(msg);
+ }
+ const tick=setInterval(()=>{if(!port&&active()&&!document.hidden)source.postMessage('suite-ready-'+app,origin);},450);
+ const timeout=setTimeout(()=>stop(),180000);
+ async function request(event){
+   if(ended||port||!active()||document.hidden||event.origin!==origin||event.source!==source||
+      event.data?.app!==app||event.ports.length!==1||typeof event.data.needsToken!=='boolean')return;
+   if(same&&!['/'+app+'-APP/','/'+app+'-APP/index.html'].includes(source.location.pathname))return;
+   port=event.ports[0];clearInterval(tick);
+   if(!CostLink.destination()){
+     openBridgeStatus(target);
+     const saved=await new Promise(resolve=>{
+       const watch=setInterval(()=>{
+         if(ended||!active()||!document.getElementById('bridgem').classList.contains('on')||CostLink.destination()){
+           clearInterval(watch);resolve(!ended&&active()&&!!CostLink.destination());
+         }
+       },300);
+     });
+     if(!saved)return end(false,'دسترسی تأیید نشد.');
+   }
+   const dest=CostLink.destination(),cfg=ghCfg(),epoch=stateEpoch;
+   const resume=!property&&event.data.needsToken&&event.data.resume&&event.data.resume===FxChannel.active(dest);
+   const valid=()=>!ended&&active()&&epoch===stateEpoch&&dest===CostLink.destination()&&ghCfg().token===cfg.token;
+   try{
+     await Suite.load();
+     if(!valid())return stop();
+     if(!dest)throw Error();
+     if(event.data.dest&&event.data.dest!==dest)throw Error();
+     if(property?Suite.current()||Suite.failed()||Suite.busy():event.data.resume?!resume:FxChannel.registered()){
+       end(false,'ابتدا اتصال فعلی را بررسی کنید. کلید قبلی حفظ شد.');openBridgeStatus(target);return;
+     }
+     const share=event.data.needsToken;
+     const info=property?'فهرست ملک‌ها، سهم، ودیعه و گردش‌های انتخابی':'موجودی، خرج‌های ارزی و انتقال‌های انتخابی';
+     const grant=share?'\nتوکن دسترسی GitHub با همهٔ مجوزهای آن در اختیار '+name+' قرار می‌گیرد. فقط توکن محدود به همین مخزن را تأیید کنید. رمز پشتیبان منتقل نمی‌شود.':'';
+     if(document.hidden||!confirm('اتصال '+name+' به سرمایه برای تبادل خودکار '+info+'؟\nمخزن خصوصی '+dest+grant))return end(false,'اتصال لغو شد.');
+     await verifyPrivate(dest);
+     if(!valid()||document.hidden||source.closed||!ghOn())throw Error();
+     const code=resume?'':property?'C1-'+FxChannel.generate().slice(4):FxChannel.generate();
+     let used=false;
+     port.onmessage=async({data})=>{
+       if(used||!valid())return;used=true;
+       try{
+         if(!data?.ready||document.hidden)throw Error();
+         if(resume){
+           if(event.data.resume!==FxChannel.active(dest))throw Error();
+           openBridgeStatus(target);scheduleFxCheck();return end(true,'دسترسی صرافی تمدید شد.');
+         }
+         if(property?Suite.current():FxChannel.registered())throw Error();
+         openBridgeStatus(target);
+         if(property){
+           document.getElementById('book-key').value=code;
+           await Suite.pair();
+           if(!Suite.current()?.read||!Suite.current()?.sent||Suite.failed())throw Error();
+         }else{
+           document.getElementById('fx-pair-code').value=code;
+           await fxPair(document.getElementById('fx-submit'));
+           if(FxChannel.active(dest)!==(await FxChannel.derive(code,dest)).ref)throw Error();
+         }
+         if(valid())end(true,'اتصال ثبت شد. به '+name+' برگردید.');
+       }catch{end(false,'اتصال کامل نشد. وضعیت هر دو برنامه را بررسی کنید.');}
+     };
+     port.postMessage({app,dest,code,...(share?{token:cfg.token}:{})});
+   }catch{end(false,'مخزن خصوصی، دسترسی و اینترنت را بررسی کنید.');}
+ }
+ window.addEventListener('message',request);
+ window.addEventListener('sarmaye-pause',onLock);
+ window.addEventListener('pagehide',stop);
+}
+receiveLinkRequest();
 
 // Daily workflow helpers. No ledger mutation occurs on a shortcut.
 function reviewNextDue(id,fromHome){
@@ -11072,9 +11287,9 @@ if(reportTrendPanel&&window.matchMedia){
 
 init();
 </script>
-<script defer src="./ai-model.js?v=24.79.3"></script>
-<script defer src="./wealth.js?v=24.79.3"></script>
-<script defer src="./ai-drive.js?v=24.79.3"></script>
-<script defer src="./ai-ui.js?v=24.79.3"></script>
+<script defer src="./ai-model.js?v=24.80.0"></script>
+<script defer src="./wealth.js?v=24.80.0"></script>
+<script defer src="./ai-drive.js?v=24.80.0"></script>
+<script defer src="./ai-ui.js?v=24.80.0"></script>
 </body>
 </html>
